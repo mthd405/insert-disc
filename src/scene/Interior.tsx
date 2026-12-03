@@ -28,31 +28,31 @@ function useMaterials() {
 
     /** plastico gris muy oscuro granulado: tablero, consola, paneles */
     const plastico = new THREE.MeshStandardMaterial({
-      color: '#0b0b0e',
-      roughness: 0.74,
+      color: '#050507',
+      roughness: 0.8,
       metalness: 0,
-      normalMap: tile(s.vinyl.normal, 20),
+      normalMap: tile(s.vinyl.normal, 85),
       normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: tile(s.vinyl.roughness, 20),
+      roughnessMap: tile(s.vinyl.roughness, 85),
     })
 
     /** tela jaspeada: techo */
     const tela = new THREE.MeshStandardMaterial({
-      color: '#15151a',
-      roughness: 0.97,
+      color: '#0b0b0f',
+      roughness: 0.98,
       metalness: 0,
-      normalMap: tile(s.cloth.normal, 26),
+      normalMap: tile(s.cloth.normal, 95),
       normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: tile(s.cloth.roughness, 26),
+      roughnessMap: tile(s.cloth.roughness, 95),
     })
 
     const alfombra = new THREE.MeshStandardMaterial({
       color: '#060608',
       roughness: 1,
       metalness: 0,
-      normalMap: tile(s.carpet.normal, 22),
+      normalMap: tile(s.carpet.normal, 80),
       normalScale: new THREE.Vector2(1.2, 1.2),
-      roughnessMap: tile(s.carpet.roughness, 22),
+      roughnessMap: tile(s.carpet.roughness, 80),
     })
 
     /**
@@ -61,12 +61,12 @@ function useMaterials() {
      * cuero tiene zonas pulidas y zonas con poro, y eso alcanza para insinuarlo.
      */
     const volante = new THREE.MeshStandardMaterial({
-      color: '#08080a',
-      roughness: 0.62,
+      color: '#040405',
+      roughness: 0.66,
       metalness: 0,
-      normalMap: tile(s.leather.normal, 14),
+      normalMap: tile(s.leather.normal, 55),
       normalScale: new THREE.Vector2(0.9, 0.9),
-      roughnessMap: tile(s.leather.roughness, 14),
+      roughnessMap: tile(s.leather.roughness, 55),
     })
 
     return { plastico, tela, alfombra, volante }

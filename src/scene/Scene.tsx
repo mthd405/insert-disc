@@ -26,10 +26,12 @@ export function Scene() {
       <Interior />
       <Glass />
 
-      {/* lo que se toca */}
-      <GloveBox />
-      <VisorHolder />
-      <HeadUnit />
+      {/*
+        Guantera, visera y equipo siguen con las cotas del auto proxy y en el Jaguar
+        quedan flotando en el aire. Se reubican en la fase 5; hasta entonces no se
+        dibujan, porque una pieza mal puesta ensucia toda comparacion contra la
+        referencia.
+      */}
       <InspectView />
 
       <Effects />

@@ -43,7 +43,7 @@ function EnvironmentProbe() {
     scene.environment = null
     cam.update(gl, scene)
     scene.environment = rt.texture
-    scene.environmentIntensity = 0.55
+    scene.environmentIntensity = 0.95
     if (prev) prev.dispose?.()
     done.current = true
   })
@@ -136,15 +136,15 @@ export function Lighting() {
         a oscuras: lo único que entra es lo que se cuela por los vidrios. Subir el
         ambiente "para que se vea" es exactamente lo que delata un render.
       */}
-      <hemisphereLight args={['#1b2436', '#2a160c', 0.3]} />
-      <ambientLight color="#0d1522" intensity={0.13} />
+      <hemisphereLight args={['#1b2436', '#2a160c', 0.11]} />
+      <ambientLight color="#0d1522" intensity={0.045} />
 
       {/* el farol de sodio que cae sobre el auto desde arriba a la izquierda */}
       <spotLight
         position={[-1.6, 6.4, -9]}
         angle={0.95}
         penumbra={0.9}
-        intensity={125}
+        intensity={72}
         distance={30}
         decay={2}
         color="#ff9640"

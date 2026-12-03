@@ -64,7 +64,7 @@ const RAW = typeof window !== 'undefined' && new URLSearchParams(location.search
    crear tres Vector3 por cuadro es basura que el recolector después tiene que juntar. */
 const AT_GLOVEBOX = new THREE.Vector3(0.39, 0.58, -0.46)
 const AT_VISOR = new THREE.Vector3(-0.33, 1.26, -0.43)
-const AT_STREET = new THREE.Vector3(0, 1.05, -1.0)
+const AT_STREET = new THREE.Vector3(0, 0.74, -0.45)
 
 export function Effects() {
   const view = useStore((s) => s.view)
@@ -84,7 +84,14 @@ export function Effects() {
   const lens = useMemo(() => {
     if (view === 'inspect') return { focal: 0.03, bokeh: 5 }
     if (openDrawer) return { focal: 0.06, bokeh: 2 }
-    return { focal: 0.013, bokeh: 16 }
+    /*
+      El foco va en el parabrisas y la banda tiene que ser lo bastante ancha como
+      para que el tablero y el volante entren nitidos. En la referencia el interior
+      esta en foco y lo unico deshecho es la calle; con la banda angosta que habia
+      antes, el volante salia blando y la toma se leia a foto desenfocada en vez de
+      a interior oscuro.
+    */
+    return { focal: 0.055, bokeh: 9 }
   }, [view, openDrawer])
 
   /*
