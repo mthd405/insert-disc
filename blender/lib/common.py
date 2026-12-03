@@ -368,7 +368,7 @@ def export_gltf(objects, path, scale=0.001):
 
 
 def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0, lens=60,
-                light_at=320.0, exposure=0.0, clip_start=None):
+                light_at=320.0, exposure=0.0, clip_start=None, up=None):
     """
     Render clay: todo gris mate, tres luces.
 
@@ -418,8 +418,24 @@ def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0
     cam = bpy.data.objects.new('cam', cam_data)
     bpy.context.collection.objects.link(cam)
     cam.location = cam_loc
-    d = mathutils.Vector(cam_look) - mathutils.Vector(cam_loc)
-    cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    d = (mathutils.Vector(cam_look) - mathutils.Vector(cam_loc)).normalized()
+    if up is None:
+        cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    else:
+        # Orientacion armada a mano a partir de adelante y arriba.
+        #
+        # to_track_quat elige el "arriba" que mas se parezca al eje que uno le nombra,
+        # y cuando la direccion de vista se acerca a ese eje la eleccion se vuelve
+        # inestable: la toma puede salir rotada o directamente dada vuelta. Con los dos
+        # vectores en la mano no hay nada que adivinar.
+        uz = -d                                   # la camara mira por su -Z
+        ux = mathutils.Vector(up).cross(uz).normalized()
+        uy = uz.cross(ux).normalized()
+        cam.rotation_euler = mathutils.Matrix((
+            (ux.x, uy.x, uz.x),
+            (ux.y, uy.y, uz.y),
+            (ux.z, uy.z, uz.z),
+        )).to_euler()
     sc.camera = cam
 
     # Las luces se colocan en proporción al tamaño del objeto. Una potencia fija

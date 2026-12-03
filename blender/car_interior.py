@@ -59,30 +59,63 @@ WHEEL_AT = (-0.38, 0.76, -0.26)
 
 def basis_matrix():
     """
-    Del espacio del modelo al de la escena.
+    Permutacion de ejes, sin espejo.
 
-    Dos cosas pasan acá, y la segunda es la importante.
+    El modelo tiene el auto a lo largo de X apuntando a -X, el ancho en Y y la altura
+    en Z. La escena lo quiere apuntando a -Z, el ancho en X y la altura en Y. O sea
+    (x, y, z) pasa a (y, z, x). Se escribe como matriz en vez de encadenar rotaciones
+    de Euler y marearse con los signos.
 
-    1. Permutacion de ejes. El modelo tiene el auto a lo largo de X con el ancho en Y
-       y la altura en Z; la escena lo quiere apuntando a -Z, el ancho en X y la altura
-       en Y. Se escribe como matriz en vez de encadenar rotaciones de Euler.
+    NO lleva espejo, y conviene dejar escrito por que, porque es contraintuitivo: el
+    modelo es un Jaguar y uno asume volante a la derecha, como todo auto ingles. Pero
+    no lo es. Con el auto mirando a -X y el arriba en +Z, la derecha del conductor cae
+    en +Y (derecha = adelante x arriba), y el volante esta en Y = -0.93. O sea a la
+    IZQUIERDA. La camara que posiciono el cliente en CAR_MODEL_SANTI.blend esta en
+    Y = -0.89, del mismo lado, y lo confirma.
 
-    2. ESPEJADO. El modelo es un Jaguar, o sea ingles, o sea con el volante a la
-       DERECHA. La escena entera esta armada para volante a la izquierda, que es como
-       maneja todo el mundo acá. Como el interior no tiene texturas ni texto, espejarlo
-       es gratis y lo convierte en lo que necesitamos.
-
-    El determinante de esta matriz es -1 justamente por el espejo. Eso invierte el
-    sentido de giro de todas las caras, asi que despues de aplicarla hay que dar vuelta
-    las normales o el auto se renderiza del reves: se ve el interior de cada pieza y la
-    luz pega donde no va.
+    El determinante es +1: es un giro, no un espejo, asi que las normales quedan como
+    estan.
     """
     return mathutils.Matrix((
         (0, 1, 0, 0),
         (0, 0, 1, 0),
-        (-1, 0, 0, 0),
+        (1, 0, 0, 0),
         (0, 0, 0, 1),
     ))
+
+
+# ------------------------------------------------------- la camara del cliente
+#
+# Posicion exacta que dejo Santi en CAR_MODEL_SANTI.blend, en coordenadas DEL MODELO
+# (sin escalar ni reorientar). Se guarda asi, cruda, y se la pasa por la misma cadena
+# de transformacion que al auto: si manana cambia la escala, la camara lo sigue sola.
+CAM_MODEL = {
+    'loc': (1.8636, -0.8947, 2.0052),
+    'rot_deg': (80.139, 0.0, 90.0),
+    'lens': 35.0,
+    'clip_start': 1.44,
+}
+
+MODEL_TO_SCENE = None
+MODEL_SCALE = 1.0
+
+
+def client_camera():
+    """
+    La camara del cliente, en el espacio de la escena.
+
+    La posicion se transforma con la matriz completa. La ORIENTACION no: se sacan los
+    vectores adelante y arriba de su rotacion de Euler y se transforman solo con el
+    giro, sin escala ni traslacion. Pasar una direccion por una matriz que incluye
+    traslacion la convierte en un punto y deja de ser una direccion.
+    """
+    R = mathutils.Euler([math.radians(a) for a in CAM_MODEL['rot_deg']], 'XYZ').to_matrix()
+    B = basis_matrix().to_3x3()
+    fwd = (B @ (R @ mathutils.Vector((0, 0, -1)))).normalized()
+    up = (B @ (R @ mathutils.Vector((0, 1, 0)))).normalized()
+    loc = MODEL_TO_SCENE @ mathutils.Vector(CAM_MODEL['loc'])
+    clip = CAM_MODEL['clip_start'] * MODEL_SCALE
+    return loc, loc + fwd, up, clip
 
 
 def bbox(obs):
@@ -129,8 +162,6 @@ def load(scale=None):
     for o in meshes:
         o.data.transform(M @ world[o.name])
         o.matrix_world = mathutils.Matrix.Identity(4)
-        # el espejo invirtio el sentido de giro de las caras: hay que devolverlo
-        o.data.flip_normals()
 
     body = next((o for o in meshes if o.name.startswith('XJ220')), None)
     wheel = next((o for o in meshes if o.name.startswith('weel')), None)
@@ -148,8 +179,15 @@ def load(scale=None):
     else:
         dx = dz = 0.0
 
+    T = mathutils.Matrix.Translation((dx, dy, dz))
     for o in meshes:
-        o.data.transform(mathutils.Matrix.Translation((dx, dy, dz)))
+        o.data.transform(T)
+
+    # la cadena completa del modelo a la escena, para poder traer la camara
+    # y cualquier otro objeto del .blend del cliente por el mismo camino
+    global MODEL_TO_SCENE, MODEL_SCALE
+    MODEL_TO_SCENE = T @ M
+    MODEL_SCALE = s
 
     print('escala aplicada: %.4f' % s)
     for o in meshes:
@@ -284,6 +322,18 @@ def main():
 
     preview = C.arg('preview')
     if preview:
+        if '--santi' in args:
+            loc, look, up, clip = client_camera()
+            print('camara del cliente -> escena')
+            print('  posicion (%.4f, %.4f, %.4f)' % (loc.x, loc.y, loc.z))
+            print('  mira a   (%.4f, %.4f, %.4f)' % (look.x, look.y, look.z))
+            print('  arriba   (%.3f, %.3f, %.3f)   clip %.3f m' % (up.x, up.y, up.z, clip))
+            parts = separate_parts(body)
+            group_by_zone(parts)
+            C.render_clay(preview, cam_loc=tuple(loc), cam_look=tuple(look),
+                          lens=CAM_MODEL['lens'], res=(1280, 800),
+                          light_at=2.6, exposure=-0.6, clip_start=clip, up=up)
+            return
         if '--raw' not in args:
             parts = separate_parts(body)
             print('%d partes sueltas -> zonas:' % len(parts))

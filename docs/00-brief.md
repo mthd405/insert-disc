@@ -170,3 +170,37 @@ npm run dev
 `?raw=1` en la URL apaga todo el post-procesado: sirve para ver qué está pasando de verdad
 en la escena cuando algo se ve mal. En desarrollo, `store` queda colgado de `window` para
 llevar la escena a cualquier estado desde la consola.
+
+## La cámara, resuelta
+
+La posición la fijó el cliente en `CAR_MODEL_SANTI.blend` y el script la trae por la
+misma cadena de transformación que al auto, así que si cambia la escala la cámara la
+sigue sola. En coordenadas del modelo:
+
+| | |
+|---|---|
+| posición | (1.8636, −0.8947, 2.0052) |
+| rotación | (80.139°, 0°, 90°) XYZ |
+| lente | 35 mm, sensor 36 mm |
+| clip start | 1.44 (recorta el respaldo del asiento) |
+
+Ya en el espacio de la escena, en metros:
+
+| | |
+|---|---|
+| posición | (−0.3657, 0.7820, 0.9569) |
+| mira a | (−0.3657, 0.6108, −0.0283) |
+| arriba | (0, 0.985, −0.171) |
+| clip start | 0.553 m |
+
+El ojo queda a **78 cm** del piso, no a 1.12 m como estaba antes: este auto es un
+deportivo con el techo a 95 cm y el asiento muy reclinado.
+
+### Una trampa que costó caro
+
+Blender tiene `to_track_quat('-Z', 'Y')` para apuntar una cámara, y es lo natural de
+usar. Pero elige el "arriba" que más se parezca al eje que uno le nombra, y cuando la
+dirección de vista se acerca a ese eje la elección se vuelve inestable: la toma sale
+rotada, o directamente dada vuelta, y uno busca el error en la geometría. Teniendo los
+vectores de adelante y arriba, armar la matriz a mano no deja nada librado a la
+interpretación. Está en `render_clay(up=...)`.
