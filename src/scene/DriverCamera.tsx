@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { GLASS_LAYER } from './RainMask'
 import { useStore } from '../state/store'
 
 /**
@@ -100,6 +101,11 @@ export function DriverCamera() {
     pitch: 0,
     fov: POSES.cabin.fov,
   })
+
+  // Los vidrios viven en su propia capa para que el pase de máscara pueda
+  // renderizarlos solos. La cámara principal tiene que ver las dos o el parabrisas
+  // desaparece de la escena.
+  useMemo(() => camera.layers.enable(GLASS_LAYER), [camera])
 
   const tmp = useMemo(
     () => ({

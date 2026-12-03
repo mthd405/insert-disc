@@ -1,14 +1,18 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { markAsGlass } from './RainMask'
 
 /**
  * Los vidrios y la chapa que se ve desde adentro.
  *
- * Clave para el efecto de lluvia: los vidrios NO escriben profundidad (depthWrite=false).
- * El pase de lluvia en post usa el depth buffer para saber qué píxeles están "del otro lado
- * del vidrio" y distorsionar solo esos. Si el parabrisas escribiera depth, las gotas
- * taparían también el tablero y se rompería todo.
+ * Clave para el efecto de lluvia: los vidrios NO escriben profundidad (depthWrite=false),
+ * y además van marcados con `markAsGlass`, que los manda a una capa propia.
+ *
+ * Esa capa es lo que le dice al pase de lluvia DÓNDE hay vidrio. Antes la lluvia se
+ * decidía por distancia (todo lo que estuviera a más de 1.15 m se mojaba) y el fondo
+ * del tablero y la capota del instrumental, que se van más lejos que eso, se mojaban
+ * también. Ver `RainMask.tsx`.
  *
  * De noche el vidrio no es invisible: te devuelve el reflejo del interior. Por eso
  * metalness alta y roughness baja, para que agarre el environment map de la cabina.
@@ -59,7 +63,7 @@ export function Glass() {
   return (
     <group>
       {/* parabrisas */}
-      <mesh position={WINDSHIELD.pos} rotation={[WINDSHIELD.tilt, 0, 0]} renderOrder={10}>
+      <mesh ref={markAsGlass} position={WINDSHIELD.pos} rotation={[WINDSHIELD.tilt, 0, 0]} renderOrder={10}>
         <planeGeometry args={[WINDSHIELD.width, WINDSHIELD.height]} />
         <GlassMaterial />
       </mesh>
@@ -67,6 +71,7 @@ export function Glass() {
       {/* ventanillas laterales */}
       {[-1, 1].map((s) => (
         <mesh
+          ref={markAsGlass}
           key={s}
           position={[s * 0.8, 1.14, -0.05]}
           rotation={[0, s * Math.PI * 0.5, 0]}
@@ -78,7 +83,7 @@ export function Glass() {
       ))}
 
       {/* luneta trasera, apenas insinuada */}
-      <mesh position={[0, 1.16, 1.5]} rotation={[-0.5, 0, 0]} renderOrder={10}>
+      <mesh ref={markAsGlass} position={[0, 1.16, 1.5]} rotation={[-0.5, 0, 0]} renderOrder={10}>
         <planeGeometry args={[1.3, 0.5]} />
         <GlassMaterial opacity={0.09} />
       </mesh>

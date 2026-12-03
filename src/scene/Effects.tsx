@@ -9,10 +9,12 @@ import {
 } from '@react-three/postprocessing'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BlendFunction, ToneMappingMode } from 'postprocessing'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RainGlassEffect } from '../shaders/RainGlassEffect'
 import { useStore } from '../state/store'
+import { FOCUS_POINT } from './focus'
+import { useRainMask } from './RainMask'
 
 /**
  * La cadena de post-procesado. Acá se define más del look que en toda la geometría junta.
@@ -31,6 +33,7 @@ import { useStore } from '../state/store'
 function RainGlass({ intensity, blur }: { intensity: number; blur: number }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
+  const mask = useRainMask()
 
   const effect = useMemo(() => new RainGlassEffect({ intensity, blur }), [])
 
@@ -38,6 +41,10 @@ function RainGlass({ intensity, blur }: { intensity: number; blur: number }) {
     effect.intensity = intensity
     effect.blurAmount = blur
   }, [effect, intensity, blur])
+
+  useEffect(() => {
+    effect.mask = mask
+  }, [effect, mask])
 
   useEffect(() => {
     effect.setSize(size.width, size.height)
@@ -53,57 +60,56 @@ function RainGlass({ intensity, blur }: { intensity: number; blur: number }) {
 /** ?raw=1 apaga todo el post. Sirve para ver qué está pasando de verdad en la escena. */
 const RAW = typeof window !== 'undefined' && new URLSearchParams(location.search).has('raw')
 
+/* Puntos de foco fijos. Constantes de módulo y no literales adentro del frame:
+   crear tres Vector3 por cuadro es basura que el recolector después tiene que juntar. */
+const AT_GLOVEBOX = new THREE.Vector3(0.39, 0.58, -0.46)
+const AT_VISOR = new THREE.Vector3(-0.33, 1.26, -0.43)
+const AT_STREET = new THREE.Vector3(0, 1.05, -1.0)
+
 export function Effects() {
   const view = useStore((s) => s.view)
   const openDrawer = useStore((s) => s.openDrawer)
-
-  // El foco sigue a dónde estás mirando, como el ojo. Mirando la calle, enfoca el
-  // parabrisas y la ciudad queda en bokeh; buscando un disco, enfoca los lomos y la
-  // calle se deshace. Si quedara fijo, la guantera se vería borrosa justo cuando elegís.
-  const focus = useMemo<[number, number, number]>(() => {
-    if (view === 'inspect') return [-0.36, 1.06, -0.17]
-    if (openDrawer === 'glovebox') return [0.39, 0.58, -0.46]
-    if (openDrawer === 'visor') return [-0.33, 1.26, -0.43]
-    return [0, 1.05, -1.0]
-  }, [view, openDrawer])
+  const dof = useRef<{ target: THREE.Vector3 } | null>(null)
 
   /**
    * Cuánta profundidad entra en foco en cada pose. Valores chicos = banda de foco
    * angosta = todo lo demás deshecho.
+   *
+   * Mirando la calle queremos que se deshaga: en las referencias afuera no hay nada
+   * legible, es un campo de manchones de luz, y eso no se consigue modelando mejor la
+   * ciudad sino con foco corto y bokeh grande. Eligiendo un disco a 25 cm, con ese
+   * mismo foco no se lee un solo lomo, así que la banda se abre. Un ojo hace lo mismo:
+   * no cambia de lente, cambia a qué le presta atención.
    */
   const lens = useMemo(() => {
-    if (view === 'inspect') return { focal: 0.05, bokeh: 2.4 }
-    if (openDrawer) return { focal: 0.06, bokeh: 2.0 }
+    if (view === 'inspect') return { focal: 0.03, bokeh: 5 }
+    if (openDrawer) return { focal: 0.06, bokeh: 2 }
     return { focal: 0.013, bokeh: 16 }
   }, [view, openDrawer])
+
+  /*
+    El punto de foco se escribe cada frame, no por props.
+
+    En inspect lo publica el propio JewelCase con su posición real de mundo
+    (`FOCUS_POINT`), así el foco lo sigue mientras entra, respira y lo girás. Con un
+    punto fijo la caja salía blanda y la ciudad nítida, que es justo lo contrario de
+    lo que pasa cuando mirás algo a veinte centímetros.
+  */
+  useFrame(() => {
+    if (!dof.current) return
+    if (view === 'inspect') dof.current.target = FOCUS_POINT
+    else if (openDrawer === 'glovebox') dof.current.target = AT_GLOVEBOX
+    else if (openDrawer === 'visor') dof.current.target = AT_VISOR
+    else dof.current.target = AT_STREET
+  })
 
   if (RAW) return null
 
   return (
     <EffectComposer multisampling={4} enableNormalPass={false}>
-      {/*
-        El foco está en el parabrisas, no en el infinito. Tablero, volante y gotas quedan
-        nítidos; la calle se deshace en bokeh. `focalLength` acá es cuánta profundidad
-        entra en foco: si es muy corto se desenfocan hasta los relojes del tablero, que
-        están a medio metro de los ojos.
-      */}
-      {/*
-        El bokeh es media escena.
-
-        En las tres referencias que mandó el cliente afuera NO HAY NADA LEGIBLE: la
-        calle es un campo de manchones de luz. Eso no se consigue modelando mejor la
-        ciudad, se consigue con un foco corto y un bokeh grande. El foco está en el
-        parabrisas, así que las gotas quedan nítidas y todo lo que está del otro lado
-        del vidrio se deshace. Encima tapa lo que la ciudad tiene de pobre, que es
-        justo lo que hace una lente de verdad a f/1.8 de noche.
-
-        Pero el desenfoque no puede ser el mismo en todas las poses. Mirando la calle
-        queremos que se deshaga; eligiendo un disco a 25 cm, con ese mismo foco no se
-        lee un solo lomo. Un ojo hace lo mismo: no cambia de lente, cambia a qué le
-        presta atención y cuánta profundidad acepta.
-      */}
       <DepthOfField
-        target={focus}
+        ref={dof as never}
+        target={FOCUS_POINT}
         focalLength={lens.focal}
         bokehScale={lens.bokeh}
         height={700}

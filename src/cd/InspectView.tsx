@@ -1,7 +1,9 @@
+import { Environment, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { INSPECT_ANCHOR, INSPECT_TILT } from '../scene/DriverCamera'
+import { FOCUS_POINT } from '../scene/focus'
 import { useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
 
@@ -125,6 +127,15 @@ export function InspectView() {
     )
     g.scale.setScalar(0.82 + a * 0.18)
 
+    /*
+      Le decimos al desenfoque dónde está la caja, de verdad y cada frame.
+      El grupo cuelga de la raíz de la escena, así que su posición local ya es la de
+      mundo. Antes el foco apuntaba a una constante y la caja, que entra desde abajo
+      con animación, quedaba un par de centímetros fuera del plano enfocado: salía
+      blanda ella y nítida la ciudad.
+    */
+    FOCUS_POINT.copy(g.position)
+
     const flipNow = g.userData.flip ?? 0
     const nextFlip = flipNow + (flipTarget - flipNow) * k * 0.7
     g.userData.flip = nextFlip
@@ -140,11 +151,62 @@ export function InspectView() {
 
   return (
     <>
+      {active && <InspectEnvironment />}
       <InspectLight on={active} />
       <group ref={group}>
         <JewelCase album={album} open={caseOpen ? 1 : 0} quality="high" />
       </group>
     </>
+  )
+}
+
+/**
+ * El entorno reflejado mientras mirás un disco.
+ *
+ * El problema: el resto de la escena usa como environment una sonda que captura la
+ * ciudad, y la ciudad de noche es casi negra. Un plástico brillante reflejando negro
+ * no se ve como plástico, se ve como cartón pintado — no tiene nada que devolver.
+ *
+ * Acá lo reemplazamos por un set armado a mano, que es lo que haría un fotógrafo de
+ * producto: tres fuentes, cada una con su excusa física adentro del auto. Lo que de
+ * verdad importa es la TERCERA, la franja finita y fuerte: es la que dibuja la línea
+ * de luz que recorre los biseles de 0,35 mm de la caja cuando la girás. Sin una
+ * fuente chica y dura, un bisel no tiene con qué existir.
+ *
+ * `frames={1}` lo hornea una sola vez. Al salir de inspect el componente se
+ * desmonta y drei devuelve la sonda de la ciudad.
+ */
+function InspectEnvironment() {
+  return (
+    <Environment frames={1} resolution={256} environmentIntensity={1.0}>
+      {/* el plafón del techo: cálido, ancho y desde arriba */}
+      <Lightformer
+        form="rect"
+        intensity={2.4}
+        color="#ffcf96"
+        scale={[2.2, 0.7, 1]}
+        position={[0, 3.2, 0.6]}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
+      {/* el parabrisas: una franja fría y grande que entra de frente */}
+      <Lightformer
+        form="rect"
+        intensity={0.85}
+        color="#7fa6d8"
+        scale={[4, 2.2, 1]}
+        position={[0, 0.4, -3.4]}
+        rotation={[0, 0, 0]}
+      />
+      {/* el farol de la esquina por la ventanilla: chico y duro, el que dibuja el bisel */}
+      <Lightformer
+        form="rect"
+        intensity={7}
+        color="#fff2e0"
+        scale={[0.1, 1.6, 1]}
+        position={[-2.6, 1.6, -0.6]}
+        rotation={[0, -Math.PI / 2, 0]}
+      />
+    </Environment>
   )
 }
 

@@ -28,9 +28,12 @@ import * as THREE from 'three'
  * - Cada gota tiene un punto especular. Es lo que las hace existir cuando lo que
  *   tienen detrás está oscuro.
  *
- * La máscara sale del depth buffer. Los vidrios del auto no escriben profundidad, así
- * que cada píxel sabe a qué distancia está lo que se ve: menos de ~1.2 m es interior
- * de la cabina y no se toca. Por eso el tablero nunca se moja y la calle sí.
+ * La máscara NO sale de la distancia. Sale de renderizar los vidrios solos en un
+ * render target aparte (`scene/RainMask.tsx`), que entrega dónde hay vidrio y a qué
+ * distancia está. Antes se usaba la profundidad —todo lo que estuviera a más de
+ * 1.15 m se mojaba— y el tablero terminaba mojado, porque la capota del instrumental
+ * y el fondo del tablero se van más lejos que eso. La distancia nunca fue la pregunta
+ * correcta: la pregunta es si entre este píxel y yo hay un vidrio.
  *
  * IMPORTANTE: este pase va DESPUÉS del bloom. Las gotas tienen que refractar las luces
  * ya florecidas; al revés, cada gota se ve como mugre en vez de multiplicar los faroles.
@@ -44,6 +47,7 @@ uniform float uIntensity;
 uniform float uBlur;
 uniform vec2  uAspect;
 uniform vec2  uTexel;
+uniform sampler2D uMask;
 
 float hash11(float p){
   p = fract(p * 0.1031);
@@ -199,9 +203,19 @@ vec3 haze(vec2 uv, float radius){
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor){
-  float dist = linearDepth(depth);
-  // Más cerca de 1.2 m es la cabina: ahí no hay vidrio de por medio y no se toca.
-  float outside = smoothstep(1.15, 2.30, dist);
+  /*
+    Dos condiciones, no una. Hay gotas si:
+      1. en este píxel hay vidrio, y
+      2. lo que se ve está MÁS LEJOS que ese vidrio.
+
+    La segunda es la que impide que llueva sobre el espejo retrovisor y el pilar A,
+    que están delante del parabrisas y por lo tanto de este lado del agua.
+  */
+  vec2 m = texture2D(uMask, uv).rg;
+  float sceneDist = linearDepth(depth);
+  float beyond = smoothstep(0.03, 0.30, sceneDist - m.g);
+  float outside = m.r * beyond;
+
   if (outside < 0.004 || uIntensity < 0.01) {
     outputColor = inputColor;
     return;
@@ -250,17 +264,18 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   col += d.w * mask * (0.035 + behind * 1.5) * vec3(1.0, 0.97, 0.92);
 
   /*
-    El menisco.
+    El menisco: solo el filo claro.
 
-    Es lo que hace que una gota sobre fondo negro siga siendo visible. El borde de
-    una gota apoyada en vidrio no es un corte: la tensión superficial levanta un
-    anillo que concentra oscuridad adentro y deja un filo claro afuera. Sin esto
-    las gotas solo existen donde hay una luz atrás, y el parabrisas se ve limpio
-    justo en las zonas oscuras, que es donde más se nota que falta agua.
+    Es lo que hace que una gota sobre fondo negro siga siendo visible. La tensión
+    superficial levanta el borde de la gota y ese reborde capta luz rasante, así que
+    toda gota tiene un filo más claro que su entorno.
+
+    Antes esto además oscurecía el interior del anillo (col *= 1 - rim*0.42) y estaba
+    mal: sobre fondo oscuro, que es casi toda esta escena, un borde negro no se lee
+    como agua, se lee como mugre pegada al vidrio.
   */
   float rim = d.z * (1.0 - d.z) * 4.0 * uIntensity;
-  col *= 1.0 - rim * 0.42;
-  col += rim * 0.055 * vec3(0.82, 0.9, 1.0);
+  col += rim * 0.07 * vec3(0.82, 0.9, 1.0);
 
   // el agua tira a frío y come un poco de saturación
   col = mix(col, col * vec3(0.93, 0.97, 1.06), 0.3);
@@ -287,6 +302,7 @@ export class RainGlassEffect extends Effect {
         ['uBlur', new THREE.Uniform(blur)],
         ['uAspect', new THREE.Uniform(new THREE.Vector2(1, 1))],
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
+        ['uMask', new THREE.Uniform(null)],
       ]),
     })
   }
@@ -313,5 +329,10 @@ export class RainGlassEffect extends Effect {
   }
   set blurAmount(v: number) {
     this.uniforms.get('uBlur')!.value = v
+  }
+
+  /** el render target donde se dibujaron los vidrios solos */
+  set mask(t: THREE.Texture | null) {
+    this.uniforms.get('uMask')!.value = t
   }
 }
