@@ -18,7 +18,7 @@ export function App() {
           alpha: false,
           toneMapping: THREE.NoToneMapping,
         }}
-        camera={{ fov: 52, near: 0.05, far: 220, position: [-0.36, 1.12, 0.14] }}
+        camera={{ fov: 37.8, near: 0.05, far: 220, position: [-0.3657, 0.782, 0.9569] }}
         onCreated={({ gl }) => {
           gl.setClearColor('#04060a')
         }}

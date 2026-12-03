@@ -1,4 +1,4 @@
-import { CarInterior } from './CarInterior'
+import { Interior } from './Interior'
 import { City } from './City'
 import { DriverCamera } from './DriverCamera'
 import { Effects } from './Effects'
@@ -23,7 +23,7 @@ export function Scene() {
       <RainFall />
 
       {/* el auto */}
-      <CarInterior />
+      <Interior />
       <Glass />
 
       {/* lo que se toca */}

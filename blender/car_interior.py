@@ -320,6 +320,27 @@ def main():
             print('vista', label)
         return
 
+    out = C.arg('out')
+    if out:
+        parts = separate_parts(body)
+        print('%d partes sueltas -> zonas:' % len(parts))
+        zones = group_by_zone(parts)
+        well, lid = build_console()
+
+        objs = list(zones.values()) + [wheel, well, lid]
+        for o in objs:
+            # un material con nombre por pieza: el glTF se lo lleva como slot y del
+            # otro lado React arma el material de verdad. Blender aporta la forma.
+            C.assign(o, C.material('m_' + o.name, roughness=0.7))
+            try:
+                o.data.calc_loop_triangles()
+            except Exception:
+                pass
+        total = sum(len(o.data.loop_triangles) for o in objs if o.type == 'MESH')
+        print('exportando %d objetos, %d tris' % (len(objs), total))
+        C.export_gltf(objs, out, scale=1.0)
+        return
+
     preview = C.arg('preview')
     if preview:
         if '--santi' in args:
@@ -342,6 +363,69 @@ def main():
         driver_preview(preview, wheel, eye_y=ey, pitch=float(C.arg('pitch', '0')),
                        lens=float(C.arg('lens')) if C.arg('lens') else None)
         return
+
+
+
+
+# ------------------------------------------------------------------ la consola
+#
+# El compartimento de CDs. Posicion tomada de la pieza que modelo el cliente en
+# CAR_MODEL_SANTI.blend; el ancho sale del documento: 15 cm.
+#
+# Por que 15 y no los 9.9 que tenia su pieza: los CDs van con el LOMO HACIA ARRIBA,
+# para leerlos de arriba abajo. El lomo de una caja es la cara de 10 x 125 mm, asi
+# que para que esa cara mire al techo la caja tiene que estar parada sobre su canto
+# largo: 125 mm en horizontal y 142 mm en vertical, hundidos. Hacen falta 125 mm de
+# luz mas tolerancia. Con 9.9 cm no entraba una caja a escala real, y una caja de CD
+# mas chica que una caja de CD se nota al instante cuando la tenes en la mano.
+CONSOLE = {
+    'cx': -0.022,          # centro en X, el del cliente
+    'top': 0.378,          # altura de la boca del hueco
+    'z0': -0.012,          # extremo delantero
+    'z1': 0.186,           # extremo trasero (ahi va la bisagra)
+    'inner_w': 0.150,      # 15 cm de ancho, lo que pide el documento
+    'depth': 0.128,        # hondo: la caja asoma solo 18 mm
+    'wall': 0.009,
+}
+
+
+def build_console():
+    """
+    El hueco de los CDs y su tapa apoyabrazos.
+
+    Se modela por script y no se reusa la malla del cliente por dos razones: su pieza
+    es un bloque de 76 triangulos sin biselar y con el origen enredado en la cadena de
+    vacios que deja Sketchfab, y ademas hay que ensancharla. Lo que se conserva es lo
+    que importa: donde esta.
+
+    La tapa sale como objeto aparte con el origen EXACTAMENTE sobre la bisagra, que es
+    lo unico que permite abrirla del otro lado con una sola rotacion.
+    """
+    K = CONSOLE
+    w = K['inner_w'] + K['wall'] * 2
+    length = K['z1'] - K['z0']
+    cz = (K['z0'] + K['z1']) / 2
+    depth = K['depth']
+
+    # el cajon: una caja a la que se le vacia el interior por arriba
+    well = C.box('consola_hueco', (w, depth + K['wall'], length + K['wall'] * 2),
+                 (K['cx'], K['top'] - (depth + K['wall']) / 2, cz))
+    cav = C.box('cav', (K['inner_w'], depth, length),
+                (K['cx'], K['top'] - depth / 2 + 0.02, cz))
+    C.boolean(well, cav)
+    C.bevel(well, 0.0015, 2)
+    C.smooth_by_angle(well, 34)
+
+    # la tapa: apoyabrazos con el canto redondeado
+    lid = C.box('consola_tapa', (w + 0.012, 0.018, length + 0.014),
+                (K['cx'], K['top'] + 0.009, cz))
+    C.bevel(lid, 0.005, 3)
+    C.smooth_by_angle(lid, 36)
+    # la bisagra va en el borde TRASERO: la tapa se levanta hacia el conductor,
+    # que es como abre un apoyabrazos de verdad
+    C.set_origin(lid, (K['cx'], K['top'], K['z1'] + 0.007))
+
+    return well, lid
 
 
 if __name__ == '__main__':

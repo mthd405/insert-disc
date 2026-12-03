@@ -40,8 +40,15 @@ const lens = (mm: number) => (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI
 // Ojos del conductor sentado: 1.12 m sobre el piso del auto, 36 cm a la izquierda del eje.
 const POSES: Record<string, Pose> = {
   cabin: {
-    pos: new THREE.Vector3(-0.36, 1.12, 0.17),
-    look: new THREE.Vector3(-0.3, 0.94, -3.0),
+    /*
+      Esta pose NO es una eleccion de diseno mia: es la camara que fijo el cliente en
+      CAR_MODEL_SANTI.blend, traida al espacio de la escena por la misma cadena de
+      transformacion que el auto (ver blender/car_interior.py). El ojo queda a 78 cm
+      del piso, no a 1.12 m: este auto es un deportivo con el techo a 95 cm y el
+      asiento muy reclinado.
+    */
+    pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
+    look: new THREE.Vector3(-0.3657, 0.2684, -1.9987),
     // El recorrido no es simétrico: hacia la derecha hay más porque ahí están el stereo
     // y la guantera, y uno gira la cabeza para mirarlos.
     yaw: [d(30), d(50)],
@@ -67,8 +74,8 @@ const POSES: Record<string, Pose> = {
     fov: lens(42),
   },
   inspect: {
-    pos: new THREE.Vector3(-0.36, 1.1, 0.12),
-    look: new THREE.Vector3(-0.36, 1.06, -0.3),
+    pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
+    look: new THREE.Vector3(-0.3657, 0.7375, 0.7007),
     yaw: [d(4), d(4)],
     pitch: [d(3), d(3)],
     fov: lens(38),
@@ -79,9 +86,9 @@ const POSES: Record<string, Pose> = {
  * Dónde flota el CD cuando lo tenés en la mano: sobre el eje de la pose de inspección,
  * a 26 cm de los ojos. Más cerca se sale del cuadro, más lejos deja de leerse la letra chica.
  */
-export const INSPECT_ANCHOR = new THREE.Vector3(-0.36, 1.075, -0.139)
+export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7375, 0.7007)
 /** inclinación para que la caja quede perpendicular a la mirada en esa pose */
-export const INSPECT_TILT = -0.095
+export const INSPECT_TILT = -0.172
 
 const ease = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), 1.6)
 
