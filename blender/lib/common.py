@@ -367,7 +367,8 @@ def export_gltf(objects, path, scale=0.001):
 # -------------------------------------------------------------------- preview
 
 
-def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0, lens=60):
+def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0, lens=60,
+                light_at=320.0, exposure=0.0, clip_start=None):
     """
     Render clay: todo gris mate, tres luces.
 
@@ -384,6 +385,7 @@ def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = False
     sc.view_settings.view_transform = 'Standard'
+    sc.view_settings.exposure = exposure
 
     # fondo gris medio
     world = bpy.data.worlds.new('w')
@@ -408,6 +410,11 @@ def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0
 
     cam_data = bpy.data.cameras.new('cam')
     cam_data.lens = lens
+    if clip_start:
+        # recorta lo que esta pegado a la camara: el respaldo del asiento, que si no
+        # tapa toda la toma. Es el mismo truco que se usa en el viewport para poder
+        # mirar un interior desde el lugar donde de verdad va la cabeza.
+        cam_data.clip_start = clip_start
     cam = bpy.data.objects.new('cam', cam_data)
     bpy.context.collection.objects.link(cam)
     cam.location = cam_loc
@@ -415,10 +422,13 @@ def render_clay(path, cam_loc, cam_look=(0, 0, 0), res=(1000, 780), lid_open=0.0
     cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     sc.camera = cam
 
+    # Las luces se colocan en proporción al tamaño del objeto. Una potencia fija
+    # sirve para una caja de 14 cm y quema por completo un interior de 5 m.
+    k = light_at / 320.0
     for loc, energy, size in (
-        ((-260, -180, 320), 2.4e6, 220),
-        ((300, -120, 90), 6e5, 300),
-        ((40, 260, 160), 4e5, 260),
+        ((-260 * k, -180 * k, 320 * k), 2.4e6 * k * k, 220 * k),
+        ((300 * k, -120 * k, 90 * k), 6e5 * k * k, 300 * k),
+        ((40 * k, 260 * k, 160 * k), 4e5 * k * k, 260 * k),
     ):
         ld = bpy.data.lights.new('l', 'AREA')
         ld.energy = energy

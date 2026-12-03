@@ -4,6 +4,7 @@ dist/
 
 # el zip original del modelo: lo que se versiona es el FBX ya extraído
 car-interior.zip
+car_interior.zip
 
 # salidas intermedias del pipeline de Blender
 blender/**/*.blend
