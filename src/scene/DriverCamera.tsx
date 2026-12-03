@@ -1,0 +1,168 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { useStore } from '../state/store'
+
+/**
+ * La cámara está clavada en el asiento del conductor. No hay vuelo libre.
+ *
+ * El mouse mueve la cabeza dentro de topes: muy sutil cerca del centro y con más recorrido
+ * en los extremos, así se entiende que es una escena 3D sin que puedas mirar a cualquier lado.
+ * El mapeo no lineal (pow 1.6) es lo que hace que el movimiento chico se sienta chico.
+ *
+ * Al abrir la guantera o la visera la cámara no se teletransporta: interpola hacia una pose
+ * nueva, como si girases el cuerpo. Es lo que hace que no se sienta a menú.
+ */
+
+interface Pose {
+  pos: THREE.Vector3
+  look: THREE.Vector3
+  /**
+   * Cuánto puede girar la cabeza, en radianes y como MAGNITUDES POSITIVAS:
+   * yaw = [izquierda, derecha], pitch = [abajo, arriba].
+   * El signo lo pone el mapeo, no la tabla: guardar los topes con signo era lo que
+   * hacía que el paneo saliera invertido.
+   */
+  yaw: [number, number]
+  pitch: [number, number]
+  /**
+   * Vertical, que es lo que usa three. Para pasar de milimetraje de cámara full frame:
+   * fov = 2 * atan(24 / (2 * mm)). Un 35 mm da 37.8°, un 28 mm da 46.4°.
+   */
+  fov: number
+}
+
+const d = (deg: number) => (deg * Math.PI) / 180
+/** fov vertical equivalente a un objetivo de `mm` en full frame (sensor de 24 mm de alto) */
+const lens = (mm: number) => (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI
+
+// Ojos del conductor sentado: 1.12 m sobre el piso del auto, 36 cm a la izquierda del eje.
+const POSES: Record<string, Pose> = {
+  cabin: {
+    pos: new THREE.Vector3(-0.36, 1.12, 0.17),
+    look: new THREE.Vector3(-0.3, 0.94, -3.0),
+    // El recorrido no es simétrico: hacia la derecha hay más porque ahí están el stereo
+    // y la guantera, y uno gira la cabeza para mirarlos.
+    yaw: [d(30), d(50)],
+    pitch: [d(21), d(13)],
+    // 35 mm: es el que ve parecido a un ojo humano sin deformar lo que tenés cerca.
+    // Antes estaba en 52° (un 24 mm) y por eso el tablero se comía el cuadro.
+    fov: lens(35),
+  },
+  // Para la guantera uno se inclina hacia el asiento del acompañante. Es el único momento
+  // en que la cámara deja el eje del conductor, y se nota como gesto, no como teletransporte.
+  glovebox: {
+    pos: new THREE.Vector3(-0.2, 1.03, 0.0),
+    look: new THREE.Vector3(0.39, 0.58, -0.46),
+    yaw: [d(13), d(13)],
+    pitch: [d(9), d(9)],
+    fov: lens(50),
+  },
+  visor: {
+    pos: new THREE.Vector3(-0.36, 1.08, 0.1),
+    look: new THREE.Vector3(-0.33, 1.26, -0.44),
+    yaw: [d(13), d(14)],
+    pitch: [d(8), d(8)],
+    fov: lens(42),
+  },
+  inspect: {
+    pos: new THREE.Vector3(-0.36, 1.1, 0.12),
+    look: new THREE.Vector3(-0.36, 1.06, -0.3),
+    yaw: [d(4), d(4)],
+    pitch: [d(3), d(3)],
+    fov: lens(38),
+  },
+}
+
+/**
+ * Dónde flota el CD cuando lo tenés en la mano: sobre el eje de la pose de inspección,
+ * a 26 cm de los ojos. Más cerca se sale del cuadro, más lejos deja de leerse la letra chica.
+ */
+export const INSPECT_ANCHOR = new THREE.Vector3(-0.36, 1.075, -0.139)
+/** inclinación para que la caja quede perpendicular a la mirada en esa pose */
+export const INSPECT_TILT = -0.095
+
+const ease = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), 1.6)
+
+export function DriverCamera() {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const view = useStore((s) => s.view)
+  const openDrawer = useStore((s) => s.openDrawer)
+  const started = useStore((s) => s.started)
+
+  const poseKey = view === 'inspect' ? 'inspect' : (openDrawer ?? 'cabin')
+
+  // estado interpolado
+  const cur = useRef({
+    pos: POSES.cabin.pos.clone(),
+    look: POSES.cabin.look.clone(),
+    yaw: 0,
+    pitch: 0,
+    fov: POSES.cabin.fov,
+  })
+
+  const tmp = useMemo(
+    () => ({
+      // Matrix4.lookAt usa la convención de cámara (-Z hacia el objetivo).
+      // Object3D.lookAt NO: apunta el +Z y dejaría la cámara mirando a los asientos.
+      m: new THREE.Matrix4(),
+      up: new THREE.Vector3(0, 1, 0),
+      q: new THREE.Quaternion(),
+      off: new THREE.Quaternion(),
+      euler: new THREE.Euler(0, 0, 0, 'YXZ'),
+    }),
+    [],
+  )
+
+  useFrame((state, delta) => {
+    const target = POSES[poseKey]
+    const c = cur.current
+    // smoothing independiente del framerate
+    const k = 1 - Math.pow(0.0015, delta)
+    const kSlow = 1 - Math.pow(0.02, delta)
+
+    c.pos.lerp(target.pos, k * 0.55)
+    c.look.lerp(target.look, k * 0.55)
+    c.fov += (target.fov - c.fov) * k * 0.5
+
+    // el mouse manda, pero recortado a los topes de esta pose
+    const px = started ? ease(THREE.MathUtils.clamp(state.pointer.x, -1, 1)) : 0
+    const py = started ? ease(THREE.MathUtils.clamp(state.pointer.y, -1, 1)) : 0
+
+    /*
+      Los signos. La cámara mira hacia su propio -Z, así que un giro +Y la lleva hacia el
+      -X: mirar a la DERECHA es yaw NEGATIVO. Por eso el mouse a la derecha tiene que
+      restar. Esto estaba al revés y era lo que hacía sentir el paneo invertido.
+      En el cabeceo no hay vuelta: pointer.y vale +1 arriba y un giro +X levanta la vista.
+    */
+    const yawT = px >= 0 ? -px * target.yaw[1] : -px * target.yaw[0]
+    const pitchT = py >= 0 ? py * target.pitch[1] : py * target.pitch[0]
+
+    c.yaw += (yawT - c.yaw) * kSlow
+    c.pitch += (pitchT - c.pitch) * kSlow
+
+    // respiración: no es decorativa, es lo que evita que la toma parezca un render fijo
+    const t = state.clock.elapsedTime
+    const breathY = Math.sin(t * 0.62) * 0.0045 + Math.sin(t * 1.31) * 0.0016
+    const breathX = Math.sin(t * 0.47 + 1.3) * 0.0035
+    const breathRoll = Math.sin(t * 0.39 + 0.6) * 0.0035
+
+    camera.position.set(c.pos.x + breathX, c.pos.y + breathY, c.pos.z)
+
+    tmp.m.lookAt(camera.position, c.look, tmp.up)
+    tmp.q.setFromRotationMatrix(tmp.m)
+
+    // un poco de inclinación de cabeza acompañando el giro, como hace una persona
+    tmp.euler.set(c.pitch, c.yaw, c.yaw * 0.06 + breathRoll)
+    tmp.off.setFromEuler(tmp.euler)
+    tmp.q.multiply(tmp.off)
+    camera.quaternion.copy(tmp.q)
+
+    if (Math.abs(camera.fov - c.fov) > 0.001) {
+      camera.fov = c.fov
+      camera.updateProjectionMatrix()
+    }
+  })
+
+  return null
+}

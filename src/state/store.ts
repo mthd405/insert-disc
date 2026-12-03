@@ -1,0 +1,139 @@
+import { create } from 'zustand'
+import { ALBUMS, albumById, type AlbumSource } from '../data/albums'
+
+export type View = 'cabin' | 'inspect'
+
+interface State {
+  /** arrancó la experiencia (hace falta un gesto del usuario para el audio) */
+  started: boolean
+  view: View
+
+  /** qué compartimento está abierto */
+  openDrawer: AlbumSource | null
+  /** el CD que tengo en la mano, mirándolo de cerca */
+  inspectId: string | null
+  /** la tapa de la caja está abierta */
+  caseOpen: boolean
+  /** estoy viendo la contratapa */
+  caseFlipped: boolean
+
+  /** el disco que está adentro del stereo */
+  loadedId: string | null
+  power: boolean
+  playing: boolean
+  trackIndex: number
+  volume: number
+
+  /** segundos transcurridos del tema actual, para la pantallita */
+  elapsed: number
+
+  /** qué está señalando el cursor, para el cartelito de abajo */
+  hover: string | null
+
+  /**
+   * El plafón del techo. Arranca apagado porque la cabina tiene que estar oscura:
+   * la luz de adentro es un gesto, no el estado por defecto. Mirar un disco lo
+   * prende solo (es lo que uno hace de verdad), y el interruptor lo deja prendido.
+   */
+  dome: boolean
+  toggleDome: () => void
+
+  start: () => void
+  setHover: (h: string | null) => void
+  toggleDrawer: (d: AlbumSource) => void
+  closeDrawer: () => void
+  inspect: (id: string) => void
+  stopInspect: () => void
+  toggleCase: () => void
+  flipCase: () => void
+  load: (id: string) => void
+  eject: () => void
+  togglePower: () => void
+  togglePlay: () => void
+  next: () => void
+  prev: () => void
+  setVolume: (v: number) => void
+  setElapsed: (s: number) => void
+}
+
+export const useStore = create<State>((set, get) => ({
+  started: false,
+  view: 'cabin',
+  openDrawer: null,
+  inspectId: null,
+  caseOpen: false,
+  caseFlipped: false,
+  loadedId: null,
+  power: false,
+  playing: false,
+  trackIndex: 0,
+  volume: 0.65,
+  elapsed: 0,
+  hover: null,
+  dome: false,
+
+  toggleDome: () => set((s) => ({ dome: !s.dome })),
+
+  start: () => set({ started: true }),
+  setHover: (hover) => set({ hover }),
+
+  toggleDrawer: (d) =>
+    set((s) => ({ openDrawer: s.openDrawer === d ? null : d, hover: null })),
+  closeDrawer: () => set({ openDrawer: null }),
+
+  inspect: (id) => set({ view: 'inspect', inspectId: id, caseOpen: false, caseFlipped: false }),
+  stopInspect: () => set({ view: 'cabin', inspectId: null, caseOpen: false, caseFlipped: false }),
+
+  toggleCase: () => set((s) => ({ caseOpen: !s.caseOpen })),
+  flipCase: () => set((s) => ({ caseFlipped: !s.caseFlipped })),
+
+  load: (id) =>
+    set({
+      loadedId: id,
+      view: 'cabin',
+      inspectId: null,
+      caseOpen: false,
+      caseFlipped: false,
+      openDrawer: null,
+      power: true,
+      playing: true,
+      trackIndex: 0,
+      elapsed: 0,
+    }),
+
+  eject: () => set({ loadedId: null, playing: false, trackIndex: 0, elapsed: 0 }),
+
+  togglePower: () =>
+    set((s) => {
+      const power = !s.power
+      return { power, playing: power ? s.playing && !!s.loadedId : false }
+    }),
+
+  togglePlay: () =>
+    set((s) => (s.loadedId && s.power ? { playing: !s.playing } : {})),
+
+  next: () =>
+    set((s) => {
+      const a = albumById(s.loadedId)
+      if (!a) return {}
+      return { trackIndex: (s.trackIndex + 1) % a.tracks.length, elapsed: 0, playing: true }
+    }),
+
+  prev: () =>
+    set((s) => {
+      const a = albumById(s.loadedId)
+      if (!a) return {}
+      // como en un equipo de verdad: si pasaron más de 3 segundos, vuelve al principio del tema
+      if (s.elapsed > 3) return { elapsed: 0 }
+      return { trackIndex: (s.trackIndex - 1 + a.tracks.length) % a.tracks.length, elapsed: 0 }
+    }),
+
+  setVolume: (v) => set({ volume: Math.min(1, Math.max(0, v)) }),
+  setElapsed: (elapsed) => set({ elapsed }),
+}))
+
+/** el álbum que está sonando ahora */
+export const useLoadedAlbum = () => albumById(useStore((s) => s.loadedId))
+export const useInspectAlbum = () => albumById(useStore((s) => s.inspectId))
+
+export { ALBUMS }

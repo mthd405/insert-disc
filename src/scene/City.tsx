@@ -1,0 +1,356 @@
+import { MeshReflectorMaterial } from '@react-three/drei'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { buildingFacade, neonSign } from '../shaders/textures'
+
+/**
+ * La ciudad del otro lado del vidrio.
+ *
+ * Está estacionado contra el cordón de la derecha, así que la calle queda a la izquierda
+ * y la vereda a la derecha. Adelante, a unos 28 metros, cruza una avenida: eso es lo que
+ * llena el parabrisas de luces desenfocadas, que es el encuadre de las referencias.
+ *
+ * Casi nada de esto es una luz real. Son materiales emisivos que el bloom convierte en
+ * halos. Las luces de verdad son cuatro y están donde se notan: los dos faroles de sodio
+ * más cercanos, el cartel rojo y los faros del tráfico.
+ */
+
+const SODIO = '#ff8c2a'
+
+/**
+ * El cielo. Una noche nublada sobre una ciudad grande nunca es negra: las nubes bajas
+ * devuelven el naranja de miles de faroles de sodio. Ese resplandor sucio sobre el
+ * horizonte es la mitad de la atmósfera de la escena y sale gratis.
+ */
+function NightSky() {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 4
+    c.height = 256
+    const ctx = c.getContext('2d')!
+    const g = ctx.createLinearGradient(0, 0, 0, 256)
+    g.addColorStop(0, '#020308') // cenit
+    g.addColorStop(0.5, '#05060b')
+    g.addColorStop(0.78, '#0f0c0a')
+    g.addColorStop(0.92, '#1d1510') // la panza naranja de las nubes
+    g.addColorStop(1, '#0c0908')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 4, 256)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+
+  return (
+    <mesh renderOrder={-1}>
+      <sphereGeometry args={[170, 24, 18]} />
+      <meshBasicMaterial map={tex} side={THREE.BackSide} fog={false} depthWrite={false} />
+    </mesh>
+  )
+}
+
+function Asphalt() {
+  return (
+    <mesh position={[-2.4, -0.01, -10]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[90, 120]} />
+      {/*
+        El asfalto mojado es lo que dice "está lloviendo" sin mostrar una sola gota:
+        los faroles y los faros se estiran hacia abajo en un reguero.
+        `mirror` es la mezcla del reflejo — en 0 el material no refleja nada y la calle
+        queda negra, que es justamente lo que no queremos.
+      */}
+      <MeshReflectorMaterial
+        resolution={512}
+        mixBlur={0.85}
+        mixStrength={10}
+        blur={[300, 90]}
+        depthScale={0.9}
+        minDepthThreshold={0.25}
+        maxDepthThreshold={1.2}
+        color="#090a0d"
+        metalness={0.55}
+        roughness={0.42}
+        mirror={0.62}
+      />
+    </mesh>
+  )
+}
+
+/** Charcos: el agua no cubre parejo, se junta donde el asfalto está hundido. */
+function Puddles() {
+  const spots = useMemo(
+    () =>
+      [
+        [-2.0, -4.5, 2.6, 1.3],
+        [-4.6, -13.0, 3.4, 1.6],
+        [-1.4, -21.0, 2.2, 1.1],
+        [0.2, -8.0, 1.6, 0.9],
+        [-5.8, -30.0, 3.0, 1.4],
+      ] as const,
+    [],
+  )
+  return (
+    <group>
+      {spots.map(([x, z, w, h], i) => (
+        <mesh
+          key={i}
+          position={[x, 0.004, z]}
+          rotation={[-Math.PI / 2, 0, i * 0.7]}
+          scale={[w, h, 1]}
+        >
+          <circleGeometry args={[1, 24]} />
+          <meshStandardMaterial
+            color="#0b0d12"
+            roughness={0.04}
+            metalness={0.95}
+            transparent
+            opacity={0.75}
+          />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Sidewalk() {
+  return (
+    <group>
+      {/* vereda derecha, la del auto. Mojada pero no espejo: la baldosa absorbe */}
+      <mesh position={[3.4, 0.07, -10]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[4.6, 120]} />
+        <meshStandardMaterial color="#070809" roughness={0.42} metalness={0.3} />
+      </mesh>
+      {/* cordón, con la pintura amarilla gastada del lado de la calle */}
+      <mesh position={[1.12, 0.035, -10]}>
+        <boxGeometry args={[0.2, 0.14, 120]} />
+        <meshStandardMaterial color="#0e0f12" roughness={0.72} />
+      </mesh>
+      <mesh position={[1.018, 0.04, -10]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[120, 0.1]} />
+        <meshStandardMaterial color="#6b5a28" roughness={0.95} transparent opacity={0.42} />
+      </mesh>
+      {/* vereda de enfrente */}
+      <mesh position={[-9.5, 0.07, -10]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[5, 120]} />
+        <meshStandardMaterial color="#070809" roughness={0.42} metalness={0.3} />
+      </mesh>
+      <mesh position={[-7.1, 0.035, -10]}>
+        <boxGeometry args={[0.2, 0.14, 120]} />
+        <meshStandardMaterial color="#0e0f12" roughness={0.72} />
+      </mesh>
+      {/* línea divisoria de carriles, despintada */}
+      {Array.from({ length: 24 }).map((_, i) => (
+        <mesh key={i} position={[-4.1, 0.005, -46 + i * 4]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.12, 1.8]} />
+          <meshStandardMaterial color="#5a5648" roughness={0.9} transparent opacity={0.3} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Building({
+  position,
+  size,
+  seed,
+  rotY = 0,
+}: {
+  position: [number, number, number]
+  size: [number, number, number]
+  seed: number
+  rotY?: number
+}) {
+  // Una ventana mide lo mismo en todos los edificios, así que la cantidad sale de las
+  // medidas: ~3.4 m de ancho por departamento, ~2.9 m por piso. Si no, los edificios
+  // chicos parecen maquetas y los grandes parecen papel cuadriculado.
+  const tex = useMemo(
+    () => buildingFacade(seed, Math.max(3, Math.round(size[2] / 3.4)), Math.max(4, Math.round(size[1] / 2.9))),
+    [seed, size],
+  )
+
+  return (
+    <group position={position} rotation={[0, rotY, 0]}>
+      {/*
+        La fachada va en TODO el bloque, no solo en la cara que mira a la calle: desde el
+        asiento se ven las medianeras y los costados, y una cara gris lisa convierte el
+        edificio en una caja de cartón. `map` le da masa al muro y `emissiveMap` prende
+        las ventanas; con un basic material las luces quedaban flotando sin edificio detrás.
+      */}
+      <mesh>
+        <boxGeometry args={size} />
+        {/*
+          El muro va casi negro a propósito.
+
+          En las tres referencias del cliente afuera no se ven edificios: se ven
+          PUNTOS DE LUZ en la oscuridad. Un muro que se lee delata la escala del
+          modelo y arruina la profundidad. Bajando el color del mapa y subiendo
+          el emisivo, lo único que sobrevive al desenfoque son las ventanas
+          encendidas, que es lo que de verdad se ve desde adentro de un auto.
+        */}
+        <meshStandardMaterial
+          map={tex.map}
+          color="#2a2c33"
+          emissiveMap={tex.emissive}
+          emissive="#ffffff"
+          emissiveIntensity={1.9}
+          roughness={0.96}
+        />
+      </mesh>
+      {/* el tanque de agua y la sala de máquinas en la terraza: rompe la silueta plana */}
+      <mesh position={[size[0] * 0.1, size[1] / 2 + 0.9, size[2] * 0.15]}>
+        <boxGeometry args={[size[0] * 0.3, 1.8, size[2] * 0.25]} />
+        <meshStandardMaterial color="#0a0b10" roughness={0.95} />
+      </mesh>
+    </group>
+  )
+}
+
+function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
+  return (
+    <group position={[1.35, 0, z]}>
+      <mesh position={[0, 3.4, 0]}>
+        <cylinderGeometry args={[0.055, 0.08, 6.8, 10]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* el brazo curvo hacia la calle */}
+      <mesh position={[-0.7, 6.7, 0]} rotation={[0, 0, 0.35]}>
+        <cylinderGeometry args={[0.045, 0.045, 1.6, 8]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* la lámpara */}
+      <mesh position={[-1.42, 6.5, 0]} rotation={[0, 0, 0.2]}>
+        <capsuleGeometry args={[0.16, 0.42, 4, 12]} />
+        {/* color por encima de 1: el buffer es de punto flotante, y es lo unico que
+            sobrevive al ACES y hace que el bloom arranque de verdad */}
+        <meshBasicMaterial color={[6.5, 3.0, 0.9]} />
+      </mesh>
+      {lit && <pointLight position={[-1.42, 6.3, 0]} color={SODIO} intensity={90} distance={26} decay={2} />}
+    </group>
+  )
+}
+
+function Neon({
+  text,
+  color,
+  position,
+  scale = 1,
+  flicker = 0,
+}: {
+  text: string
+  color: string
+  position: [number, number, number]
+  scale?: number
+  flicker?: number
+}) {
+  const mat = useRef<THREE.MeshBasicMaterial>(null)
+  const tex = useMemo(() => neonSign(text, color), [text, color])
+
+  useFrame((state) => {
+    if (!mat.current || flicker <= 0) return
+    const t = state.clock.elapsedTime
+    // un tubo cansado: casi siempre bien, cada tanto se va
+    const n = Math.sin(t * 37.1) * Math.sin(t * 11.7) * Math.sin(t * 3.3)
+    mat.current.opacity = n > 1 - flicker * 1.6 ? 0.15 : 1
+  })
+
+  return (
+    <mesh position={position} rotation={[0, -Math.PI / 2, 0]} scale={scale}>
+      <planeGeometry args={[2.4, 0.9]} />
+      <meshBasicMaterial ref={mat} map={tex} color={[3.4, 3.4, 3.4]} transparent />
+    </mesh>
+  )
+}
+
+/** La avenida que cruza adelante: es la que llena el parabrisas de luces. */
+function CrossAvenue() {
+  return (
+    <group position={[0, 0, -28]}>
+      <mesh position={[-4, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[120, 14]} />
+        <meshStandardMaterial color="#07080b" roughness={0.45} metalness={0.5} />
+      </mesh>
+      {/* semáforo, con el rojo prendido */}
+      <group position={[1.6, 0, 7]}>
+        <mesh position={[0, 2.4, 0]}>
+          <cylinderGeometry args={[0.05, 0.06, 4.8, 8]} />
+          <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 4.6, -0.12]}>
+          <boxGeometry args={[0.22, 0.6, 0.2]} />
+          <meshStandardMaterial color="#0c0c0e" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 4.78, -0.23]}>
+          <circleGeometry args={[0.075, 16]} />
+          <meshBasicMaterial color={[7.0, 0.5, 0.25]} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+export function City() {
+  const buildings = useMemo(
+    () =>
+      [
+        // vereda derecha, pegados al auto
+        { position: [7.5, 9, -6] as [number, number, number], size: [6, 18, 14] as [number, number, number], seed: 11 },
+        { position: [7.5, 7, -24] as [number, number, number], size: [6, 14, 18] as [number, number, number], seed: 23 },
+        { position: [8, 12, -46] as [number, number, number], size: [7, 24, 20] as [number, number, number], seed: 31 },
+        { position: [7.5, 6, 14] as [number, number, number], size: [6, 12, 20] as [number, number, number], seed: 47 },
+        // vereda de enfrente
+        { position: [-15, 10, -10] as [number, number, number], size: [7, 20, 24] as [number, number, number], seed: 59, rotY: Math.PI },
+        { position: [-15, 7.5, -38] as [number, number, number], size: [7, 15, 22] as [number, number, number], seed: 67, rotY: Math.PI },
+        { position: [-15, 9, 16] as [number, number, number], size: [7, 18, 20] as [number, number, number], seed: 73, rotY: Math.PI },
+        // el fondo, pasando la avenida
+        { position: [4, 16, -62] as [number, number, number], size: [16, 32, 10] as [number, number, number], seed: 83, rotY: Math.PI / 2 },
+        { position: [-18, 13, -60] as [number, number, number], size: [14, 26, 10] as [number, number, number], seed: 97, rotY: Math.PI / 2 },
+      ],
+    [],
+  )
+
+  return (
+    <group>
+      <NightSky />
+      <Asphalt />
+      <Puddles />
+      <Sidewalk />
+      <CrossAvenue />
+
+      {buildings.map((b, i) => (
+        <Building key={i} {...b} />
+      ))}
+
+      {/* faroles de sodio. Solo los dos más cercanos tienen luz real */}
+      <Streetlight z={-9} lit />
+      <Streetlight z={-23} lit />
+      <Streetlight z={-37} />
+      <Streetlight z={5} />
+      <Streetlight z={19} />
+
+      {/* los carteles. El rojo grande adelante a la derecha es el que tiñe la escena */}
+      <Neon text="HOTEL" color="#ff1f3d" position={[4.45, 4.3, -11]} scale={1.5} flicker={0.06} />
+      <Neon text="PIZZA" color="#2bff8a" position={[4.45, 2.9, -19]} scale={0.9} />
+      <Neon text="KIOSCO" color="#ffd02b" position={[4.45, 2.6, -3.5]} scale={0.7} />
+      <Neon text="FARMACIA" color="#2ab6ff" position={[-11.6, 3.4, -16]} scale={1.1} flicker={0.04} />
+      <Neon text="LOTERIA" color="#ff6a1f" position={[-11.6, 2.8, -34]} scale={0.8} />
+
+      {/* el cartel rojo también manda luz de verdad adentro del auto */}
+      <pointLight position={[3.4, 4.2, -11]} color="#ff2440" intensity={48} distance={18} decay={2} />
+
+      {/* vidriera de un local. Tiene que leerse como luz adentro de un local, no como
+          un panel reventado: a 6 m de la cara, un valor alto se come medio cuadro */}
+      <mesh position={[4.4, 1.35, -7.5]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[3.4, 2.2]} />
+        <meshBasicMaterial color={[0.42, 0.35, 0.21]} />
+      </mesh>
+      {/* las luces de adentro, que son las que sí brillan */}
+      {[-1.1, 0, 1.1].map((z) => (
+        <mesh key={z} position={[4.36, 2.3, -7.5 + z]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[0.8, 0.08]} />
+          <meshBasicMaterial color={[2.6, 2.5, 2.2]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}

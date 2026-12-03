@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react'
+import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
+
+/**
+ * La interfaz es lo más chica posible a propósito. Todo lo que se puede hacer con el objeto
+ * se hace tocando el objeto; acá quedan solo los gestos que no tienen equivalente físico
+ * con un mouse, como dar vuelta la caja.
+ */
+
+function fmt(s: number) {
+  const m = Math.floor(s / 60)
+  const r = Math.floor(s % 60)
+  return `${m}:${String(r).padStart(2, '0')}`
+}
+
+export function Hud() {
+  const started = useStore((s) => s.started)
+  const start = useStore((s) => s.start)
+  const hover = useStore((s) => s.hover)
+  const view = useStore((s) => s.view)
+
+  // en desarrollo, el store queda a mano en la consola del navegador para poder
+  // llevar la escena a cualquier estado sin tener que buscar el objeto con el mouse
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).store = useStore
+
+  const inspectAlbum = useInspectAlbum()
+  const loadedAlbum = useLoadedAlbum()
+
+  const caseOpen = useStore((s) => s.caseOpen)
+  const flipped = useStore((s) => s.caseFlipped)
+  const toggleCase = useStore((s) => s.toggleCase)
+  const flipCase = useStore((s) => s.flipCase)
+  const stopInspect = useStore((s) => s.stopInspect)
+  const load = useStore((s) => s.load)
+
+  const playing = useStore((s) => s.playing)
+  const trackIndex = useStore((s) => s.trackIndex)
+  const elapsed = useStore((s) => s.elapsed)
+
+  const [fade, setFade] = useState(false)
+  useEffect(() => {
+    if (started) {
+      const t = setTimeout(() => setFade(true), 60)
+      return () => clearTimeout(t)
+    }
+  }, [started])
+
+  // Atajos. Alcanzar la guantera con el mouse obliga a girar la cabeza del todo, y a veces
+  // uno ya sabe lo que quiere: G abre la guantera, V baja la visera, Escape suelta el disco.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const s = useStore.getState()
+      if (!s.started) return
+      switch (e.key.toLowerCase()) {
+        case 'escape':
+          if (s.view === 'inspect') s.stopInspect()
+          else s.closeDrawer()
+          break
+        case 'g':
+          s.toggleDrawer('glovebox')
+          break
+        case 'v':
+          s.toggleDrawer('visor')
+          break
+        case ' ':
+          e.preventDefault()
+          s.togglePlay()
+          break
+        case 'arrowright':
+          s.next()
+          break
+        case 'arrowleft':
+          s.prev()
+          break
+        case 'arrowup':
+          s.setVolume(s.volume + 0.06)
+          break
+        case 'arrowdown':
+          s.setVolume(s.volume - 0.06)
+          break
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
+
+  if (!started) {
+    return (
+      <div className="gate">
+        <div className="gate-inner">
+          <p className="gate-kicker">Buenos Aires · algún martes de 1998</p>
+          <h1 className="gate-title">
+            Está lloviendo
+            <br />y no tenés apuro
+          </h1>
+          <p className="gate-copy">
+            Estacionaste contra el cordón. El motor sigue al ralentí. Hay discos en la guantera
+            y en la visera, y el equipo está esperando.
+          </p>
+          <button className="gate-btn" onClick={start}>
+            Subir al auto
+          </button>
+          <p className="gate-foot">Con sonido. Usá auriculares si podés.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`hud ${fade ? 'in' : ''}`}>
+      {/* lo que suena, arriba a la izquierda */}
+      {loadedAlbum && (
+        <div className="now">
+          <span className="now-dot" data-on={playing} />
+          <div>
+            <div className="now-track">{loadedAlbum.tracks[trackIndex].title}</div>
+            <div className="now-meta">
+              {loadedAlbum.artist} · {loadedAlbum.title} · {fmt(elapsed)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* el cartelito de lo que estás por tocar */}
+      <div className="hint" data-show={!!hover}>
+        {hover}
+      </div>
+
+      {/* controles del disco en la mano */}
+      {view === 'inspect' && inspectAlbum && (
+        <div className="tray">
+          <div className="tray-title">
+            <strong>{inspectAlbum.title}</strong>
+            <span>
+              {inspectAlbum.artist} · {inspectAlbum.year}
+              {inspectAlbum.burned ? ' · CD-R' : ''}
+            </span>
+          </div>
+          <div className="tray-btns">
+            <button onClick={flipCase}>{flipped ? 'Ver la tapa' : 'Dar vuelta'}</button>
+            <button onClick={toggleCase}>{caseOpen ? 'Cerrar' : 'Abrir'}</button>
+            <button className="primary" onClick={() => load(inspectAlbum.id)}>
+              Poner en el equipo
+            </button>
+            <button onClick={stopInspect}>Guardarlo</button>
+          </div>
+        </div>
+      )}
+
+      {view === 'cabin' && (
+        <div className="tip">
+          mové el mouse para mirar · <b>G</b> guantera · <b>V</b> visera
+        </div>
+      )}
+    </div>
+  )
+}

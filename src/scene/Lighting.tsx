@@ -1,0 +1,162 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { useStore } from '../state/store'
+
+/**
+ * Luz.
+ *
+ * De noche y bajo la lluvia casi no hay luz propia: todo lo que ilumina la cabina viene
+ * de afuera y es prestado. Un farol de sodio naranja arriba a la izquierda, el cartel rojo
+ * del hotel a la derecha, el rebote del asfalto mojado, y el display del stereo.
+ * Nada de luces "de relleno": lo que no está iluminado tiene que quedar negro.
+ */
+
+/**
+ * Sonda de entorno: captura la ciudad una vez y la usa como reflejo para todos los
+ * materiales. Es lo que hace que el tablero y la caja del CD devuelvan los neones de
+ * verdad en vez de un gris plano. Se captura una sola vez porque la ciudad no cambia
+ * lo suficiente como para pagar seis renders por frame.
+ */
+function EnvironmentProbe() {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const frames = useRef(0)
+  const done = useRef(false)
+
+  const { rt, cam } = useMemo(() => {
+    const rt = new THREE.WebGLCubeRenderTarget(256, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    })
+    const cam = new THREE.CubeCamera(0.2, 120, rt)
+    cam.position.set(0, 1.1, -0.2)
+    return { rt, cam }
+  }, [])
+
+  useFrame(() => {
+    if (done.current) return
+    frames.current++
+    // esperamos unos frames a que todo esté construido y las texturas subidas
+    if (frames.current < 25) return
+    const prev = scene.environment
+    scene.environment = null
+    cam.update(gl, scene)
+    scene.environment = rt.texture
+    scene.environmentIntensity = 0.55
+    if (prev) prev.dispose?.()
+    done.current = true
+  })
+
+  return null
+}
+
+/** El display del stereo tira su propia luz sobre el tablero y la palanca. */
+function HeadUnitGlow() {
+  const light = useRef<THREE.PointLight>(null)
+  const power = useStore((s) => s.power)
+  const playing = useStore((s) => s.playing)
+
+  useFrame((state) => {
+    if (!light.current) return
+    const t = state.clock.elapsedTime
+    // Un display de equipo alumbra el tablero que tiene al lado, no el auto entero.
+    // Con decay cuadrático y 1 m de alcance, cualquier valor por encima de 0.5 pinta
+    // toda la cabina de verde.
+    const target = power ? (playing ? 0.34 : 0.26) : 0
+    // el display de un equipo viejo no es estable, late apenas
+    const flick = power ? 1 + Math.sin(t * 7.3) * 0.03 + Math.sin(t * 23.1) * 0.015 : 1
+    light.current.intensity += (target * flick - light.current.intensity) * 0.08
+  })
+
+  return (
+    <pointLight
+      ref={light}
+      position={[0, 0.78, -0.22]}
+      color="#4fe39a"
+      intensity={0}
+      distance={0.55}
+      decay={2}
+    />
+  )
+}
+
+/**
+ * El plafón del techo.
+ *
+ * Es la única luz propia del auto y funciona como en uno de verdad: tenue, cálida,
+ * cae desde arriba y adelante, y no alcanza para iluminar la cabina entera — apenas
+ * te deja leer lo que tenés en la mano y deja el resto en penumbra. Esa penumbra es
+ * el punto: un interior de noche bien iluminado se ve a escenario.
+ *
+ * Se prende sola al mirar un disco, que es lo que uno hace de verdad, y queda prendida
+ * si además tocás el plafón.
+ */
+function DomeLight() {
+  const light = useRef<THREE.PointLight>(null)
+  const dome = useStore((s) => s.dome)
+  const view = useStore((s) => s.view)
+  const openDrawer = useStore((s) => s.openDrawer)
+  // se prende sola cuando vas a buscar un disco o cuando lo tenés en la mano:
+  // es exactamente el momento en que uno estira la mano y toca el plafón
+  const on = dome || view === 'inspect' || openDrawer !== null
+
+  useFrame((_, dt) => {
+    if (!light.current) return
+    // una lamparita de plafón tarda un instante en llegar a su brillo, no es un LED
+    const k = 1 - Math.pow(0.0005, dt)
+    light.current.intensity += ((on ? 0.34 : 0) - light.current.intensity) * k
+  })
+
+  return (
+    <pointLight
+      ref={light}
+      position={[0, 1.345, -0.2]}
+      color="#ffcf96"
+      intensity={0}
+      distance={2.4}
+      decay={2}
+    />
+  )
+}
+
+export function Lighting() {
+  return (
+    <>
+      {/*
+        La neblina de lluvia. El color es el del cielo cerca del horizonte, no un gris
+        neutro: así los edificios lejanos se funden con las nubes en vez de recortarse
+        contra ellas.
+      */}
+      <fogExp2 attach="fog" args={['#15110e', 0.017]} />
+
+      {/*
+        El cielo nublado de una ciudad de noche nunca es negro: es naranja sucio.
+        Los valores son bajos a propósito. Un interior de auto de noche está casi
+        a oscuras: lo único que entra es lo que se cuela por los vidrios. Subir el
+        ambiente "para que se vea" es exactamente lo que delata un render.
+      */}
+      <hemisphereLight args={['#1b2436', '#2a160c', 0.3]} />
+      <ambientLight color="#0d1522" intensity={0.13} />
+
+      {/* el farol de sodio que cae sobre el auto desde arriba a la izquierda */}
+      <spotLight
+        position={[-1.6, 6.4, -9]}
+        angle={0.95}
+        penumbra={0.9}
+        intensity={125}
+        distance={30}
+        decay={2}
+        color="#ff9640"
+        target-position={[0, 0, -2]}
+      />
+
+      {/* rebote frío desde la calle mojada hacia el interior */}
+      <pointLight position={[-2.2, 0.4, -3]} color="#2e5a86" intensity={26} distance={11} decay={2} />
+
+      <HeadUnitGlow />
+      <DomeLight />
+      <EnvironmentProbe />
+    </>
+  )
+}

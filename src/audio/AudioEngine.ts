@@ -1,0 +1,305 @@
+/**
+ * Audio.
+ *
+ * Dos cosas pasan acá, y la segunda es la que hace la mitad del realismo de toda la escena.
+ *
+ * 1. La lluvia está SINTETIZADA, no es un sample. Tres capas de ruido filtrado más gotas
+ *    sueltas disparadas al azar. Así no hay loop que se note (un loop de lluvia de 10
+ *    segundos se escucha repetir a los 30) y no hay que bajar ningún archivo.
+ *
+ * 2. La música pasa por un parlante de puerta de auto del 94 antes de llegarte. Sin graves
+ *    debajo de 110 Hz, sin agudos arriba de 12 kHz, con el pico áspero en 2.5 kHz que tienen
+ *    los parlantes baratos, un poco de saturación y el reverb corto de un habitáculo chico.
+ *    Si la música sale limpia de los parlantes, no estás en un auto: estás con auriculares
+ *    mirando un render. Esto es lo que más barato convence.
+ */
+
+export class AudioEngine {
+  ctx: AudioContext | null = null
+
+  private master!: GainNode
+  private rainBus!: GainNode
+  private musicBus!: GainNode
+
+  private rainNodes: AudioBufferSourceNode[] = []
+  private dropTimer: number | null = null
+
+  private el: HTMLAudioElement | null = null
+  private elSource: MediaElementAudioSourceNode | null = null
+
+  private started = false
+
+  /** Hace falta un gesto del usuario antes de poder crear el contexto. */
+  init() {
+    if (this.started) return
+    this.started = true
+
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext
+    this.ctx = new Ctx()
+
+    this.master = this.ctx.createGain()
+    this.master.gain.value = 0
+    this.master.connect(this.ctx.destination)
+
+    this.rainBus = this.ctx.createGain()
+    this.rainBus.gain.value = 1
+    this.rainBus.connect(this.master)
+
+    this.musicBus = this.ctx.createGain()
+    this.musicBus.gain.value = 0
+    this.musicBus.connect(this.master)
+
+    this.buildRain()
+
+    // entra de a poco, no de golpe
+    this.master.gain.linearRampToValueAtTime(1, this.ctx.currentTime + 2.2)
+  }
+
+  /* ------------------------------------------------------------------ lluvia */
+
+  private noiseBuffer(seconds: number, pink = false) {
+    const ctx = this.ctx!
+    const len = Math.floor(ctx.sampleRate * seconds)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = buf.getChannelData(0)
+
+    if (!pink) {
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    } else {
+      // ruido rosa por el método de Voss: suena mucho más a lluvia que el blanco
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1
+        b0 = 0.99886 * b0 + w * 0.0555179
+        b1 = 0.99332 * b1 + w * 0.0750759
+        b2 = 0.969 * b2 + w * 0.153852
+        b3 = 0.8665 * b3 + w * 0.3104856
+        b4 = 0.55 * b4 + w * 0.5329522
+        b5 = -0.7616 * b5 - w * 0.016898
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11
+        b6 = w * 0.115926
+      }
+    }
+    return buf
+  }
+
+  private layer(buf: AudioBuffer, type: BiquadFilterType, freq: number, q: number, gain: number) {
+    const ctx = this.ctx!
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+
+    const f = ctx.createBiquadFilter()
+    f.type = type
+    f.frequency.value = freq
+    f.Q.value = q
+
+    const g = ctx.createGain()
+    g.gain.value = gain
+
+    src.connect(f).connect(g).connect(this.rainBus)
+    src.start()
+    this.rainNodes.push(src)
+    return g
+  }
+
+  private buildRain() {
+    const pink = this.noiseBuffer(6, true)
+    const white = this.noiseBuffer(5)
+
+    // el siseo general del agua cayendo
+    const hiss = this.layer(white, 'bandpass', 2400, 0.6, 0.11)
+    // el cuerpo de la lluvia sobre el vidrio
+    this.layer(pink, 'bandpass', 900, 0.8, 0.3)
+    // el retumbe grave sobre el techo de chapa
+    this.layer(pink, 'lowpass', 260, 0.9, 0.42)
+
+    // rachas: la lluvia no es constante, sube y baja
+    const ctx = this.ctx!
+    const lfo = ctx.createOscillator()
+    lfo.frequency.value = 0.055
+    const lfoGain = ctx.createGain()
+    lfoGain.gain.value = 0.045
+    lfo.connect(lfoGain).connect(hiss.gain)
+    lfo.start()
+
+    this.scheduleDrops()
+  }
+
+  /** Gotas gordas sueltas sobre la chapa. Es el detalle que delata que no es un loop. */
+  private scheduleDrops() {
+    const ctx = this.ctx!
+    const tick = () => {
+      const n = 1 + Math.floor(Math.random() * 3)
+      for (let i = 0; i < n; i++) {
+        const t = ctx.currentTime + Math.random() * 0.9
+        const src = ctx.createBufferSource()
+        src.buffer = this.noiseBuffer(0.05)
+
+        const f = ctx.createBiquadFilter()
+        f.type = 'bandpass'
+        f.frequency.value = 500 + Math.random() * 2600
+        f.Q.value = 3 + Math.random() * 7
+
+        const g = ctx.createGain()
+        const amp = 0.04 + Math.random() * 0.1
+        g.gain.setValueAtTime(0, t)
+        g.gain.linearRampToValueAtTime(amp, t + 0.004)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05 + Math.random() * 0.12)
+
+        src.connect(f).connect(g).connect(this.rainBus)
+        src.start(t)
+        src.stop(t + 0.3)
+      }
+      this.dropTimer = window.setTimeout(tick, 350 + Math.random() * 500)
+    }
+    tick()
+  }
+
+  /* ------------------------------------------------------------------ música */
+
+  /** La cadena que convierte "archivo de audio" en "parlante de puerta de un R19". */
+  private carSpeakerChain(input: AudioNode) {
+    const ctx = this.ctx!
+
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 110
+    hp.Q.value = 0.7
+
+    const scoop = ctx.createBiquadFilter()
+    scoop.type = 'peaking'
+    scoop.frequency.value = 480
+    scoop.Q.value = 1.1
+    scoop.gain.value = -4
+
+    const honk = ctx.createBiquadFilter()
+    honk.type = 'peaking'
+    honk.frequency.value = 2500
+    honk.Q.value = 1.4
+    honk.gain.value = 3.5
+
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 12000
+    lp.Q.value = 0.6
+
+    // saturación suave del amplificador barato
+    const shaper = ctx.createWaveShaper()
+    const curve = new Float32Array(1024)
+    for (let i = 0; i < 1024; i++) {
+      const x = (i / 1023) * 2 - 1
+      curve[i] = Math.tanh(x * 1.6) / Math.tanh(1.6)
+    }
+    shaper.curve = curve
+    shaper.oversample = '2x'
+
+    // el habitáculo: reverb muy corto, nada de sala de conciertos
+    const conv = ctx.createConvolver()
+    conv.buffer = this.cabinImpulse()
+    const wet = ctx.createGain()
+    wet.gain.value = 0.16
+    const dry = ctx.createGain()
+    dry.gain.value = 0.9
+
+    input.connect(hp).connect(scoop).connect(honk).connect(lp).connect(shaper)
+    shaper.connect(dry).connect(this.musicBus)
+    shaper.connect(conv).connect(wet).connect(this.musicBus)
+  }
+
+  private cabinImpulse() {
+    const ctx = this.ctx!
+    const len = Math.floor(ctx.sampleRate * 0.14)
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c)
+      for (let i = 0; i < len; i++) {
+        const decay = Math.pow(1 - i / len, 3.5)
+        d[i] = (Math.random() * 2 - 1) * decay * 0.6
+      }
+      // las dos primeras reflexiones del parabrisas y la puerta de enfrente
+      d[Math.floor(ctx.sampleRate * 0.004)] += 0.5
+      d[Math.floor(ctx.sampleRate * 0.009)] += 0.33
+    }
+    return buf
+  }
+
+  /** Carga y arranca un archivo. Si no existe todavía, no rompe nada: queda en silencio. */
+  async playTrack(url: string | undefined) {
+    if (!this.ctx) return false
+    this.stopTrack()
+    if (!url) return false
+
+    const el = new Audio()
+    el.crossOrigin = 'anonymous'
+    el.src = url
+    el.loop = false
+    this.el = el
+
+    try {
+      const src = this.ctx.createMediaElementSource(el)
+      this.elSource = src
+      this.carSpeakerChain(src)
+      await el.play()
+      return true
+    } catch {
+      // todavía no hay audio para este disco
+      this.el = null
+      this.elSource = null
+      return false
+    }
+  }
+
+  stopTrack() {
+    if (this.el) {
+      this.el.pause()
+      this.el.src = ''
+      this.el = null
+    }
+    if (this.elSource) {
+      try {
+        this.elSource.disconnect()
+      } catch {
+        /* ya estaba desconectado */
+      }
+      this.elSource = null
+    }
+  }
+
+  setPlaying(p: boolean) {
+    if (!this.el) return
+    if (p) void this.el.play().catch(() => {})
+    else this.el.pause()
+  }
+
+  /** El volumen del equipo. La lluvia baja un poco cuando sube la música: es un auto chico. */
+  setVolume(v: number, musicActive: boolean) {
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    this.musicBus.gain.setTargetAtTime(musicActive ? v : 0, t, 0.08)
+    this.rainBus.gain.setTargetAtTime(musicActive ? 1 - v * 0.45 : 1, t, 0.3)
+  }
+
+  get currentTime() {
+    return this.el?.currentTime ?? 0
+  }
+
+  get hasAudio() {
+    return !!this.el
+  }
+
+  dispose() {
+    if (this.dropTimer) clearTimeout(this.dropTimer)
+    this.rainNodes.forEach((n) => {
+      try {
+        n.stop()
+      } catch {
+        /* ya parado */
+      }
+    })
+    this.stopTrack()
+    void this.ctx?.close()
+  }
+}
+
+export const audio = new AudioEngine()
