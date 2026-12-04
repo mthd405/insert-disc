@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { antiAliasEspecular } from '../shaders/pbr'
+import { antiAliasEspecular, toparBrillo } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { discLabel, scratches } from '../shaders/textures'
 
@@ -62,7 +62,8 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
   const dataMat = useMemo(
     () =>
       // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
-      antiAliasEspecular(new THREE.MeshPhysicalMaterial({
+      // F1: el techo va ACA y no en los numeros de las luces. Ver toparBrillo.
+      toparBrillo(antiAliasEspecular(new THREE.MeshPhysicalMaterial({
         color: '#c7ccd4',
         metalness: 1,
         roughness: 0.13,
@@ -71,7 +72,7 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         envMapIntensity: 1.7,
         clearcoat: 1,
         clearcoatRoughness: 0.05,
-      })),
+      }))),
     [scuff],
   )
 

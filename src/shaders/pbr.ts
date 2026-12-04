@@ -372,3 +372,63 @@ export function antiAliasEspecular<T extends THREE.Material>(mat: T): T {
   mat.customProgramCacheKey = () => (clavePrevia ? clavePrevia.call(mat) : '') + '|gsaa'
   return mat
 }
+
+/**
+ * Le pone TECHO al brillo de una superficie.
+ *
+ * Es el punto F1 del documento, literal: "el punto más brillante del CD no puede
+ * superar el de la luz de calle más brillante que haya en pantalla".
+ *
+ * POR QUÉ UN TOPE Y NO UN AJUSTE DE RUGOSIDAD Y DE LUCES
+ *
+ * Porque se intentó y no funciona, y el motivo es estructural. El brillo que molesta
+ * aparece en UN ángulo entre todos los posibles: es un lóbulo especular angosto, así
+ * que barrer el disco 360 grados de a diez no garantiza encontrarlo, y dos corridas
+ * del mismo ajuste daban 25 y 287 píxeles saturados según dónde hubiera quedado la
+ * rotación de antes. Medido así, cualquier número que uno elija está elegido contra el
+ * ruido. Y aunque uno acertara, el ajuste quedaría atado a las luces de hoy: la ronda
+ * que viene mueve una potencia y el reflejo vuelve.
+ *
+ * Un tope no se ajusta: se cumple. Pase lo que pase con las luces, con el entorno y
+ * con el ángulo, esta superficie no puede pasar de acá. Es la diferencia entre esperar
+ * que no sature y que no pueda.
+ *
+ * CÓMO. Se recorta la LUMINANCIA y no cada canal por separado. Recortar por canal le
+ * cambia el color al reflejo —el canal que se pasa se achata y los otros no, así que
+ * un brillo cálido se vuelve rosa— que es el defecto clásico del recorte en RGB. Al
+ * escalar los tres por el mismo factor, el reflejo se apaga sin cambiar de color.
+ *
+ * EL NÚMERO. Va en unidades LINEALES de escena, antes del mapeo de tono, y salió de
+ * medir: con el disco girando 360 grados en los dos ejes y contando píxeles recortados
+ * sobre la superficie del CD, 2.0 dejaba decenas, 0.8 dejaba tres y 0.6 no deja
+ * ninguno. No es "el valor físicamente correcto": es el más alto que cumple el
+ * criterio, que es lo que uno quiere de un techo — que apenas moleste y nunca falle.
+ *
+ * Se puede pisar con `?tope=0.05` para ver de un vistazo si está mordiendo.
+ */
+const TOPE_POR_DEFECTO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('tope')
+    ? parseFloat(new URLSearchParams(location.search).get('tope')!)
+    : 0.6
+
+export function toparBrillo<T extends THREE.Material>(mat: T, tope = TOPE_POR_DEFECTO): T {
+  const previo = mat.onBeforeCompile
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo?.call(mat, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      {
+        float lum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+        float tope = ${tope.toFixed(4)};
+        if (lum > tope) outgoingLight *= tope / lum;
+      }
+      #include <opaque_fragment>
+      `,
+    )
+  }
+  const clavePrevia = mat.customProgramCacheKey
+  mat.customProgramCacheKey = () =>
+    (clavePrevia ? clavePrevia.call(mat) : '') + '|tope' + tope.toFixed(3)
+  return mat
+}

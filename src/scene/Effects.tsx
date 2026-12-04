@@ -74,8 +74,20 @@ function Film() {
 function Contorno() {
   const size = useThree((s) => s.size)
   const mask = useHoverMask()
-  const effect = useMemo(() => new ContornoEffect(), [])
+  const effect = useMemo(() => {
+    const e = new ContornoEffect()
+    /*
+      A mano en desarrollo. Sirve para apagar el rayado cuando la mascara de silueta se
+      usa para MEDIR y no para mostrar: ahi lo que se quiere es la silueta pelada, y el
+      rayado encima falsearia cualquier medida de brillo. Ver el punto F1.
+    */
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__contorno = e
+    }
+    return e
+  }, [])
   const fuerza = useRef(0)
+  const congelado = useRef(false)
 
   useEffect(() => {
     effect.mask = mask
@@ -86,6 +98,14 @@ function Contorno() {
   }, [effect, size.width, size.height])
 
   useFrame((_, dt) => {
+    if ((effect as unknown as { congelar?: boolean }).congelar) {
+      congelado.current = true
+      return
+    }
+    if (congelado.current) {
+      congelado.current = false
+      fuerza.current = 0
+    }
     const objetivo = haySenalado() ? 1 : 0
     const k = 1 - Math.pow(objetivo > fuerza.current ? 0.0005 : 0.004, dt)
     fuerza.current += (objetivo - fuerza.current) * k

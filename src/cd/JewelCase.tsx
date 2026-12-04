@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { antiAliasEspecular, usePBR } from '../shaders/pbr'
+import { antiAliasEspecular, toparBrillo, usePBR } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { surfaces, tile } from '../shaders/surfaces'
 import { albumBack, albumCover, albumSpine, discLabel, scratches } from '../shaders/textures'
@@ -87,7 +87,8 @@ function materialesDelDisco(album: Album) {
         clearcoatRoughness: 0.18,
       }),
       // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
-      dataMat: antiAliasEspecular(
+      // F1: techo de brillo. Ver toparBrillo en shaders/pbr.ts
+      dataMat: toparBrillo(antiAliasEspecular(
         new THREE.MeshPhysicalMaterial({
           color: '#c7ccd4',
           metalness: 1,
@@ -97,7 +98,7 @@ function materialesDelDisco(album: Album) {
         envMapIntensity: 1.7,
           clearcoat: 1,
           clearcoatRoughness: 0.05,
-        }),
+        })),
       ),
     }
     MAT_DISCO.set(album.id, m)
@@ -331,7 +332,8 @@ export function JewelCase({
       m.depthWrite = false
     }
     // el bisel de 0.35 mm es lo que mas parpadea: ver antiAliasEspecular
-    const listo = antiAliasEspecular(m)
+    // F1: el acrilico tambien. Es el que devuelve la franja que encandila.
+    const listo = toparBrillo(antiAliasEspecular(m))
     CLEAR.set(String(quality), listo)
     return listo
   }, [quality, pbr])
@@ -353,7 +355,8 @@ export function JewelCase({
     const yaEsta = BANDEJA.get(clave)
     if (yaEsta) return yaEsta
     const s = surfaces()
-    const hecho = antiAliasEspecular(new THREE.MeshPhysicalMaterial({
+    // F1: la bandeja tambien lleva techo: su clearcoat devuelve la misma franja
+    const hecho = toparBrillo(antiAliasEspecular(new THREE.MeshPhysicalMaterial({
       color: album.burned ? '#121219' : '#0b0b10',
       transparent: quality === 'high',
       opacity: quality === 'high' ? 0.82 : 1,
@@ -366,7 +369,7 @@ export function JewelCase({
       normalMap: tile(s.caseNormal, 2),
       normalScale: new THREE.Vector2(0.18, 0.18),
       roughnessMap: tile(pbr.tex.desgaste_rough, 5),
-    }))
+    })))
     BANDEJA.set(clave, hecho)
     return hecho
   }, [album.burned, quality, pbr])

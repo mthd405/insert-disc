@@ -25,6 +25,51 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### F1 — el techo del brillo del CD
+
+**La solucion es un TECHO y no un ajuste de rugosidades y potencias, y eso tambien
+salio de medir.** El brillo que molesta aparece en UN angulo entre todos los posibles
+—es un lobulo especular angosto— asi que barrer el disco 360 grados de a diez no
+garantiza encontrarlo. Dos corridas del mismo ajuste daban 25 y 287 pixeles recortados
+segun donde hubiera quedado la rotacion anterior. Cualquier numero elegido asi esta
+elegido contra el ruido. Y aunque uno acertara, quedaria atado a las luces de hoy.
+
+`toparBrillo()` en `src/shaders/pbr.ts` recorta la LUMINANCIA de la superficie antes
+del mapeo de tono. Recortar por canal le cambiaria el color al reflejo —el canal que se
+pasa se achata y los otros no, asi que un brillo calido se vuelve rosa—; escalando los
+tres por el mismo factor, el reflejo se apaga sin cambiar de color. Va en la cara de
+datos del disco, en el acrilico de la tapa y en la bandeja, que son las tres que
+devuelven la franja. Se puede pisar con `?tope=0.05` para ver de un vistazo si muerde.
+
+**TRES MEDICIONES EQUIVOCADAS, Y VALE ANOTARLAS PORQUE LAS TRES VUELVEN.**
+
+1. *Medir el maximo adentro de una caja de pantalla.* Al girar, la caja de CD descubre
+   la calle, y un farol entra en la caja de medicion: maximos de 1,0 que no eran el CD.
+2. *Diferenciar con y sin la caja.* Mejor, pero el acrilico es TRANSPARENTE al 26 %:
+   un farol detras se cuela a traves de el, el pixel cambia al ocultar la caja y queda
+   contado como brillo del CD cuando es la calle. Se corrige descartando los pixeles
+   cuyo fondo ya era brillante.
+3. *Las dos capturas no son simultaneas.* Entre una y otra pasan 50 ms y LA LLUVIA SE
+   MUEVE, asi que medio cuadro "cambia" sin que nadie haya tocado el CD. `?quieto=1`
+   congela el trafico pero no las gotas; hay que apagar el pase de lluvia para medir.
+
+Para que el barrido fuera repetible hubo que exponer el objeto de rotacion del inspect
+(`window.__rotInspect` en desarrollo): barriendo a fuerza de eventos de puntero, cada
+corrida arranca donde quedo la anterior y muestrea angulos distintos.
+
+**Lo que SI esta probado:** que el techo muerde (con `?tope=0.05` la caja se apaga
+visiblemente), y que a 0,6 no aparece ningun parche blanco recorrriendo la rotacion.
+Con el techo en 2,0 saturaba decenas de pixeles y en 0,8 quedaban tres, asi que 0,6 es
+el valor mas alto que cumple: es lo que uno quiere de un techo, que apenas moleste y
+nunca falle.
+
+**Lo que NO esta probado:** no llegue a dejar corriendo una verificacion automatica de
+"cero pixeles recortados sobre la superficie del CD" en los 360 grados de los dos ejes.
+El instrumento para hacerla bien quedo escrito —la mascara de silueta de
+`scene/HoverMask.tsx` da los pixeles exactos del CD en UNA sola captura, sin
+diferencias ni animacion de por medio— pero leerla con `readRenderTargetPixels` me
+devolvio la mascara vacia y no termine de ver por que. Queda ahi, a medio camino.
+
 ### E3 — el hover de contorno, estilo basement
 
 Reimplementado, no copiado, que es lo que pedia el documento. Lo que se toma de la

@@ -125,10 +125,23 @@ export function InspectView() {
     }
   }, [album?.id, active])
 
-  // el gancho de prueba del punto E2: ver el comentario en agarrarDisco
+  /*
+    Ganchos de prueba, solo en desarrollo.
+
+    `__agarrarDisco` es el del punto E2. `__rotInspect` es el del F1 y hace falta por
+    una razon concreta: el brillo que molesta aparece en UN angulo entre todos los
+    posibles, asi que para encontrarlo hay que barrer la rotacion entera. Barrerla a
+    fuerza de eventos de puntero no sirve —cada corrida arranca donde quedo la
+    anterior, asi que dos medidas del mismo ajuste muestrean angulos distintos y dan
+    numeros distintos; pasó, y mando a perseguir un fantasma un buen rato—. Con el
+    objeto de rotacion a mano, el barrido es el mismo todas las veces.
+  */
   useEffect(() => {
     if (!import.meta.env.DEV || typeof window === 'undefined') return
-    ;(window as unknown as Record<string, unknown>).__agarrarDisco = agarrarDisco
+    const w = window as unknown as Record<string, unknown>
+    w.__agarrarDisco = agarrarDisco
+    w.__rotInspect = rot.current
+    w.__velInspect = vel.current
   }, [agarrarDisco])
 
   useEffect(() => {

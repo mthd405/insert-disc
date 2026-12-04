@@ -92,6 +92,19 @@ export function useHoverMask() {
     rt.setSize(Math.max(2, Math.floor(size.width / 4)), Math.max(2, Math.floor(size.height / 4)))
   }, [rt, size.width, size.height])
 
+  /*
+    El render target a mano en desarrollo. No es para ver la mascara: es para poder
+    LEERLA. Con la silueta exacta de un objeto en pixeles se puede medir su brillo sin
+    confundirlo con lo que tiene detras, que es justo el problema del punto F1 —el
+    acrilico es transparente, asi que un farol de la calle se cuela a traves de el y
+    parece brillo del CD.
+  */
+  useMemo(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__mascaraRT = rt
+    }
+  }, [rt])
+
   // prioridad negativa: antes del compositor, igual que la máscara de lluvia
   useFrame(({ gl, scene, camera }) => {
     const prevRT = gl.getRenderTarget()

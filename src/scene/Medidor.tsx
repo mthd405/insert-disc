@@ -141,6 +141,7 @@ export function Medidor() {
     */
     ;(window as unknown as Record<string, unknown>).__escena = escena
     ;(window as unknown as Record<string, unknown>).__camara = camara
+    ;(window as unknown as Record<string, unknown>).__gl = gl
     /*
       Preguntarle al RAYO que hay bajo un punto de la pantalla, no al pixel.
 
