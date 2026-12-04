@@ -65,10 +65,12 @@ const RAW = typeof window !== 'undefined' && new URLSearchParams(location.search
 const AT_GLOVEBOX = new THREE.Vector3(0.39, 0.58, -0.46)
 const AT_VISOR = new THREE.Vector3(-0.33, 1.26, -0.43)
 const AT_STREET = new THREE.Vector3(0, 0.74, -0.45)
+const AT_CONSOLE = new THREE.Vector3(-0.022, 0.39, 0.09)
 
 export function Effects() {
   const view = useStore((s) => s.view)
   const openDrawer = useStore((s) => s.openDrawer)
+  const consoleOpen = useStore((s) => s.consoleOpen)
   const dof = useRef<{ target: THREE.Vector3 } | null>(null)
 
   /**
@@ -83,6 +85,7 @@ export function Effects() {
    */
   const lens = useMemo(() => {
     if (view === 'inspect') return { focal: 0.03, bokeh: 5 }
+    if (consoleOpen) return { focal: 0.05, bokeh: 2.4 }
     if (openDrawer) return { focal: 0.06, bokeh: 2 }
     /*
       El foco va en el parabrisas y la banda tiene que ser lo bastante ancha como
@@ -92,7 +95,7 @@ export function Effects() {
       a interior oscuro.
     */
     return { focal: 0.055, bokeh: 9 }
-  }, [view, openDrawer])
+  }, [view, openDrawer, consoleOpen])
 
   /*
     El punto de foco se escribe cada frame, no por props.
@@ -105,6 +108,7 @@ export function Effects() {
   useFrame(() => {
     if (!dof.current) return
     if (view === 'inspect') dof.current.target = FOCUS_POINT
+    else if (consoleOpen) dof.current.target = AT_CONSOLE
     else if (openDrawer === 'glovebox') dof.current.target = AT_GLOVEBOX
     else if (openDrawer === 'visor') dof.current.target = AT_VISOR
     else dof.current.target = AT_STREET

@@ -228,24 +228,24 @@ function InspectLight({ on }: { on: boolean }) {
   useFrame((_, dt) => {
     const k = 1 - Math.pow(0.02, dt)
     const t = on ? 1 : 0
-    if (key.current) key.current.intensity += (t * 0.13 - key.current.intensity) * k
-    if (fill.current) fill.current.intensity += (t * 0.05 - fill.current.intensity) * k
-    if (spec.current) spec.current.intensity += (t * 0.11 - spec.current.intensity) * k
+    if (key.current) key.current.intensity += (t * 0.2 - key.current.intensity) * k
+    if (fill.current) fill.current.intensity += (t * 0.07 - fill.current.intensity) * k
+    if (spec.current) spec.current.intensity += (t * 0.16 - spec.current.intensity) * k
   })
 
   return (
     <group>
       <pointLight
         ref={key}
-        position={[-0.62, 1.32, -0.12]}
+        position={[-0.63, 0.92, 0.80]}
         color="#ffb877"
         intensity={0}
-        distance={1.1}
+        distance={0.9}
         decay={2}
       />
       <pointLight
         ref={fill}
-        position={[0.12, 1.0, -0.42]}
+        position={[-0.14, 0.66, 0.44]}
         color="#7fa6d8"
         intensity={0}
         distance={0.9}
@@ -253,7 +253,7 @@ function InspectLight({ on }: { on: boolean }) {
       />
       <pointLight
         ref={spec}
-        position={[-0.3, 1.26, 0.04]}
+        position={[-0.30, 0.95, 0.95]}
         color="#ffffff"
         intensity={0}
         distance={0.55}

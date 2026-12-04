@@ -57,6 +57,18 @@ const POSES: Record<string, Pose> = {
     // Antes estaba en 52° (un 24 mm) y por eso el tablero se comía el cuadro.
     fov: lens(35),
   },
+  /*
+    La consola. El compartimento esta 40 cm por debajo del ojo y a menos de un metro:
+    desde la pose de cabina cae 24 grados abajo del eje, o sea fuera del cuadro. Uno
+    no mira el apoyabrazos con el rabillo del ojo, baja la cabeza; esto es ese gesto.
+  */
+  console: {
+    pos: new THREE.Vector3(-0.30, 0.70, 0.58),
+    look: new THREE.Vector3(-0.04, 0.378, 0.09),
+    yaw: [d(11), d(11)],
+    pitch: [d(8), d(8)],
+    fov: lens(42),
+  },
   // Para la guantera uno se inclina hacia el asiento del acompañante. Es el único momento
   // en que la cámara deja el eje del conductor, y se nota como gesto, no como teletransporte.
   glovebox: {
@@ -98,7 +110,9 @@ export function DriverCamera() {
   const openDrawer = useStore((s) => s.openDrawer)
   const started = useStore((s) => s.started)
 
-  const poseKey = view === 'inspect' ? 'inspect' : (openDrawer ?? 'cabin')
+  const consoleOpen = useStore((s) => s.consoleOpen)
+  const poseKey =
+    view === 'inspect' ? 'inspect' : consoleOpen ? 'console' : (openDrawer ?? 'cabin')
 
   // estado interpolado
   const cur = useRef({

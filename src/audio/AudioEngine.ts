@@ -288,6 +288,99 @@ export class AudioEngine {
     return !!this.el
   }
 
+  /* ------------------------------------------------------- sonidos de interacción
+   *
+   * Todo sintetizado, como la lluvia: ni un sample.
+   *
+   * Un objeto suena por lo que es. El plástico de una caja de CD es duro, hueco y
+   * chico, así que su golpe es corto y agudo con un cuerpo resonante de unos
+   * centímetros. El roce al sacarla de la fila es ruido filtrado que barre en
+   * frecuencia mientras los cantos se tocan. La tapa del apoyabrazos es pesada y
+   * acolchada: golpe sordo, casi todo por debajo de 200 Hz. Si los tres sonaran
+   * parecido, los tres se leerían como "un clic de interfaz".
+   */
+
+  /** golpecito de plástico duro: levantar una caja de la fila */
+  clickPlastic(vol = 1) {
+    const c = this.ctx
+    if (!c) return
+    const t = c.currentTime
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.16 * vol, t + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = 2400 + Math.random() * 900
+    bp.Q.value = 2.2
+    const src = c.createBufferSource()
+    src.buffer = this.noiseBuffer(0.12)
+    src.connect(bp).connect(g).connect(this.master)
+    // el cuerpo hueco de la caja: un tono corto que le da tamaño al golpe
+    const osc = c.createOscillator()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(880 + Math.random() * 160, t)
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.07)
+    const og = c.createGain()
+    og.gain.setValueAtTime(0.05 * vol, t)
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+    osc.connect(og).connect(this.master)
+    src.start(t)
+    osc.start(t)
+    osc.stop(t + 0.1)
+  }
+
+  /** roce: la caja saliendo de la fila, rozando a las vecinas */
+  slide(vol = 1) {
+    const c = this.ctx
+    if (!c) return
+    const t = c.currentTime
+    const src = c.createBufferSource()
+    src.buffer = this.noiseBuffer(0.4)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 1.1
+    // el barrido en frecuencia es el gesto: empieza grave y se afina al salir
+    bp.frequency.setValueAtTime(700, t)
+    bp.frequency.exponentialRampToValueAtTime(2600, t + 0.26)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.055 * vol, t + 0.05)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
+    src.connect(bp).connect(g).connect(this.master)
+    src.start(t)
+    src.stop(t + 0.35)
+  }
+
+  /** golpe sordo: la tapa del apoyabrazos cerrando */
+  thud(vol = 1) {
+    const c = this.ctx
+    if (!c) return
+    const t = c.currentTime
+    const osc = c.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(150, t)
+    osc.frequency.exponentialRampToValueAtTime(52, t + 0.13)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
+    osc.connect(g).connect(this.master)
+    // el acolchado: una capa de ruido grave muy corta, el aire que se aplasta
+    const src = c.createBufferSource()
+    src.buffer = this.noiseBuffer(0.15)
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 320
+    const ng = c.createGain()
+    ng.gain.setValueAtTime(0.09 * vol, t)
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
+    src.connect(lp).connect(ng).connect(this.master)
+    osc.start(t)
+    osc.stop(t + 0.25)
+    src.start(t)
+  }
+
   dispose() {
     if (this.dropTimer) clearTimeout(this.dropTimer)
     this.rainNodes.forEach((n) => {

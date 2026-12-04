@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
+import { audio } from '../audio/AudioEngine'
 
 /**
  * La interfaz es lo más chica posible a propósito. Todo lo que se puede hacer con el objeto
@@ -46,7 +47,8 @@ export function Hud() {
   }, [started])
 
   // Atajos. Alcanzar la guantera con el mouse obliga a girar la cabeza del todo, y a veces
-  // uno ya sabe lo que quiere: G abre la guantera, V baja la visera, Escape suelta el disco.
+  // uno ya sabe lo que quiere: C abre el apoyabrazos con la colección, G la guantera,
+  // V baja la visera, Escape suelta el disco.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -55,7 +57,13 @@ export function Hud() {
       switch (e.key.toLowerCase()) {
         case 'escape':
           if (s.view === 'inspect') s.stopInspect()
+          else if (s.consoleOpen) s.toggleConsole()
           else s.closeDrawer()
+          break
+        case 'c':
+          if (s.consoleOpen) audio.thud()
+          else audio.clickPlastic(0.5)
+          s.toggleConsole()
           break
         case 'g':
           s.toggleDrawer('glovebox')
@@ -150,7 +158,7 @@ export function Hud() {
 
       {view === 'cabin' && (
         <div className="tip">
-          mové el mouse para mirar · <b>G</b> guantera · <b>V</b> visera
+          mové el mouse para mirar · <b>C</b> discos · <b>G</b> guantera
         </div>
       )}
     </div>

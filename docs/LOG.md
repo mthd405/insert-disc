@@ -55,3 +55,37 @@ y en el Jaguar flotan en el aire.
    de la sesión), así que tiene que salir de bloom y halation — fase 4.
 2. **No hay halation.** En la referencia el rojo sangra sobre todo lo que toca.
 3. Los negros siguen siendo negro puro, sin el piso levantado verdoso de la película.
+
+---
+
+## Fase 1 — la consola con los CDs
+`50-consola-cerrada.jpg` · `51-consola-abierta.jpg` · `52-consola-hover.jpg` · `53-cd-en-la-mano.jpg`
+
+19 discos en la consola (más 3 sueltos en la guantera), a escala real, parados en fila
+con el lomo hacia arriba y asomando 18 mm.
+
+**Por qué el compartimento tenía que ensancharse a 15 cm:** el lomo de una caja de CD
+es la cara de 10 × 125 mm. Para leerlo desde arriba, la caja tiene que estar parada
+sobre su canto largo — 125 mm en horizontal, 142 mm en vertical, hundidos. En los 9,9 cm
+que tenía la pieza original no entraba una caja a escala real.
+
+### Lo que hubo que corregir sobre la marcha
+
+- **La tapa tapaba la toma.** Con la bisagra atrás y 90° de apertura quedaba parada
+  justo entre el conductor y los discos. Hay que pasarse de la vertical (143°) para que
+  se pliegue hacia atrás y se apoye, como un apoyabrazos de verdad.
+- **Los discos quedaban fuera de cuadro.** El compartimento cae 24° por debajo del eje
+  de la cámara. Agregué una pose de consola: uno no mira el apoyabrazos con el rabillo
+  del ojo, baja la cabeza.
+- **Los lomos salían en blanco.** El acrílico de las cajas tenía `envMapIntensity` en
+  2.1 y, vistas de canto, se volvían un bloque blanco que se comía el papel. Mirando
+  una fila de CDs de verdad lo que domina es el PAPEL; el plástico es un filo de dos
+  milímetros entre lomo y lomo. Bajado a 0.45.
+- **El CD en la mano salía negro.** El plafón del techo seguía a 1,345 m, que era el
+  techo del proxy. En el Jaguar el techo está a 0,95: la luz estaba afuera del auto,
+  arriba de la chapa.
+
+Sonidos sintetizados, sin un solo sample: golpe de plástico al levantar una caja (ruido
+en banda angosta más un tono corto que le da el cuerpo hueco), roce con barrido de
+frecuencia al sacarla, y golpe sordo de la tapa por debajo de 200 Hz. Si los tres
+sonaran parecido, los tres se leerían como "un clic de interfaz".

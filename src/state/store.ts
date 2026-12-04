@@ -38,6 +38,13 @@ interface State {
   dome: boolean
   toggleDome: () => void
 
+  /** la tapa apoyabrazos de la consola, donde vive la colección */
+  consoleOpen: boolean
+  toggleConsole: () => void
+  /** qué disco de la fila está señalando el cursor */
+  hoverId: string | null
+  setHoverId: (id: string | null) => void
+
   start: () => void
   setHover: (h: string | null) => void
   toggleDrawer: (d: AlbumSource) => void
@@ -71,8 +78,12 @@ export const useStore = create<State>((set, get) => ({
   elapsed: 0,
   hover: null,
   dome: false,
+  consoleOpen: false,
+  hoverId: null,
 
   toggleDome: () => set((s) => ({ dome: !s.dome })),
+  toggleConsole: () => set((s) => ({ consoleOpen: !s.consoleOpen, hoverId: null })),
+  setHoverId: (hoverId) => set({ hoverId }),
 
   start: () => set({ started: true }),
   setHover: (hover) => set({ hover }),

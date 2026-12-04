@@ -187,9 +187,17 @@ export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }:
       m.attenuationColor = new THREE.Color('#dce8ef')
       m.attenuationDistance = 0.3
     } else {
+      /*
+        El acrilico barato de las cajas guardadas.
+
+        El environment estaba en 2.1 y, vistas de canto en la fila de la consola, las
+        cajas se volvian un bloque blanco que se comia el lomo de papel. Mirando una
+        fila de CDs de verdad lo que domina es el PAPEL, no el plastico: el plastico
+        es un filo de dos milimetros entre lomo y lomo.
+      */
       m.transparent = true
-      m.opacity = 0.24
-      m.envMapIntensity = 2.1
+      m.opacity = 0.13
+      m.envMapIntensity = 0.45
       m.depthWrite = false
     }
     return m
@@ -233,9 +241,9 @@ export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }:
 
       {/* los dos lomos, que es lo que se lee cuando están paradas en la guantera */}
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (W / 2 - 0.0009), 0, 0]} rotation={[0, (s * Math.PI) / 2, 0]}>
+        <mesh key={s} position={[s * (W / 2 - 0.0005), 0, 0]} rotation={[0, (s * Math.PI) / 2, 0]}>
           <planeGeometry args={[HALF * 2 - 0.0012, H - 0.007]} />
-          <meshStandardMaterial {...paper(spineTex)} color="#9b9ba0" />
+          <meshStandardMaterial {...paper(spineTex)} />
         </mesh>
       ))}
 

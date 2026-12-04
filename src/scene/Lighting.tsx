@@ -105,16 +105,21 @@ function DomeLight() {
     if (!light.current) return
     // una lamparita de plafón tarda un instante en llegar a su brillo, no es un LED
     const k = 1 - Math.pow(0.0005, dt)
-    light.current.intensity += ((on ? 0.34 : 0) - light.current.intensity) * k
+    light.current.intensity += ((on ? 0.17 : 0) - light.current.intensity) * k
   })
 
   return (
     <pointLight
       ref={light}
-      position={[0, 1.345, -0.2]}
+      /*
+        A ras del techo DE ESTE auto. Estaba a 1.345 m, que era el techo del proxy;
+        en el Jaguar el techo esta a 0.95 y la luz quedaba literalmente afuera, arriba
+        de la chapa. Por eso el CD en la mano salia negro.
+      */
+      position={[-0.1, 0.9, 0.1]}
       color="#ffcf96"
       intensity={0}
-      distance={2.4}
+      distance={1.7}
       decay={2}
     />
   )

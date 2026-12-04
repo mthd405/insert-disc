@@ -9,6 +9,7 @@ import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
 import { VisorHolder } from '../cd/VisorHolder'
 import { HeadUnit } from '../cd/HeadUnit'
+import { Console } from '../cd/Console'
 import { InspectView } from '../cd/InspectView'
 
 export function Scene() {
@@ -32,6 +33,7 @@ export function Scene() {
         dibujan, porque una pieza mal puesta ensucia toda comparacion contra la
         referencia.
       */}
+      <Console />
       <InspectView />
 
       <Effects />
