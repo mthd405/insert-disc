@@ -37,9 +37,18 @@ function useMaterials() {
       color: '#050507',
       roughness: 0.8,
       metalness: 0,
-      normalMap: tile(s.vinyl.normal, 85),
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: tile(s.vinyl.roughness, 85),
+      /*
+        El granulado del tablero tiene que VERSE, no solo estar.
+
+        A 85 repeticiones quedaba tan fino que a esta distancia se promediaba y el
+        tablero salia como un degrade liso. En la referencia el granulado se lee: es
+        de los cues mas fuertes de que hay un material y no un poligono. 42 lo deja en
+        el tamano real de un grano de vinilo visto desde el asiento, y el relieve sube
+        porque la luz le entra casi rasante y es asi como un grano se delata.
+      */
+      normalMap: tile(s.vinyl.normal, 42),
+      normalScale: new THREE.Vector2(1.7, 1.7),
+      roughnessMap: tile(s.vinyl.roughness, 42),
     })
 
     /** tela jaspeada: techo */

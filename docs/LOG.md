@@ -323,3 +323,27 @@ Igual bajé el reflejo del asfalto de 512 a 256 (renderiza la escena entera otra
 después pasa por el desenfoque, la bruma y el grano: no se distingue), saqué nueve
 muestras por píxel del interior de las gotas y el halo pasó de 24 a 16 muestras.
 **Convendría que midas los fps con la ventana en primer plano.**
+
+---
+
+## Ronda 3 — el interior nítido
+`95-interior-nitido.jpg`
+
+Comparando contra la foto, lo que más la delataba era que **el tablero no tenía textura
+visible**: en la referencia se le lee el granulado y las paletas de las rejillas, y acá
+era un degradé liso.
+
+Mi primera hipótesis fue que faltaba relieve, así que subí la escala del grano. No era
+eso. **Lo comprobé apagando el post con `?raw=1`: el granulado, las perforaciones del
+desempañador y las paletas estaban ahí todo el tiempo, nítidas.** No faltaba material:
+el desenfoque se lo comía.
+
+El foco estaba en el parabrisas, a 1,42 m, con una banda angosta. El tablero está a 0,9
+y el volante a 1,2: los dos afuera. Moví el foco al tablero y abrí la banda de 0.075 a
+0.16. La ciudad se deshace igual, porque pasado cierto punto el desenfoque satura y da
+lo mismo cuánto se abra.
+
+**Un error de método que corregí en el camino:** estaba comparando capturas que no eran
+comparables, porque el mouse mueve la cámara y yo no estaba fijando el puntero entre
+una toma y otra. Dos capturas del mismo build se veían distintas y casi saco la
+conclusión equivocada. Ahora centro el puntero antes de cada captura.
