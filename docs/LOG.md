@@ -116,6 +116,32 @@ pulido; lo que lo ensucia es el agua, que la pone el pase de lluvia— y la opac
 se queda, porque esa es el TINTE y es independiente del reflejo. Antes las dos cosas
 estaban mezcladas en el mismo numero.
 
+### La tapa del apoyabrazos leia el lightmap con las UV equivocadas
+
+Con el compartimento abierto, la tapa levantada queda a treinta centimetros del ojo y
+ocupa un tercio del cuadro, y se veia como un plano negro mate: ni sombra, ni
+gradiente, ni el canto donde le pega la luz de adentro. La unica superficie de la
+escena que no contaba de donde venia la luz.
+
+Dos cosas encadenadas:
+
+1. **No tenia lightmap conectado.** Se hornea desde siempre (`consola_tapa.png` viaja
+   adentro del glb como cualquier zona) pero la tapa se exporta aparte —la anima la
+   consola— y habia quedado fuera del bucle que arma las zonas.
+2. **Y conectarselo no alcanzaba**, porque lo leia del canal equivocado. Las piezas que
+   NO vienen del modelo —el hueco de CDs y la tapa, que las construye `build_console()`
+   en Blender— nacen sin ninguna UV, asi que cuando el horneado agrega la suya queda
+   como la PRIMERA. En el glb se ve: las zonas tienen `TEXCOORD_0` y `TEXCOORD_1`, esas
+   dos solo `TEXCOORD_0`.
+
+Lo segundo es la clase de error que mas cuesta encontrar porque **no falla**: leer un
+lightmap con las coordenadas de otro juego no da negro ni un error en consola, da luz
+en los lugares equivocados. Parece que funciona.
+
+El canal se decide ahora mirando la geometria (`canalDelLightmap`), no con una lista de
+nombres: si manana una pieza nueva nace de un lado o del otro, acierta sola. El hueco
+de CDs tenia el mismo problema y se arreglo con lo mismo.
+
 ### SMAA: probado, medido y descartado
 
 El razonamiento parecia solido: el compositor va con `multisampling={0}` porque N8AO

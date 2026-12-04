@@ -273,6 +273,28 @@ const MATERIAL_BY_ZONE: Record<
   consola_tapa: 'cuero',
 }
 
+/**
+ * En que juego de UV esta el lightmap de ESTA malla.
+ *
+ * Casi siempre en el segundo (canal 1): la malla trae del modelo sus UV de material y
+ * el horneado le agrega otro juego sin solapes. Pero las piezas que NO vienen del
+ * modelo —el hueco de CDs y la tapa, que las construye `build_console()` en Blender—
+ * nacen sin ninguna UV, asi que cuando el horneado agrega la suya queda como la
+ * PRIMERA. En el glb se ve claro: las zonas tienen TEXCOORD_0 y TEXCOORD_1, y esas dos
+ * solo TEXCOORD_0.
+ *
+ * Leerlas igual que a las demas no da negro ni un error: da un lightmap muestreado con
+ * las coordenadas equivocadas, que es peor, porque parece que funciona. La tapa del
+ * apoyabrazos venia asi y por eso se veia plana cuando es la superficie mas grande del
+ * cuadro con el compartimento abierto.
+ *
+ * Se decide mirando la geometria y no con una lista de nombres: si manana una pieza
+ * nueva nace de un lado o del otro, esto acierta solo.
+ */
+function canalDelLightmap(geometria: THREE.BufferGeometry) {
+  return geometria.attributes.uv1 ? 1 : 0
+}
+
 export function Interior() {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMaterials()
@@ -308,7 +330,7 @@ export function Interior() {
           if (!horneada || name === 'zona_espejo') {
             return { name, geometry: n.geometry, material: base }
           }
-          horneada.channel = 1
+          horneada.channel = canalDelLightmap(n.geometry)
           horneada.colorSpace = THREE.SRGBColorSpace
           horneada.flipY = false
           // clonarPBR y no base.clone(): ver el comentario en shaders/pbr.ts, three
@@ -349,5 +371,31 @@ const DEBUG_OFF = new THREE.MeshBasicMaterial({ color: '#1a1a20' })
 export function useConsoleParts() {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMaterials()
-  return { tapa: nodes.consola_tapa, material: mats.cuero }
+  /*
+    LA TAPA TAMBIEN LLEVA SU LUZ HORNEADA.
+
+    Era la unica pieza del interior que no la tenia, y se notaba justo donde mas
+    molesta: con el apoyabrazos abierto, la tapa levantada queda a treinta centimetros
+    del ojo y ocupa un tercio del cuadro. Sin lightmap era un plano negro mate —ni
+    sombra, ni gradiente, ni el canto donde le pega la luz del compartimento— o sea la
+    unica superficie de la escena que no contaba de donde venia la luz.
+
+    No faltaba el horneado: `consola_tapa` se hornea desde siempre y viaja adentro del
+    glb como cualquier otra zona. Lo que faltaba era conectarselo, porque la tapa se
+    exporta aparte —la anima la consola— y quedo fuera del bucle que arma las zonas.
+  */
+  const material = useMemo(() => {
+    const base = mats.cuero
+    const horneada = (nodes.consola_tapa?.material as THREE.MeshStandardMaterial | undefined)
+      ?.map
+    if (!horneada) return base
+    horneada.channel = canalDelLightmap(nodes.consola_tapa.geometry)
+    horneada.colorSpace = THREE.SRGBColorSpace
+    horneada.flipY = false
+    const m = clonarPBR(base)
+    m.lightMap = horneada
+    m.lightMapIntensity = LIGHTMAP_INTENSITY
+    return m
+  }, [nodes, mats])
+  return { tapa: nodes.consola_tapa, material }
 }
