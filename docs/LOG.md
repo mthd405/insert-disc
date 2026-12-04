@@ -2,6 +2,28 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Ronda de pulido
+
+Captura: `capturas/Z0-cabina-final.jpg`.
+
+**Los carteles de adelante estaban por encima del cabezal.** Lo que se ve por el
+parabrisas va de 5,7° por DEBAJO del horizonte a 4° por encima —la cámara mira 10°
+hacia abajo—, y a diez metros eso es una banda de 0 a 1,5 m de altura: casi a ras de
+la vereda. Los había puesto a 2 m, altura de cartel, y quedaban invisibles. Bajados a
+1,0 y 1,2 m aparecen en el cuadro, y recién ahí las gotas tienen de dónde sacar su
+punto de luz.
+
+**Las gotas, otra vez más grandes.** El rango pasa de 88 a 31 celdas por metro, o sea
+de 0,8 a 9 mm de radio. Parece grande para una gota y lo es: una de verdad mide entre
+uno y tres milímetros. Pero el parabrisas de este auto ocupa unos 160 px de alto en
+pantalla, así que un milímetro es tres cuartos de píxel. En la foto de referencia la
+cámara está apoyada en el tablero y cada gota ocupa cinco o seis píxeles; esto las
+lleva a eso. Es una exageración consciente y es la única forma de que a esta distancia
+se lean como gotas y no como ruido.
+
+La luz de área del parabrisas sube de 2,6 a 3,4, que es lo que le da al aro del
+volante su filo de luz.
+
 ### Bloque F · consola y CDs
 
 Capturas: `capturas/F1-consola-luz-apagada.jpg` y `capturas/F2-consola-luz-prendida.jpg`.

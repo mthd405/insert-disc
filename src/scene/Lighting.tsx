@@ -303,7 +303,7 @@ export function Lighting() {
         width={1.45}
         height={0.4}
         color="#ffb066"
-        intensity={2.6}
+        intensity={3.4}
       />
       {/*
         La segunda, por la ventanilla del conductor: angosta, alta y mas fria. Es la

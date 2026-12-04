@@ -372,20 +372,25 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     o sea que no eran gotas, eran ruido. Y las gruesas, a 15 celdas por metro, daban
     radios de hasta dos centimetros: eso no es una gota, es un charco.
 
-    Ahora el rango va de 120 a 34, que en milimetros es de 0.6 a 4.4 de radio. El
+    Ahora el rango va de 88 a 31, que en milimetros es de 0.8 a 9 de radio. Parece
+    grande para una gota y lo es: una gota de verdad en un parabrisas mide entre uno
+    y tres milimetros. Pero el parabrisas de este auto ocupa unos 160 px de alto en
+    pantalla, asi que un milimetro es tres cuartos de pixel: a escala real las gotas
+    son invisibles. En la foto de referencia la camara esta apoyada en el tablero y
+    las gotas ocupan cinco o seis pixeles cada una. Esto las lleva a eso. El
     extremo fino sigue por debajo de un pixel, a proposito: esa capa no esta para
     verse gota por gota sino para que el vidrio nunca quede liso. Las del medio son
     las que se leen, y son las que mas relleno llevan, porque es lo que pide la
     referencia: muchas, chicas y nitidas.
   */
   vec4 d = vec4(0.0);
-  d = topmost(d, dropLayer(p, 120.0,  3.3, 0.06, 0.15, 0.96, 0.9));
-  d = topmost(d, dropLayer(p,  94.0,  7.1, 0.07, 0.17, 0.94, 0.35));
-  d = topmost(d, dropLayer(p,  76.0, 11.3, 0.08, 0.19, 0.90, 0.0));
-  d = topmost(d, dropLayer(p,  61.0, 27.9, 0.09, 0.21, 0.80, 0.7));
-  d = topmost(d, dropLayer(p,  49.0, 43.1, 0.10, 0.23, 0.62, 1.9));
-  d = topmost(d, dropLayer(p,  41.0, 61.7, 0.11, 0.25, 0.44, 2.8));
-  d = topmost(d, dropLayer(p,  34.0, 83.3, 0.12, 0.27, 0.26, 4.1));
+  d = topmost(d, dropLayer(p,  88.0,  3.3, 0.07, 0.16, 0.96, 0.9));
+  d = topmost(d, dropLayer(p,  72.0,  7.1, 0.08, 0.18, 0.94, 0.35));
+  d = topmost(d, dropLayer(p,  60.0, 11.3, 0.09, 0.20, 0.90, 0.0));
+  d = topmost(d, dropLayer(p,  50.0, 27.9, 0.10, 0.22, 0.80, 0.7));
+  d = topmost(d, dropLayer(p,  43.0, 43.1, 0.11, 0.24, 0.62, 1.9));
+  d = topmost(d, dropLayer(p,  37.0, 61.7, 0.12, 0.26, 0.44, 2.8));
+  d = topmost(d, dropLayer(p,  31.0, 83.3, 0.13, 0.28, 0.26, 4.1));
 
   /*
     El agua que corre, distinta en cada vidrio.

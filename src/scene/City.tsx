@@ -526,28 +526,21 @@ export function City() {
         Y uno DE FRENTE, a diez metros, puesto donde cae la franja que se ve por el
         parabrisas.
 
-        El parabrisas de este auto es una ranura: desde el asiento se ve un cono de
-        unos siete grados, de cuatro a once grados por encima del horizonte. A diez
-        metros eso es una banda entre 1,5 y 2,7 m de altura, y ahi no habia nada
-        encendido: la calle de enfrente estaba oscura justo en el unico lugar donde
-        se la ve. Por eso las gotas no tenian de donde sacar su punto de luz, por mas
-        que se les subiera el especular: una gota sobre fondo negro es negra.
+        El parabrisas de este auto es una ranura, y hay que poner la luz DENTRO de
+        esa ranura. Lo que se ve por el parabrisas va de 5,7 grados por DEBAJO del
+        horizonte a 4 por encima; a diez metros eso es una banda de 0 a 1,5 m de
+        altura, o sea casi a ras de la vereda. La primera version los puso a 2 metros
+        —altura de cartel— y quedaban por encima del cabezal, invisibles. Van bajos:
+        son vidrieras encendidas vistas desde adentro de un auto, que es desde abajo.
+
+        Sin esto las gotas no tienen de donde sacar su punto de luz, por mas que se
+        les suba el especular: una gota sobre fondo negro es negra.
 
         Mira a la camara (sin rotar) porque es un cartel colgado cruzando la calle,
         de los que se ven de frente, no uno pegado a una pared de costado.
       */}
-      <CartelCerca
-        position={[1.15, 2.15, -10.2]}
-        size={[2.1, 0.75]}
-        color={[7.0, 1.9, 0.5]}
-        rotY={0}
-      />
-      <CartelCerca
-        position={[-2.3, 1.95, -13.5]}
-        size={[1.5, 0.6]}
-        color={[6.2, 0.7, 0.9]}
-        rotY={0}
-      />
+      <CartelCerca position={[1.15, 1.22, -10.2]} size={[2.4, 0.62]} color={[7.0, 1.9, 0.5]} rotY={0} />
+      <CartelCerca position={[-2.3, 1.05, -13.5]} size={[1.8, 0.5]} color={[6.2, 0.7, 0.9]} rotY={0} />
       <CartelCerca
         position={[-2.6, 2.35, -5.6]}
         size={[0.46, 1.9]}
