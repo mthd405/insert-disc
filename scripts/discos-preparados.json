@@ -2,7 +2,6 @@
   "tercer-arco": {
     "art": {
       "front": "front.jpg",
-      "back": "back.jpg",
       "disc": "disc.jpg",
       "tray": "tray.jpg"
     },
@@ -12,7 +11,8 @@
       "#3c371f"
     ],
     "notas": [
-      "back: proporcion 2.340, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+      "back: proporcion 2.340, demasiado ancho para ser un inlay (es un desplegable o dos caras juntas); se descarta y la dibuja el generador",
+      "back: habia uno de la edicion anterior, borrado"
     ]
   },
   "where-the-light-is": {
@@ -22,13 +22,14 @@
       "disc": "disc.jpg"
     },
     "palette": [
-      "#100c08",
-      "#a1948c",
-      "#403731"
+      "#090705",
+      "#b0a6a5",
+      "#69625d"
     ],
     "notas": [
-      "back: proporcion 1.518, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa",
-      "tray: no se bajo"
+      "back: proporcion 1.193, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa",
+      "tray: no se bajo",
+      "spine: habia uno de la edicion anterior, borrado"
     ]
   },
   "amor-amarillo": {
@@ -102,17 +103,17 @@
   "currents": {
     "art": {
       "front": "front.jpg",
-      "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#645a6b",
-      "#2c3340",
-      "#6a4f61"
+      "#3b2f3e",
+      "#04020b",
+      "#4a2739"
     ],
     "notas": [
-      "back: proporcion 1.107, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+      "back: proporcion 2.245, demasiado ancho para ser un inlay (es un desplegable o dos caras juntas); se descarta y la dibuja el generador",
+      "tray: no se bajo",
+      "back: habia uno de la edicion anterior, borrado"
     ]
   },
   "dire-straits": {
@@ -120,16 +121,17 @@
       "front": "front.jpg",
       "spine": "spine.jpg",
       "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#fbf9c2",
-      "#3b3137",
-      "#fdfcc3"
+      "#f1f0ec",
+      "#584a45",
+      "#9d8c7c"
     ],
     "notas": [
-      "back: proporcion 1.269, trae los dos lomos"
+      "back: proporcion 1.279, trae los dos lomos",
+      "tray: no se bajo",
+      "tray: habia uno de la edicion anterior, borrado"
     ]
   },
   "favourite-worst-nightmare": {
@@ -170,32 +172,35 @@
       "front": "front.jpg",
       "spine": "spine.jpg",
       "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#e0d6d7",
-      "#201f18",
-      "#5f593f"
+      "#b1bfb3",
+      "#424933",
+      "#606d4d"
     ],
     "notas": [
-      "back: proporcion 1.283, trae los dos lomos"
+      "back: proporcion 1.284, trae los dos lomos",
+      "tray: no se bajo",
+      "tray: habia uno de la edicion anterior, borrado"
     ]
   },
   "nevermind": {
     "art": {
       "front": "front.jpg",
+      "spine": "spine.jpg",
       "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#0d9ac3",
-      "#f6f7ee",
-      "#165e8e"
+      "#17528c",
+      "#2995ae",
+      "#0f91b0"
     ],
     "notas": [
-      "back: proporcion 1.047, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+      "back: proporcion 1.275, trae los dos lomos",
+      "tray: no se bajo",
+      "tray: habia uno de la edicion anterior, borrado"
     ]
   },
   "off-the-wall": {
@@ -274,12 +279,12 @@
       "disc": "disc.jpg"
     },
     "palette": [
-      "#1c1311",
-      "#f9f9f8",
-      "#5e4e49"
+      "#1a1a1b",
+      "#f6f6f6",
+      "#2f191f"
     ],
     "notas": [
-      "back: proporcion 1.283, trae los dos lomos",
+      "back: proporcion 1.286, trae los dos lomos",
       "tray: no se bajo"
     ]
   },
@@ -288,33 +293,35 @@
       "front": "front.jpg",
       "spine": "spine.jpg",
       "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#732943",
-      "#c4bfcc",
-      "#a62660"
+      "#773d3d",
+      "#c8c8cc",
+      "#a44251"
     ],
     "notas": [
-      "back: proporcion 1.277, trae los dos lomos"
+      "back: proporcion 1.281, trae los dos lomos",
+      "tray: no se bajo",
+      "tray: habia uno de la edicion anterior, borrado"
     ]
   },
   "the-dark-side-of-the-moon": {
     "art": {
       "front": "front.jpg",
-      "spine": "spine.jpg",
       "back": "back.jpg",
-      "disc": "disc.jpg",
-      "tray": "tray.jpg"
+      "disc": "disc.jpg"
     },
     "palette": [
-      "#000105",
-      "#413c2f",
-      "#02050c"
+      "#010101",
+      "#888559",
+      "#100c0e"
     ],
     "notas": [
-      "back: proporcion 1.269, trae los dos lomos"
+      "back: proporcion 1.000, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa",
+      "tray: no se bajo",
+      "spine: habia uno de la edicion anterior, borrado",
+      "tray: habia uno de la edicion anterior, borrado"
     ]
   }
 }

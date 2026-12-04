@@ -44,3 +44,4 @@ public/albums/*/crudo-*.jpg
 
 # la cache de los pedidos a MusicBrainz, al archivo de caratulas y a YouTube
 scripts/.cache/
+public/albums/*/.mbid

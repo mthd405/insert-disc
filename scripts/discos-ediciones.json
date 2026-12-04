@@ -3116,5 +3116,1760 @@
         }
       }
     ]
+  },
+  "sticky-fingers": {
+    "slug": "sticky-fingers",
+    "title": "Sticky Fingers",
+    "artist": "The Rolling Stones",
+    "year": 1971,
+    "mbid": "9081951b-8fa8-4e71-8b50-6dfe059c9b25",
+    "label": "Rolling Stones Records",
+    "releaseTitle": "Sticky Fingers",
+    "date": null,
+    "country": "US",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Medium",
+      "Back",
+      "Spine"
+    ],
+    "bytesTapa": 2368371,
+    "images": [
+      {
+        "types": [
+          "Front",
+          "Booklet"
+        ],
+        "front": true,
+        "back": false,
+        "id": 15232027011,
+        "image": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232027011.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232027011-500.jpg",
+          "small": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232027011-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 15232143427,
+        "image": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232143427.jpg",
+        "thumbnails": {
+          "small": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232143427-250.jpg",
+          "large": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232143427-500.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 15232029394,
+        "image": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232029394.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232029394-500.jpg",
+          "small": "http://coverartarchive.org/release/9081951b-8fa8-4e71-8b50-6dfe059c9b25/15232029394-250.jpg"
+        }
+      }
+    ]
+  },
+  "dire-straits": {
+    "slug": "dire-straits",
+    "title": "Dire Straits",
+    "artist": "Dire Straits",
+    "year": 1978,
+    "mbid": "04062249-6c33-41a2-ba24-1c93bcc19707",
+    "label": "Warner Bros. Records",
+    "releaseTitle": "Dire Straits",
+    "date": null,
+    "country": "US",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Back",
+      "Spine",
+      "Medium",
+      "Matrix/Runout"
+    ],
+    "bytesTapa": 13898454,
+    "images": [
+      {
+        "types": [
+          "Front",
+          "Booklet"
+        ],
+        "front": true,
+        "back": false,
+        "id": 43735756766,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735756766-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 43735760763,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735760763-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735775816,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735775816-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735780124,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735780124-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735785157,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735785157-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735790099,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735790099-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735764865,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735764865-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Matrix/Runout"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43735767553,
+        "image": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553.png",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553-250.jpg",
+          "500": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553-500.jpg",
+          "1200": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553-1200.jpg",
+          "large": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553-500.jpg",
+          "small": "https://coverartarchive.org/release/04062249-6c33-41a2-ba24-1c93bcc19707/43735767553-250.jpg"
+        }
+      }
+    ]
+  },
+  "led-zeppelin-iv": {
+    "slug": "led-zeppelin-iv",
+    "title": "Led Zeppelin IV",
+    "artist": "Led Zeppelin",
+    "year": 1971,
+    "busca": "Led Zeppelin IV",
+    "mbid": "f9212b00-bd3a-4f9f-8c05-506b9df5888d",
+    "label": "Atlantic",
+    "releaseTitle": "[Led Zeppelin IV]",
+    "date": "1989",
+    "country": "GB",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Back",
+      "Spine",
+      "Medium",
+      "Booklet",
+      "Matrix/Runout"
+    ],
+    "bytesTapa": 2568328,
+    "images": [
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 34385361185,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385361185-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 34385362010,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362010-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385362562,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385362562-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385363147,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363147-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385363711,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385363711-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385364382,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364382-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385364787,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385364787-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Matrix/Runout"
+        ],
+        "front": false,
+        "back": false,
+        "id": 34385365215,
+        "image": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215-250.jpg",
+          "500": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215-500.jpg",
+          "1200": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215-1200.jpg",
+          "large": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215-500.jpg",
+          "small": "http://coverartarchive.org/release/f9212b00-bd3a-4f9f-8c05-506b9df5888d/34385365215-250.jpg"
+        }
+      }
+    ]
+  },
+  "rumours": {
+    "slug": "rumours",
+    "title": "Rumours",
+    "artist": "Fleetwood Mac",
+    "year": 1977,
+    "mbid": "1f44d1cf-185d-493b-a98e-20651aff7900",
+    "label": "Warner Bros. Records",
+    "releaseTitle": "Rumours",
+    "date": "1985",
+    "country": "US",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Medium",
+      "Back",
+      "Spine"
+    ],
+    "bytesTapa": 2501609,
+    "images": [
+      {
+        "types": [
+          "Front",
+          "Booklet"
+        ],
+        "front": true,
+        "back": false,
+        "id": 20977965895,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 20978066441,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 20978078149,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978078149-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 20977967967,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257335130,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257335130-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257336011,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336011-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257336985,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257336985-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257337569,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257337569-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257338030,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257338030-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257342937,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257342937-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257346079,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346079-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 38257346730,
+        "image": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730-250.jpg",
+          "500": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730-500.jpg",
+          "1200": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730-1200.jpg",
+          "large": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730-500.jpg",
+          "small": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/38257346730-250.jpg"
+        }
+      }
+    ]
+  },
+  "nevermind": {
+    "slug": "nevermind",
+    "title": "Nevermind",
+    "artist": "Nirvana",
+    "year": 1991,
+    "mbid": "5421ee03-e017-4393-b721-abc1ad16857b",
+    "label": "DGC Records",
+    "releaseTitle": "Nevermind",
+    "date": null,
+    "country": "XE",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Back",
+      "Spine",
+      "Medium",
+      "Booklet",
+      "Matrix/Runout"
+    ],
+    "bytesTapa": 2124809,
+    "images": [
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 31128368478,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128368478-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 31128370188,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128370188-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 31128371291,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128371291-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 30211986417,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417.png",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211986417-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 30211992150,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211992150-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 30211993410,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211993410-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 30211994651,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211994651-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 31128372871,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128372871-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Matrix/Runout"
+        ],
+        "front": false,
+        "back": false,
+        "id": 31128374669,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/31128374669-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Matrix/Runout"
+        ],
+        "front": false,
+        "back": false,
+        "id": 30211997325,
+        "image": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325-250.jpg",
+          "500": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325-500.jpg",
+          "1200": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325-1200.jpg",
+          "large": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325-500.jpg",
+          "small": "http://coverartarchive.org/release/5421ee03-e017-4393-b721-abc1ad16857b/30211997325-250.jpg"
+        }
+      }
+    ]
+  },
+  "where-the-light-is": {
+    "slug": "where-the-light-is",
+    "title": "Where the Light Is: Live in Los Angeles",
+    "artist": "John Mayer",
+    "year": 2008,
+    "busca": "Where the Light Is",
+    "buscaYT": [
+      "Where the Light Is Live in Los Angeles John Mayer",
+      "John Mayer Where the Light Is full album"
+    ],
+    "tituloYT": "Where the Light Is",
+    "mbid": "72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d",
+    "label": "Columbia",
+    "releaseTitle": "Where the Light Is: John Mayer Live in Los Angeles",
+    "date": "2008-07-01",
+    "country": "US",
+    "puntaje": 24,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Back",
+      "Spine",
+      "Other",
+      "Medium"
+    ],
+    "bytesTapa": 593588,
+    "images": [
+      {
+        "types": [
+          "Front",
+          "Booklet"
+        ],
+        "front": true,
+        "back": false,
+        "id": 3718269685,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718269685-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718275131,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718275131-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718285735,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718285735-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718290091,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718290091-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718302293,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718302293-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718306521,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718306521-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718310086,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718310086-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718315144,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718315144-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 3718320114,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718320114-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Other"
+        ],
+        "front": false,
+        "back": false,
+        "id": 3718323847,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/3718323847-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 46219730133,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219730133-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet",
+          "Spine"
+        ],
+        "front": false,
+        "back": false,
+        "id": 46219731937,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219731937-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 46219733162,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733162-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 46219733555,
+        "image": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555-250.jpg",
+          "500": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555-500.jpg",
+          "1200": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555-1200.jpg",
+          "large": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555-500.jpg",
+          "small": "https://coverartarchive.org/release/72f14d5a-d2d6-4d01-a8bf-db0a3ba4770d/46219733555-250.jpg"
+        }
+      }
+    ]
+  },
+  "paranoid": {
+    "slug": "paranoid",
+    "title": "Paranoid",
+    "artist": "Black Sabbath",
+    "year": 1970,
+    "mbid": "b3b30172-7dc3-3000-b83f-fb8fe6103079",
+    "label": "Essential! Records",
+    "releaseTitle": "Paranoid",
+    "date": "1996-02-26",
+    "country": "GB",
+    "puntaje": 30,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Back",
+      "Spine",
+      "Tray",
+      "Medium"
+    ],
+    "bytesTapa": 2542874,
+    "images": [
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 2630552336,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front",
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686163214,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686163214-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686164446,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686164446-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686165320,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686165320-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686166318,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166318-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686166986,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686166986-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686167562,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686167562-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 2630562454,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet",
+          "Tray"
+        ],
+        "front": false,
+        "back": false,
+        "id": 2630573662,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Tray"
+        ],
+        "front": false,
+        "back": false,
+        "id": 10686159748,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/10686159748-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 2630609873,
+        "image": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873-250.jpg",
+          "500": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873-500.jpg",
+          "1200": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873-1200.jpg",
+          "large": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873-500.jpg",
+          "small": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873-250.jpg"
+        }
+      }
+    ]
+  },
+  "tercer-arco": {
+    "slug": "tercer-arco",
+    "title": "Tercer Arco",
+    "artist": "Los Piojos",
+    "year": 1996,
+    "buscaYT": [
+      "Los Piojos Tercer Arco",
+      "Tercer Arco Los Piojos album"
+    ],
+    "tituloYT": "3er Arco",
+    "busca": "3er arco",
+    "mbid": "c242c2ac-e533-4276-830f-26b73477391c",
+    "label": "El Farolito Discos",
+    "releaseTitle": "3er arco",
+    "date": "2007",
+    "country": "AR",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Back",
+      "Spine",
+      "Tray",
+      "Panel",
+      "Booklet",
+      "Medium",
+      "Matrix/Runout"
+    ],
+    "bytesTapa": 1733524,
+    "images": [
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 43775753481,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front",
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 43775754096,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Tray",
+          "Panel"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775755120,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775755540,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755540-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775755966,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755966-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775756470,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756470-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775756838,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775756838-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775757432,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757432-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775757925,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775757925-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775758350,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium",
+          "Matrix/Runout"
+        ],
+        "front": false,
+        "back": false,
+        "id": 43775759131,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775759131-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front"
+        ],
+        "front": false,
+        "back": false,
+        "id": 9606395968,
+        "image": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968-250.jpg",
+          "500": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968-500.jpg",
+          "1200": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968-1200.jpg",
+          "large": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968-500.jpg",
+          "small": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/9606395968-250.jpg"
+        }
+      }
+    ]
+  },
+  "comfort-y-musica-para-volar": {
+    "slug": "comfort-y-musica-para-volar",
+    "title": "Comfort y Música Para Volar",
+    "artist": "Soda Stereo",
+    "year": 1996,
+    "busca": "Comfort y Música Para Volar",
+    "mbid": "41c24948-7ced-47b3-b519-88bb12537782",
+    "label": "BMG Ariola Argentina S.A.",
+    "releaseTitle": "MTV Unplugged: Comfort y música para volar",
+    "date": "1996-09-25",
+    "country": "AR",
+    "puntaje": 22,
+    "tipos": [
+      "Back",
+      "Spine",
+      "Front",
+      "Booklet",
+      "Medium"
+    ],
+    "bytesTapa": 151687,
+    "images": [
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": 986940346,
+        "image": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346-250.jpg",
+          "500": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346-500.jpg",
+          "1200": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346-1200.jpg",
+          "large": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346-500.jpg",
+          "small": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 11560853567,
+        "image": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567-250.jpg",
+          "500": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567-500.jpg",
+          "1200": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567-1200.jpg",
+          "large": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567-500.jpg",
+          "small": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 11560856234,
+        "image": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234-250.jpg",
+          "500": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234-500.jpg",
+          "1200": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234-1200.jpg",
+          "large": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234-500.jpg",
+          "small": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560856234-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 11560860964,
+        "image": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964-250.jpg",
+          "500": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964-500.jpg",
+          "1200": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964-1200.jpg",
+          "large": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964-500.jpg",
+          "small": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back"
+        ],
+        "front": false,
+        "back": false,
+        "id": 11560862324,
+        "image": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324.jpg",
+        "thumbnails": {
+          "250": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324-250.jpg",
+          "500": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324-500.jpg",
+          "1200": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324-1200.jpg",
+          "large": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324-500.jpg",
+          "small": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560862324-250.jpg"
+        }
+      }
+    ]
+  },
+  "favourite-worst-nightmare": {
+    "slug": "favourite-worst-nightmare",
+    "title": "Favourite Worst Nightmare",
+    "artist": "Arctic Monkeys",
+    "year": 2007,
+    "mbid": "0f370d8c-3300-4dd5-98cf-b8ff3c092d2e",
+    "label": "Domino",
+    "releaseTitle": "Favourite Worst Nightmare",
+    "date": "2007",
+    "country": "RU",
+    "puntaje": 28,
+    "tipos": [
+      "Front",
+      "Booklet",
+      "Medium",
+      "Back"
+    ],
+    "bytesTapa": 3040000,
+    "images": [
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": 18419213992,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419215583,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419215583-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419216113,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419216113-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419330705,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419330705-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419217391,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419217391-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419218178,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218178-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419218989,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419218989-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419219975,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419219975-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419220879,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419220879-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": 18419221775,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Back"
+        ],
+        "front": false,
+        "back": true,
+        "id": 18419222225,
+        "image": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225.jpg",
+        "thumbnails": {
+          "250": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225-250.jpg",
+          "500": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225-500.jpg",
+          "1200": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225-1200.jpg",
+          "large": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225-500.jpg",
+          "small": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225-250.jpg"
+        }
+      }
+    ]
   }
 }

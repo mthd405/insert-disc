@@ -228,11 +228,25 @@ def preparar(slug):
             hecho['spine'] = guardar(achicar(lomo, LADOS['spine']), os.path.join(dir_, 'spine.jpg'))
             hecho['back'] = guardar(achicar(centro, LADOS['back']), os.path.join(dir_, 'back.jpg'))
             notas.append('back: proporcion %.3f, trae los dos lomos' % prop)
-        else:
+        elif prop <= INLAY_MAX:
             hecho['back'] = guardar(achicar(im, LADOS['back']), os.path.join(dir_, 'back.jpg'))
             notas.append(
-                'back: proporcion %.3f, no es un inlay con lomos; el lomo lo pone el '
+                'back: proporcion %.3f, no trae los dos lomos; el lomo lo pone el '
                 'generador con los colores de la tapa' % prop
+            )
+        else:
+            # Un escaneo de 2,3 de ancho sobre alto NO es una contratapa: es un
+            # desplegable, o la tapa y la contratapa juntas en una sola pasada del
+            # escaner. Estirarlo sobre el plano de atras, que tiene proporcion 1,09,
+            # lo deja al doble de ancho: las letras quedan aplastadas y se lee a error.
+            #
+            # Recortarle "la mitad de la derecha" seria adivinar, y adivinar mal una
+            # vez de cada dos. Preferimos no usarlo y que la contratapa la dibuje el
+            # generador, que al menos dice la verdad: titulo, artista y temas.
+            notas.append(
+                'back: proporcion %.3f, demasiado ancho para ser un inlay (es un '
+                'desplegable o dos caras juntas); se descarta y la dibuja el generador'
+                % prop
             )
     else:
         notas.append('back: no se bajo')
@@ -252,6 +266,19 @@ def preparar(slug):
         hecho['tray'] = guardar(achicar(im, LADOS['tray']), os.path.join(dir_, 'tray.jpg'))
     else:
         notas.append('tray: no se bajo')
+
+    # Lo que no se volvio a generar, se borra.
+    #
+    # Si una edicion nueva no trae bandeja y la anterior si, el tray.jpg viejo se
+    # quedaba en la carpeta. No entra en albums.json —el informe se arma de cero cada
+    # vez— asi que no se ve, pero queda ahi: una imagen de OTRA edicion mezclada con
+    # las de esta, esperando a que alguien la use por error.
+    for salida in ('front', 'back', 'spine', 'disc', 'tray'):
+        if salida not in hecho:
+            viejo = os.path.join(dir_, salida + '.jpg')
+            if os.path.exists(viejo):
+                os.remove(viejo)
+                notas.append('%s: habia uno de la edicion anterior, borrado' % salida)
 
     return {'art': hecho, 'palette': paleta, 'notas': notas}
 

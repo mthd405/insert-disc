@@ -71,6 +71,27 @@ async function main() {
     }
     const dir = path.join(DESTINO, slug)
     fs.mkdirSync(dir, { recursive: true })
+
+    /*
+      SI CAMBIO LA EDICION, LOS CRUDOS VIEJOS SE TIRAN.
+
+      Bajar saltea los archivos que ya estan, que es lo correcto —son diez megas cada
+      uno— pero "ya esta" se decide por el nombre del archivo, y el nombre no dice de
+      que edicion salio. Cuando el buscador cambia de edicion (paso justo: al empezar
+      a puntuar la resolucion, once discos cambiaron de edicion) los crudos de la
+      anterior se quedaban, y la escena terminaba con la tapa de una edicion y la
+      contratapa de otra. Que es exactamente lo que el buscador existe para evitar.
+    */
+    const sello = path.join(dir, '.mbid')
+    const anterior = fs.existsSync(sello) ? fs.readFileSync(sello, 'utf8').trim() : null
+    if (anterior && anterior !== d.mbid) {
+      for (const f of fs.readdirSync(dir)) {
+        if (f.startsWith('crudo-')) fs.unlinkSync(path.join(dir, f))
+      }
+      process.stderr.write(`  (cambio de edicion ${anterior} -> ${d.mbid}: crudos borrados)
+`)
+    }
+    fs.writeFileSync(sello, d.mbid)
     process.stderr.write(`\n== ${slug} (${d.mbid})\n`)
 
     const falta = []
