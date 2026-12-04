@@ -116,3 +116,36 @@ la aguja del cuentavueltas temblando sobre las 800 rpm.
 El interior ya lee como silueta y los cantos agarran luz. Lo que sigue faltando es lo
 mismo de antes y es todo del lado del post: el parabrisas no domina, no hay halation
 en los rojos y los negros son negro puro.
+
+---
+
+## Fase 3 — luz horneada
+`70-luz-horneada.jpg`
+
+Segundo juego de UV sin solapes (`lightmap_pack`) y bake de difusa directa + indirecta
+en Cycles con OptiX, 128 muestras, 512 px por zona. Las luces horneadas son solo las
+fijas: el farol de sodio arriba a la izquierda, el cartel rojo a la derecha y el rebote
+frío del asfalto. Las dinámicas —faros que pasan, display, plafón, luz de la consola—
+siguen siendo luces de verdad en el navegador, que es lo que las hace existir.
+
+**Se fue la luz ambiente.** Una ambiente es una mentira: aclara todo por igual,
+incluido el fondo de la guantera y la cara de abajo del tablero, que en un auto de
+noche están negras. Queda una hemisférica casi homeopática (0.022) para los objetos
+que NO están horneados —las cajas de CD, que se mueven— porque si no salen en negro
+absoluto en cuanto se alejan de una luz.
+
+### Dos cosas que costaron
+- **El exportador de glTF no escribe el segundo juego de UV si ningún material lo
+  usa.** Hay que colgarle la textura horneada al color base solo para el export, y
+  del otro lado reconectarla donde corresponde. La textura viaja en JPEG: en PNG el
+  glb se iba a 13 MB, en JPEG queda en 3.
+- **Las rutas relativas.** El primer bake escribió los PNG en el directorio de trabajo
+  de Blender y no donde yo creía. Media hora buscando archivos que estaban en otro
+  lado.
+
+### Honestamente
+La diferencia contra la captura anterior es sutil, porque el interior ya estaba casi
+negro y un lightmap en una superficie negra no tiene mucho que mostrar. Lo que sí
+aporta es la caída: los rincones están oscuros porque les llega menos luz, no porque
+alguien los pintó más oscuros. Eso se va a notar cuando pase un auto y barra el
+interior.

@@ -320,6 +320,51 @@ def main():
             print('vista', label)
         return
 
+    bake = C.arg('bake')
+    if bake:
+        parts = separate_parts(body)
+        zones = group_by_zone(parts)
+        well, lid = build_console()
+        objs = list(zones.values()) + [wheel, well, lid]
+
+        os.makedirs(bake, exist_ok=True)
+        setup_cycles(samples=int(C.arg('samples', '96')))
+        add_bake_lights()
+
+        for o in objs:
+            C.assign(o, C.material('m_' + o.name, roughness=0.7))
+            lightmap_uv(o)
+
+        size = int(C.arg('size', '1024'))
+        for o in objs:
+            bake_object(o, os.path.join(bake, o.name + '.png'), size)
+
+        # Se conecta la textura horneada al color base SOLO para el export: el
+        # exportador de glTF escribe un segundo juego de UV unicamente si algun
+        # material lo usa. Del otro lado el material se arma en React y la textura
+        # se carga aparte; esto es el pasaporte de las UV, no el look.
+        for o in objs:
+            mat = o.data.materials[0]
+            nt = mat.node_tree
+            img = bpy.data.images.get('bake_' + o.name)
+            if not img:
+                continue
+            tex = nt.nodes.new('ShaderNodeTexImage')
+            tex.image = img
+            uvn = nt.nodes.new('ShaderNodeUVMap')
+            uvn.uv_map = 'lightmap'
+            nt.links.new(uvn.outputs['UV'], tex.inputs['Vector'])
+            bsdf = nt.nodes.get('Principled BSDF')
+            if bsdf:
+                nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+
+        glb = C.arg('out', 'public/models/interior.glb')
+        total = sum(len(o.data.loop_triangles) for o in objs
+                    if o.type == 'MESH' and (o.data.calc_loop_triangles() or True))
+        print('exportando %d objetos, %d tris, con lightmap' % (len(objs), total))
+        C.export_gltf(objs, glb, scale=1.0, image_format='JPEG')
+        return
+
     out = C.arg('out')
     if out:
         parts = separate_parts(body)
@@ -426,6 +471,120 @@ def build_console():
     C.set_origin(lid, (K['cx'], K['top'], K['z1'] + 0.007))
 
     return well, lid
+
+
+
+
+# ------------------------------------------------------------------ horneado
+#
+# Las luces fijas de la escena, en coordenadas de la escena web. Son las mismas que
+# estan en src/scene/Lighting.tsx y City.tsx: el farol de sodio arriba a la izquierda
+# y el cartel rojo del hotel a la derecha. Lo que NO se hornea son las dinamicas: los
+# faros que pasan, el display del equipo, el plafon y la luz de la consola. Esas
+# siguen siendo luces de verdad en el navegador, porque son las que se mueven y las
+# que hacen que la escena este viva.
+BAKE_LIGHTS = [
+    # (posicion, color, potencia en watts, radio)
+    ((-1.6, 6.4, -9.0), (1.0, 0.59, 0.25), 2600.0, 1.2),   # farol de sodio
+    ((3.4, 4.2, -11.0), (1.0, 0.14, 0.25), 900.0, 0.9),    # cartel rojo del hotel
+    ((-2.2, 0.4, -3.0), (0.18, 0.35, 0.53), 260.0, 1.5),   # rebote frio del asfalto
+]
+
+
+def setup_cycles(samples=96):
+    import addon_utils
+    addon_utils.enable('cycles', default_set=True, persistent=True)
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = 'OPTIX'
+        prefs.get_devices()
+        for dv in prefs.devices:
+            dv.use = dv.type in ('OPTIX', 'CUDA')
+        sc.cycles.device = 'GPU'
+        print('bake en GPU (OptiX)')
+    except Exception as e:
+        print('bake en CPU:', e)
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    return sc
+
+
+def add_bake_lights():
+    for loc, col, power, radius in BAKE_LIGHTS:
+        ld = bpy.data.lights.new('bake', 'POINT')
+        ld.energy = power
+        ld.color = col
+        ld.shadow_soft_size = radius
+        ob = bpy.data.objects.new('bake_light', ld)
+        bpy.context.collection.objects.link(ob)
+        ob.location = loc
+    # el cielo naranja sucio de una ciudad nublada de noche
+    w = bpy.data.worlds.new('cielo')
+    bpy.context.scene.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes['Background']
+    bg.inputs[0].default_value = (0.10, 0.075, 0.055, 1)
+    bg.inputs[1].default_value = 0.35
+
+
+def lightmap_uv(obj, margin=0.08):
+    """
+    Segundo juego de UV, sin solapes.
+
+    El primero viene del modelo y sirve para el grano del material: se repite, se
+    superpone y no importa. Un lightmap necesita lo contrario — cada triangulo tiene
+    que tener su propio lugar en la textura, porque ahi se guarda cuanta luz le llega
+    a ESE pedazo. Si dos caras comparten pixeles, una hereda la sombra de la otra.
+    """
+    me = obj.data
+    if 'lightmap' in me.uv_layers:
+        me.uv_layers.remove(me.uv_layers['lightmap'])
+    me.uv_layers.new(name='lightmap')
+    me.uv_layers.active = me.uv_layers['lightmap']
+    C.activate(obj)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    try:
+        bpy.ops.uv.lightmap_pack(PREF_CONTEXT='ALL_FACES', PREF_MARGIN_DIV=1.0 / margin)
+    except Exception:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=margin)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return obj
+
+
+def bake_object(obj, path, size=1024):
+    """Hornea la luz que recibe el objeto en una textura."""
+    img = bpy.data.images.new('bake_' + obj.name, size, size, float_buffer=False)
+    mat = obj.data.materials[0]
+    nt = mat.node_tree
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = img
+    # el nodo activo es el destino del horneado
+    nt.nodes.active = tex
+    uvn = nt.nodes.new('ShaderNodeUVMap')
+    uvn.uv_map = 'lightmap'
+    nt.links.new(uvn.outputs['UV'], tex.inputs['Vector'])
+
+    C.activate(obj)
+    sc = bpy.context.scene
+    sc.render.bake.margin = 6
+    sc.render.bake.use_selected_to_active = False
+    sc.render.bake.use_pass_direct = True
+    sc.render.bake.use_pass_indirect = True
+    # sin color: lo que se guarda es la LUZ, no el material. El color lo pone el
+    # material del navegador; si se horneara junto, cambiar un material obligaria
+    # a rehornear todo.
+    sc.render.bake.use_pass_color = False
+    bpy.ops.object.bake(type='DIFFUSE')
+
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+    nt.nodes.remove(tex)
+    nt.nodes.remove(uvn)
+    print('  horneado', os.path.basename(path))
 
 
 if __name__ == '__main__':

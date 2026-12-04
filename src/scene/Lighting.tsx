@@ -141,8 +141,19 @@ export function Lighting() {
         a oscuras: lo único que entra es lo que se cuela por los vidrios. Subir el
         ambiente "para que se vea" es exactamente lo que delata un render.
       */}
-      <hemisphereLight args={['#1b2436', '#2a160c', 0.11]} />
-      <ambientLight color="#0d1522" intensity={0.045} />
+      {/*
+        Ni hemisférica ni ambiente.
+        
+        Las dos se fueron cuando entró la luz horneada. Una luz ambiente es una
+        mentira: aclara todo por igual, incluido el fondo de la guantera y la cara de
+        abajo del tablero, que en un auto de noche están negras. El lightmap hace el
+        trabajo bien, con rebotes de verdad calculados en Cycles.
+
+        Queda una hemisférica mínima, casi homeopática, solo para los objetos que NO
+        están horneados: las cajas de CD, que se mueven, y el disco en la mano. Sin
+        ella esos salen en negro absoluto en cuanto se alejan de una luz.
+      */}
+      <hemisphereLight args={['#1b2436', '#2a160c', 0.022]} />
 
       {/* el farol de sodio que cae sobre el auto desde arriba a la izquierda */}
       <spotLight

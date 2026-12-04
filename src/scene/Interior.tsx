@@ -22,6 +22,12 @@ useGLTF.preload(MODEL)
 /** El asiento del conductor no se dibuja: estas sentado en el. */
 const HIDDEN = new Set(['zona_asientos'])
 
+/**
+ * Cuanto pesa la luz horneada. Se sube con cuidado: el lightmap trae el farol de
+ * sodio, y pasado de rosca el interior deja de ser silueta y vuelve a verse naranja.
+ */
+const LIGHTMAP_INTENSITY = 0.55
+
 function useMaterials() {
   return useMemo(() => {
     const s = surfaces()
@@ -89,15 +95,36 @@ export function Interior() {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMaterials()
 
+  /**
+   * Cada zona lleva SU lightmap.
+   *
+   * La luz fija de la calle —el farol de sodio arriba a la izquierda, el cartel rojo
+   * a la derecha, el rebote frío del asfalto— está horneada en Cycles sobre un segundo
+   * juego de UV sin solapes. Eso da algo que ninguna luz en tiempo real puede dar sin
+   * pagar carísimo: rebotes. La luz que entra por el parabrisas y pega en el tablero
+   * vuelve y aclara apenas el techo, y los rincones quedan oscuros porque de verdad
+   * les llega menos luz, no porque alguien los pintó más oscuros.
+   *
+   * La textura viaja adentro del glb colgada del color base, que es la única forma de
+   * que el exportador escriba el segundo juego de UV. Acá se la saca de ahí y se la
+   * reconecta donde corresponde: canal 1, como lightMap.
+   */
   const piezas = useMemo(
     () =>
       Object.entries(nodes)
         .filter(([name, n]) => n.isMesh && !HIDDEN.has(name) && name !== 'consola_tapa')
-        .map(([name, n]) => ({
-          name,
-          geometry: n.geometry,
-          material: mats[MATERIAL_BY_ZONE[name] ?? 'plastico'],
-        })),
+        .map(([name, n]) => {
+          const base = mats[MATERIAL_BY_ZONE[name] ?? 'plastico']
+          const horneada = (n.material as THREE.MeshStandardMaterial | undefined)?.map
+          if (!horneada) return { name, geometry: n.geometry, material: base }
+          horneada.channel = 1
+          horneada.colorSpace = THREE.SRGBColorSpace
+          horneada.flipY = false
+          const m = base.clone()
+          m.lightMap = horneada
+          m.lightMapIntensity = LIGHTMAP_INTENSITY
+          return { name, geometry: n.geometry, material: m }
+        }),
     [nodes, mats],
   )
 

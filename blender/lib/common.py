@@ -314,7 +314,7 @@ def assign(obj, mat):
 # ------------------------------------------------------------------- exportar
 
 
-def export_gltf(objects, path, scale=0.001):
+def export_gltf(objects, path, scale=0.001, image_format='AUTO'):
     """
     Exporta a .glb plano: sin jerarquía, sin conversión de ejes y ya en metros.
 
@@ -356,6 +356,10 @@ def export_gltf(objects, path, scale=0.001):
         export_tangents=False,
         export_texcoords=True,
         export_materials='EXPORT',
+        # los lightmaps son datos de baja frecuencia: en JPEG pesan una decima parte
+        # y la diferencia no se ve. En PNG el glb se iba a 13 MB.
+        export_image_format=image_format,
+        export_jpeg_quality=82,
         export_cameras=False,
         export_lights=False,
     )

@@ -44,7 +44,7 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
       // la luz solo existe cuando el auto está cerca: no gastamos una luz en algo a 50 m
       const d = Math.abs(z)
       const close = THREE.MathUtils.clamp(1 - d / 22, 0, 1)
-      light.current.intensity = close * close * 55
+      light.current.intensity = close * close * 110
     }
   })
 
