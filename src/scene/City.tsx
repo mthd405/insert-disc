@@ -268,13 +268,39 @@ function Vidriera({ position, size, color, scale = 1 }: {
         <planeGeometry args={[size[0] + 0.3, size[1] + 0.3]} />
         <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
       </mesh>
-      {/* los montantes: sin ellos es un rectangulo de luz y no una vidriera */}
+      {/*
+        Lo que hay ADENTRO del local.
+
+        Sin esto es un rectangulo blanco recortado y se lee a caja de luz. Lo que
+        convierte una mancha brillante en una vidriera son las cosas oscuras que se
+        recortan contra ella: los montantes del vidrio, las estanterias del fondo, el
+        mostrador, alguien parado. Son siluetas negras y nada mas —a esta distancia y
+        con el desenfoque no hace falta un modelo— pero rompen el plano y le dan
+        profundidad a la zona mas brillante del cuadro.
+      */}
       {[-0.32, 0.32].map((f) => (
         <mesh key={f} position={[size[0] * f, 0, 0.01]}>
           <planeGeometry args={[0.06, size[1]]} />
           <meshStandardMaterial color="#09090b" roughness={0.9} />
         </mesh>
       ))}
+      {/* estanterias del fondo */}
+      {[-0.26, 0.04, 0.3].map((f, i) => (
+        <mesh key={i} position={[0, size[1] * f, 0.012]}>
+          <planeGeometry args={[size[0] * 0.82, 0.055 + i * 0.015]} />
+          <meshStandardMaterial color="#0b0b0d" roughness={0.9} />
+        </mesh>
+      ))}
+      {/* el mostrador */}
+      <mesh position={[size[0] * 0.08, -size[1] * 0.38, 0.014]}>
+        <planeGeometry args={[size[0] * 0.55, size[1] * 0.2]} />
+        <meshStandardMaterial color="#09090b" roughness={0.9} />
+      </mesh>
+      {/* alguien adentro, atendiendo */}
+      <mesh position={[-size[0] * 0.21, -size[1] * 0.12, 0.016]}>
+        <capsuleGeometry args={[size[0] * 0.052, size[1] * 0.3, 3, 8]} />
+        <meshStandardMaterial color="#08080a" roughness={0.95} />
+      </mesh>
     </group>
   )
 }
@@ -376,13 +402,18 @@ export function City() {
         izquierda del cuadro, como en la referencia. Va emisivo y sin luz propia por lo
         mismo que la vidriera.
       */}
-      <group position={[-5.6, 0, -6.5]} rotation={[0, Math.PI, 0]}>
+      <group position={[-4.3, 0, -6.0]} rotation={[0, Math.PI, 0]}>
         <Streetlight z={0} />
       </group>
 
       {/* la vidriera de un local abierto, enfrente y a la izquierda */}
-      <Vidriera position={[-6.2, 2.1, -12.5]} size={[3.8, 2.6]} color={[1.75, 1.22, 0.7]} />
-      <Vidriera position={[-6.0, 2.0, -19.0]} size={[2.6, 2.0]} color={[1.35, 1.05, 0.75]} />
+      {/*
+        Corrida hacia adentro a proposito. A -6.2 quedaba justo en el borde del
+        encuadre por defecto y aparecia o no segun un grado de camara: una fuente que
+        sostiene la iluminacion de toda la toma no puede depender de eso.
+      */}
+      <Vidriera position={[-4.5, 2.1, -11.0]} size={[3.8, 2.6]} color={[1.75, 1.22, 0.7]} />
+      <Vidriera position={[-5.0, 2.0, -18.0]} size={[2.6, 2.0]} color={[1.35, 1.05, 0.75]} />
 
       <Streetlight z={-9} lit />
       <Streetlight z={-23} lit />

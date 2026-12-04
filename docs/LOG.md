@@ -347,3 +347,24 @@ lo mismo cuánto se abra.
 comparables, porque el mouse mueve la cámara y yo no estaba fijando el puntero entre
 una toma y otra. Dos capturas del mismo build se veían distintas y casi saco la
 conclusión equivocada. Ahora centro el puntero antes de cada captura.
+
+---
+
+## Ronda 4 — la vidriera deja de ser una caja de luz
+`96-vidriera-con-estructura.jpg`
+
+Era un rectángulo blanco recortado. Lo que convierte una mancha brillante en una
+vidriera son **las cosas oscuras que se recortan contra ella**: los montantes del
+vidrio, las estanterías del fondo, el mostrador, alguien parado adentro. Son siluetas
+negras y nada más —a esa distancia y con el desenfoque no hace falta un modelo— pero
+rompen el plano y le dan profundidad a la zona más brillante del cuadro.
+
+**Y la corrí hacia adentro.** Estaba a −6.2 en X, justo en el borde del encuadre por
+defecto, así que aparecía o no según un grado de cámara: en una captura estaba y en la
+siguiente no, con el mismo build. Una fuente que sostiene la iluminación de toda la
+toma no puede depender de eso.
+
+Esto me costó un rato de perseguir un fantasma. El método que terminó resolviéndolo fue
+el mismo de siempre: `?raw=1` y mirar qué hay de verdad en la escena, en vez de deducir
+desde la imagen final. La vidriera estaba perfecta todo el tiempo; lo que fallaba era
+el encuadre.
