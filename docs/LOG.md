@@ -2,7 +2,7 @@
 
 ## Ronda 9 — docs/04-correcciones.md
 
-Diez commits, uno por bloque. Antes: `capturas/R1-web-raw-antes.jpg`. Después:
+Trece commits: uno por bloque, el resumen, y dos de pulido. Antes: `capturas/R1-web-raw-antes.jpg`. Después:
 `capturas/Z2-cabina-ronda9.jpg`. Los tres juntos, con el render de Cycles en el medio,
 en **`capturas/Z3-comparacion-final.jpg`**.
 
