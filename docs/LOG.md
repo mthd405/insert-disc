@@ -1,5 +1,84 @@
 # LOG de la sesión larga
 
+## Ronda 11 — lo que aparecio al probarlo
+
+Cuatro cosas del informe: texturas en triangulos, el auto demasiado iluminado, los CDs
+bien, y "no veo el estereo". Las dos primeras eran el MISMO defecto y la tercera era
+un signo.
+
+### Los triangulos: el horneado empaquetaba una isla POR CARA
+
+`uv.lightmap_pack(PREF_CONTEXT='ALL_FACES')` hace exactamente lo que dice su nombre:
+una isla por cara. La puerta tiene 7.497 triangulos, asi que el mapa era un mosaico de
+7.497 islitas de unos veinte pixeles cada una. Cada triangulo recibia un valor plano y
+distinto del vecino, o sea que **el lightmap dibujaba la malla**. Se ve de una abriendo
+cualquier textura horneada: es un mosaico de rombos.
+
+El razonamiento viejo —"cada triangulo tiene que tener su propio lugar"— acierta en lo
+que pide (que no haya solapes) y se equivoca en lo que concluye. `smart_project`
+tampoco solapa: corta por angulo, agrupa las caras de una misma superficie en UNA isla
+y las separa recien donde hay un quiebre. La luz entonces varia de forma continua a lo
+largo de un panel, que es lo que hace la luz.
+
+Antes: `capturas/R5-triangulos-antes.jpg`. Despues: `capturas/R5-triangulos-despues.jpg`.
+
+### Y encima el glb se llevaba lightmaps de otra semana
+
+Buscando lo anterior aparecio esto, que es peor y mas silencioso. `img.save()` con una
+ruta RELATIVA la resuelve contra el archivo .blend, y aca no hay .blend: la escena se
+arma importando un modelo. Asi que el PNG horneado se guardaba en cualquier lado y el
+de `public/models/lightmaps/` se quedaba viejo.
+
+Eso no se noto mientras el export iba en JPEG, porque forzar un formato obliga al
+exportador de glTF a RECODIFICAR y para eso usa el buffer en memoria, que si era el
+horneado nuevo. Al pasar a `AUTO` —para no destrozar un lightmap con compresion por
+bloques— el exportador hace lo correcto y mas barato: empaqueta el ARCHIVO tal cual. Y
+el archivo era de hace una semana, de 512 px y con el rig de luces anterior.
+
+**La pista que lo delato:** de los once mapas, el unico que salia a 2048 era
+`zona_espejo`, que es justamente el unico sin archivo viejo en disco. Ahora la ruta va
+absoluta y el horneado falla ruidosamente si el archivo no quedo escrito.
+
+Los lightmaps sueltos salen del control de versiones: son salida del horneado, viajan
+adentro del glb y tenerlos dos veces son diez megas al pedo.
+
+### La luz: de 14 a 9
+
+"Se ve demasiado el auto, me gustaba mas antes, es un punto medio". Lo es, y ademas el
+punto medio es el que acierta: **el 14 se habia elegido midiendo contra el lightmap
+roto**, que ademas de dibujar la malla ensuciaba de brillo, y para leer la escena a
+traves de ese ruido hacia falta subir el mapa de mas.
+
+Con el horneado arreglado, medido de nuevo zona por zona contra R0:
+
+```
+          lm=6     lm=9     lm=14
+puerta    -0,77    -0,10    +0,67
+consola   -0,52    +0,57    +1,56
+volante   +0,17    +0,73    +1,78
+```
+
+A 9 el error es la mitad que a 14 y la escena vuelve a ser de noche.
+
+### "No veo el estereo": estaba enterrado en el tablero
+
+No era que faltara: eran veintiuna mallas, visibles, bien iluminadas, **cuatro
+milimetros adentro de la chapa del tablero**. La cuenta de su posicion tenia los 2 mm
+de voladizo RESTADOS en vez de sumados, asi que la cara del bisel quedaba en -0.4336
+—dos milimetros detras de la cara del tablero, que esta en -0.4316— y el tablero lo
+tapaba entero.
+
+Mirando la pantalla no se podia ver, porque lo que se ve cuando algo esta tapado es
+exactamente lo mismo que se ve cuando no existe. Lo contesto el RAYO: bajo el centro
+del cuadro en la pose de la radio aparecia primero `tablero` a 1,032 m y recien despues
+las piezas del equipo a 1,034.
+
+Y una segunda mitad: aun sacado del tablero, con el equipo apagado seguia siendo una
+caja negra sobre un tablero negro. Ahora el vidrio del display tiene un rescoldo verde
+tenue aunque este apagado —como cualquier equipo de auto a oscuras, el mismo criterio
+que ya usaba el interruptor del compartimento— y el bisel aclara un poco para devolver
+la calle. Captura: `capturas/R5-estereo-visible.jpg`.
+
 ## Ronda 10 — docs/05-correcciones.md
 
 Diez commits, uno por punto. **Antes: `capturas/R4-antes-cabina.jpg`. Despues:

@@ -21,3 +21,14 @@ Thumbs.db
 
 # los zips crudos de ambientCG: se versiona el set ya armado, no los 50 MB de origen
 public/textures/_dl/
+
+# Los lightmaps sueltos son SALIDA DEL HORNEADO, no fuente.
+#
+# Viajan adentro de interior.glb, que si se versiona, asi que tenerlos tambien aca
+# duplica diez megas por nada. Se regeneran con:
+#
+#   blender -b -P blender/car_interior.py -- --bake public/models/lightmaps --size 1024 --out public/models/interior.glb
+#
+# Ojo: la carpeta tiene que existir al hornear porque el exportador de glTF empaqueta
+# el ARCHIVO del disco, no el buffer en memoria. El script la crea.
+public/models/lightmaps/

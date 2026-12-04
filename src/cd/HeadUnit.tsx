@@ -46,9 +46,33 @@ import { RadioModelada, useRadioDisponible } from './RadioModelo'
 */
 const UNIT_X = 0.0915
 const UNIT_Y = 0.4675
-/* la cara del tablero está en -0.4316; el bisel del equipo sale 14,3 mm del origen
-   del grupo, así que el origen va 2 mm más atrás de eso */
-const UNIT_Z = -0.4316 - 0.0143 - 0.002
+/*
+  ===========================================================================
+  "NO VEO EL ESTEREO". Estaba ENTERRADO en el tablero, por un signo.
+  ===========================================================================
+
+  La cuenta, despacio, porque es la que estaba al reves. El eje -Z va hacia adelante,
+  o sea que estar DELANTE de la cara del tablero —del lado del conductor— es tener la
+  z MAYOR, menos negativa.
+
+    cara del tablero                       -0.4316
+    el bisel sale del origen del grupo     +0.0128 y tiene 3 mm de espesor,
+                                           asi que su cara va en origen + 0.0143
+    queremos esa cara 2 mm adelante        -0.4316 + 0.002 = -0.4296
+    entonces el origen va en               -0.4296 - 0.0143 = -0.4439
+
+  Lo que habia era `-0.4316 - 0.0143 - 0.002`, que da -0.4479: los 2 mm restados en
+  vez de sumados. Con eso la cara del bisel quedaba en -0.4336, o sea 2 mm DETRAS de
+  la chapa del tablero, y el tablero —que si se dibuja— lo tapaba entero. El equipo
+  estaba ahi todo el tiempo: veintiuna mallas, visibles, bien iluminadas, cuatro
+  milimetros adentro del tablero.
+
+  Se encontro preguntandole al rayo que hay bajo el centro del cuadro en la pose de la
+  radio: primero `tablero` a 1,032 m y recien despues las piezas del equipo a 1,034.
+  Mirando la pantalla no se podia ver, porque lo que se ve cuando algo esta tapado es
+  exactamente lo mismo que se ve cuando no existe.
+*/
+const UNIT_Z = -0.4316 + 0.002 - 0.0143
 const W = 0.206
 const H = 0.058
 
@@ -374,7 +398,14 @@ export function HeadUnit() {
         smoothness={3}
         position={[0, 0, 0.0128]}
       >
-        <meshStandardMaterial color="#2a2a30" roughness={0.34} metalness={0.75} />
+        {/*
+          El bisel sube de 0.34 a 0.26 de rugosidad y aclara un poco. Es lo unico del
+          equipo que puede DEVOLVER la calle: con el acabado de antes se comia el
+          reflejo y el frente entero quedaba del mismo negro que el tablero, o sea sin
+          contorno. Un bisel plateado de equipo aftermarket es justamente la pieza que
+          se ve primero cuando entra una luz por el parabrisas.
+        */}
+        <meshStandardMaterial color="#3a3a42" roughness={0.26} metalness={0.8} />
       </RoundedBox>
 
       {/* display */}
@@ -388,11 +419,30 @@ export function HeadUnit() {
         */}
         <meshBasicMaterial map={lcd} transparent opacity={0.34} />
       </mesh>
-      {/* el vidrio del display */}
+      {/*
+        El vidrio del display, con RESCOLDO.
+
+        Esto es la otra mitad de "no veo el estereo". Sacarlo de adentro del tablero lo
+        pone donde corresponde, pero con el equipo apagado seguia siendo una caja negra
+        sobre un tablero negro: el display no dibuja nada, el frente es plastico oscuro
+        y lo unico que se ve son cuatro leds de dos milimetros.
+
+        Un equipo de auto de verdad nunca esta del todo apagado a oscuras: el vidrio del
+        display tiene un verde tenue aunque no tenga la llave puesta. Es el mismo
+        criterio que ya usa el interruptor del compartimento —"apagado tambien tiene un
+        rescoldo: un interruptor de auto se ilumina apenas para que lo encuentres a
+        oscuras"— y aca hace el mismo trabajo: decir DONDE ESTA la radio antes de que
+        la prendas.
+
+        Encendido sube, pero poco: el display tiene que leerse porque todo lo demas
+        esta oscuro, no porque brille.
+      */}
       <mesh position={[-0.028, 0.009, 0.0152]}>
         <planeGeometry args={[0.104, 0.024]} />
         <meshPhysicalMaterial
           color="#0a1410"
+          emissive="#2f6b4e"
+          emissiveIntensity={power ? 0.5 : 0.16}
           transparent
           opacity={0.25}
           roughness={0.12}

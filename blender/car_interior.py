@@ -423,7 +423,22 @@ def main():
         total = sum(len(o.data.loop_triangles) for o in objs
                     if o.type == 'MESH' and (o.data.calc_loop_triangles() or True))
         print('exportando %d objetos, %d tris, con lightmap' % (len(objs), total))
-        C.export_gltf(objs, glb, scale=1.0, image_format='JPEG')
+        """
+        AUTO (o sea PNG) y no JPEG, y es la otra mitad de los triangulos.
+
+        Lo que viaja en este glb no son fotos: son LIGHTMAPS, o sea mediciones. JPEG
+        trabaja por bloques de 8x8 y ademas submuestrea el color, asi que sobre un mapa
+        de luz mete escalones donde no los habia y arrastra el valor de un pedazo de
+        superficie al de al lado. En una textura normal eso se disimula debajo del
+        detalle; en un lightmap, el detalle ES el valor.
+
+        Pesa mas y vale la pena: se baja una sola vez.
+
+        Va 'AUTO' y no 'PNG' porque el exportador de glTF no tiene esa opcion — acepta
+        AUTO, JPEG, WEBP o NONE— y AUTO quiere decir "dejala como esta". Como el
+        horneado crea las imagenes con file_format='PNG', salen PNG.
+        """
+        C.export_gltf(objs, glb, scale=1.0, image_format='AUTO')
         return
 
     out = C.arg('out')
@@ -619,14 +634,41 @@ def setup_cycles(samples=96):
     return sc
 
 
-def lightmap_uv(obj, margin=0.08):
+def lightmap_uv(obj, margin=0.012):
     """
     Segundo juego de UV, sin solapes.
 
     El primero viene del modelo y sirve para el grano del material: se repite, se
-    superpone y no importa. Un lightmap necesita lo contrario — cada triangulo tiene
-    que tener su propio lugar en la textura, porque ahi se guarda cuanta luz le llega
-    a ESE pedazo. Si dos caras comparten pixeles, una hereda la sombra de la otra.
+    superpone y no importa. Un lightmap necesita lo contrario — cada pedazo de
+    superficie tiene que tener su propio lugar en la textura, porque ahi se guarda
+    cuanta luz le llega a ESE pedazo. Si dos caras comparten pixeles, una hereda la
+    sombra de la otra.
+
+    ===========================================================================
+    POR QUE NO `lightmap_pack`, QUE ES LO QUE DECIA EL NOMBRE QUE HABIA QUE USAR
+    ===========================================================================
+
+    Esto es "se ven triangulos por todos lados" del informe, y la causa estaba aca.
+
+    `uv.lightmap_pack` con PREF_CONTEXT='ALL_FACES' hace exactamente lo que dice:
+    empaqueta UNA ISLA POR CARA. La puerta tiene 7.497 triangulos, asi que el mapa
+    terminaba siendo un mosaico de 7.497 islitas sueltas. En 2048 px eso da unos
+    veinte pixeles por isla EN EL MEJOR CASO, y con el margen que necesita cada una
+    para no sangrar sobre la vecina, bastante menos. Resultado: cada triangulo recibe
+    un valor casi plano y distinto del de al lado, o sea que el lightmap DIBUJA la
+    malla. Se puede ver abriendo cualquiera de las texturas horneadas: es un mosaico
+    de rombos.
+
+    El razonamiento viejo —"cada triangulo tiene que tener su propio lugar"— es
+    correcto en lo que pide (que no haya solapes) y equivocado en lo que concluye.
+    `smart_project` tampoco solapa: corta por angulo, asi que agrupa las caras que
+    forman una misma superficie en UNA isla y las separa recien donde hay un quiebre.
+    Entonces la luz varia de forma CONTINUA a lo largo de un panel, que es lo que hace
+    la luz, en vez de escalonarse triangulo a triangulo.
+
+    El margen baja de 0.08 a 0.012 porque ahora las islas son pocas y grandes: con
+    0.08 (un 8 % del tamano de la isla) se desperdiciaba casi todo el mapa en
+    separacion.
     """
     me = obj.data
     if 'lightmap' in me.uv_layers:
@@ -636,10 +678,15 @@ def lightmap_uv(obj, margin=0.08):
     C.activate(obj)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    try:
-        bpy.ops.uv.lightmap_pack(PREF_CONTEXT='ALL_FACES', PREF_MARGIN_DIV=1.0 / margin)
-    except Exception:
-        bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=margin)
+    bpy.ops.uv.smart_project(
+        # 66 grados: separa una cara de otra cuando hay un canto de verdad y las deja
+        # juntas cuando la superficie sigue, aunque este curvada
+        angle_limit=math.radians(66),
+        island_margin=margin,
+        area_weight=0.0,
+        correct_aspect=True,
+        scale_to_bounds=True,
+    )
     bpy.ops.object.mode_set(mode='OBJECT')
     return obj
 
@@ -673,12 +720,31 @@ def bake_object(obj, path, size=1024):
     sc.render.bake.use_pass_color = False
     bpy.ops.object.bake(type='DIFFUSE')
 
+    """
+    La ruta va ABSOLUTA, y esto costo una tarde.
+
+    `img.save()` con una ruta relativa la resuelve contra el archivo .blend, y aca no
+    hay .blend: la escena se armo importando un modelo. Asi que el PNG se guardaba en
+    cualquier lado y el de `public/models/lightmaps/` se quedaba como estaba.
+
+    Eso no se noto mientras el export iba en JPEG, porque forzar un formato obliga al
+    exportador de glTF a RECODIFICAR, y para eso usa el buffer en memoria, que si era
+    el horneado nuevo. Al pasar a AUTO el exportador hace lo correcto y mas barato:
+    empaqueta el ARCHIVO tal cual, y el archivo era el viejo. El glb se llevaba
+    lightmaps de otra semana, de 512 px, horneados con el rig de luces anterior.
+
+    La pista que lo delato: de los once mapas, el unico que salia a 2048 era
+    `zona_espejo`, que es justamente el unico que no tenia un archivo viejo en disco.
+    """
+    path = os.path.abspath(path)
     img.filepath_raw = path
     img.file_format = 'PNG'
     img.save()
+    if not os.path.exists(path):
+        raise RuntimeError('el horneado no se guardo en %s' % path)
+    print('  horneado %s (%d px)' % (path, size))
     nt.nodes.remove(tex)
     nt.nodes.remove(uvn)
-    print('  horneado', os.path.basename(path))
 
 
 if __name__ == '__main__':

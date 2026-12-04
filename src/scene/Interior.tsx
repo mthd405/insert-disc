@@ -59,16 +59,26 @@ const HIDDEN = new Set(['zona_asientos'])
  *      y lo hacen con otra distribucion.
  *
  * O sea que pi es el numero correcto para una cadena ideal y esta no lo es. El valor
- * de produccion sale de MEDIR contra `docs/capturas/R0-cycles-cabina.png`: se barrio
- * pi, 6, 9, 14 y 20 con carga limpia y `?quieto=1`, se comparo zona por zona, y 14 es
- * donde la radio, la consola y la forma del auto se leen sin que el clima se vaya.
+ * de produccion sale de MEDIR contra `docs/capturas/R0-cycles-cabina.png`.
+ *
+ * ESTUVO EN 14 Y BAJO A 9, y la correccion enseña algo. El 14 se eligio midiendo
+ * contra un lightmap ROTO: las UV del horneado se empaquetaban con una isla por CARA,
+ * asi que cada triangulo recibia un valor plano y distinto del de al lado. Eso no solo
+ * dibujaba la malla —"se ven triangulos por todos lados"— sino que ademas ensuciaba de
+ * brillo, y para que la escena se leyera a traves de ese ruido hacia falta subir el
+ * mapa mas de lo que correspondia.
+ *
+ * Con el horneado arreglado (ver `lightmap_uv` en blender/car_interior.py), medido de
+ * nuevo zona por zona: a 9 la puerta queda a -0,10 pasos de R0, la consola a +0,57 y
+ * el volante a +0,73. A 14 se van a +0,67, +1,56 y +1,78. El numero mas bajo no es
+ * solo mas lindo: es el que acierta.
  *
  * Se puede pisar con `?lm=2` para probar sin recompilar.
  */
 const LIGHTMAP_INTENSITY =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('lm')
     ? parseFloat(new URLSearchParams(location.search).get('lm')!)
-    : 14
+    : 9
 
 /*
   El TECHO va a doble cara. Los demas, no.
