@@ -316,7 +316,26 @@ export function Effects() {
           scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 0.45 : 0.08}
         />
       )}
-      {pase('tone') && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
+      {/*
+        AgX y no ACES, y es la correccion mas de fondo del bloque B.
+
+        La vara de este proyecto es `docs/capturas/R0-cycles-cabina.png`, un render de
+        Cycles con el mismo modelo, la misma camara y las mismas luces. Comparando zona
+        por zona contra esa vara, la cabina daba entre cuatro y once pasos abajo. La
+        primera lectura fue "falta luz" y era falsa: lo que faltaba era la misma CURVA.
+
+        Blender rinde ese archivo con AgX. La web estaba con ACES Filmic. Las dos
+        comprimen el rango alto parecido, pero en la punta de abajo no se parecen en
+        nada: ACES tiene un pie mucho mas duro y manda al negro todo lo que esta por
+        debajo de un par de milesimas. Esta escena vive ENTERA ahi abajo —un interior
+        de auto de noche— asi que esa diferencia no es un matiz de grade, es la escena.
+
+        Lo que pasaba, puesto en orden: como la cabina salia negra, se subian las
+        luces; como las luces subidas quemaban lo poco que si llegaba, se bajaba el
+        horneado; y asi ronda tras ronda, calibrando contra una curva que no era la de
+        la vara. Con las dos curvas iguales la comparacion vuelve a medir algo.
+      */}
+      {pase('tone') && <ToneMapping mode={ToneMappingMode.AGX} />}
       {/*
         Aca estaba la aberracion cromatica y se fue.
 

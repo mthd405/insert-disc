@@ -25,6 +25,69 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### B — luz general y lectura del auto (parcial)
+
+**Lo medido primero, porque cambio el diagnostico entero.** Se comparo la cabina contra
+`R0-cycles-cabina.png` zona por zona, linealizando y remapeando la x (las dos imagenes
+tienen el mismo campo vertical pero distinto aspecto, asi que la y va 1 a 1 y la x no).
+El resultado no era "la escena esta oscura":
+
+```
+zona              cycles       web     pasos
+volante          0.00219   0.00140     -0.65
+tablero_sup      0.05072   0.00306     -4.05
+tablero_radio    0.00106   0.00003     -5.20
+consola          0.00814   0.00001    -10.12
+puerta_izq       0.00839   0.00000    -11.32
+```
+
+El volante estaba a medio paso y la puerta once pasos abajo. Un problema de exposicion
+es parejo; este no lo era. **Subir la exposicion habria quemado el tablero y la puerta
+hubiera seguido negra.** Lo que faltaba no era nivel, era FUENTE. Confirmado apagando
+el mapa de entorno en vivo: la cabina se iba a negro absoluto, o sea que todo lo que se
+leia abajo era reflejo especular de los paneles frios, y por eso se leia azul. Eso
+tambien contesta el punto B2: las "luces azules" no eran una fuga, eran lo unico que
+quedaba cuando no hay difusa.
+
+**Causa 1: el horneado corria sin las luces de area.** `car_interior.py` llamaba a
+`L.montar(con_areas=False)` con el argumento de que esas luces se quedan vivas en el
+navegador para dar especular. La parte que faltaba del razonamiento es que una luz de
+area no da solo especular: da difusa y da rebotes, y en esta escena son los rectangulos
+de calle iluminada que entran por el parabrisas y las ventanillas, o sea casi toda la
+luz de la cabina. Rehorneado con ellas: la puerta sube cuatro pasos (-11,32 a -7,23) y
+el volante queda en +0,16.
+
+**Causa 2, la de fondo: la web estaba en ACES y la vara se rinde con AgX.** Las dos
+curvas comprimen parecido arriba y no se parecen en nada abajo: ACES tiene un pie mucho
+mas duro y manda al negro todo lo que esta por debajo de un par de milesimas. Esta
+escena vive entera ahi. Puesto en orden, lo que venia pasando: como la cabina salia
+negra se subian las luces, como las luces subidas quemaban lo poco que si llegaba se
+bajaba el horneado, y asi ronda tras ronda calibrando contra una curva que no era la de
+la vara. Cambiado a `ToneMappingMode.AGX`, el reflejo azul deja de dominar y el
+interior se lee calido, como R0.
+
+**Causa 3: el valor del lightmap.** Pi es la conversion radiometrica correcta y no
+cambia, pero resuelve solo esa parte: el PNG de 8 bits recorta en 1.0 y el entorno y
+las areas vivas aportan con otra distribucion. Barrido con carga limpia y `?quieto=1`
+(pi, 6, 9, 14, 20), queda en **14**, que es donde se leen la radio, la consola y la
+forma del auto sin perder el clima.
+
+**B4: las escobillas se fueron.** Y mirandolo de nuevo nunca tendrian que haber estado:
+el auto esta estacionado con el motor apagado y uno esta sentado adentro escuchando
+musica. Se fue con ellas el pase de agua del shader, que existia por ellas; el codigo
+del barrido queda detras de `if (uWipe.x > 0.0)`, apagado con periodo cero.
+
+**Lo que quedo sin cerrar en este bloque:** el ajuste fino de las tres luces de area
+vivas (su componente difusa ahora esta contada dos veces, horneada y viva) y del
+`envMapIntensity`; medido, bajarlas a un cuarto y el entorno a 0,7 acercaba todo entre
+medio paso y un paso, pero no llegue a dejarlo escrito y verificado con carga limpia.
+
+**Nota de metodo, que costo tiempo:** las comparaciones salian erraticas hasta que se
+uso `?quieto=1`. Un auto que pasa mete, por un segundo, la luz mas fuerte que entra a
+la cabina, asi que dos capturas con un segundo de diferencia pueden dar el doble sin
+que nadie haya tocado nada. Las zonas `techo` y `piso` de la tabla siguen sin ser
+confiables: el encuadre de R0 y el de la web no coinciden ahi arriba.
+
 ### A — pantalla de carga
 
 **El criterio del documento es "grabar la carga y que no haya un solo frame congelado",

@@ -43,12 +43,32 @@ const HIDDEN = new Set(['zona_asientos'])
  * Lo unico que queda afuera de la cuenta es el techo de 1.0 del PNG: una irradiancia
  * mayor que pi se recorta al guardarse. Pasa solo en el borde de las aberturas.
  *
+ * ---------------------------------------------------------------------------
+ * POR QUE AHORA ES 14 Y NO PI
+ *
+ * Pi sigue siendo la conversion correcta entre lo que guarda Blender y lo que espera
+ * three, y la cuenta de arriba no cambia. Lo que cambio es que esa conversion resuelve
+ * la RADIOMETRIA y no el resto de la cadena, y el resto de la cadena tiene dos cosas
+ * que no son equivalentes entre los dos lados:
+ *
+ *   1. El horneado guarda en un PNG de 8 bits con techo en 1.0, asi que toda
+ *      irradiancia mayor que pi se recorta. En una escena que vive en la punta de
+ *      abajo del rango, eso no se nota arriba: se nota en que el archivo usa una
+ *      fraccion chiquita de su rango util y el ruido de cuantizacion pesa.
+ *   2. El cubo de entorno de la cabina y las tres luces de area vivas aportan ademas,
+ *      y lo hacen con otra distribucion.
+ *
+ * O sea que pi es el numero correcto para una cadena ideal y esta no lo es. El valor
+ * de produccion sale de MEDIR contra `docs/capturas/R0-cycles-cabina.png`: se barrio
+ * pi, 6, 9, 14 y 20 con carga limpia y `?quieto=1`, se comparo zona por zona, y 14 es
+ * donde la radio, la consola y la forma del auto se leen sin que el clima se vaya.
+ *
  * Se puede pisar con `?lm=2` para probar sin recompilar.
  */
 const LIGHTMAP_INTENSITY =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('lm')
     ? parseFloat(new URLSearchParams(location.search).get('lm')!)
-    : Math.PI
+    : 14
 
 /*
   El TECHO va a doble cara. Los demas, no.

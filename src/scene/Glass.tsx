@@ -1,5 +1,4 @@
-import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useMemo } from 'react'
 import * as THREE from 'three'
 import { markAsGlass } from './RainMask'
 
@@ -97,97 +96,27 @@ function GlassMaterial({ opacity = 0.05, debug = '#ff00aa' }: { opacity?: number
   )
 }
 
-/**
- * Los limpiaparabrisas.
- *
- * El ciclo tiene que ser EL MISMO que el del pase de lluvia, porque si la escobilla
- * pasa en un momento y el agua se limpia en otro, el ojo lo descubre al instante: lo
- * que vende el gesto no es la escobilla, es que el agua desaparezca justo debajo de
- * ella. Período y duración viven en `CICLO` y los lee también `Effects.tsx`.
- *
- * Entre pasada y pasada no quedan quietos: vibran apenas con el motor al ralentí.
- */
 /*
-  `?ciclo=2.5` acorta el periodo. Es para poder VER la escobilla sin esperar: con el
-  periodo real de 9 segundos y una pasada de 0.75, la escobilla esta en movimiento el
-  8 % del tiempo, asi que verificar que barre para donde tiene que barrer es cuestion
-  de suerte. El resto de la cadena lo lee de aca, asi que el agua sigue sincronizada.
+  LAS ESCOBILLAS SE FUERON (punto B4 de docs/05-correcciones.md).
+
+  Y mirandolo de nuevo, nunca tendrian que haber estado: el auto esta ESTACIONADO
+  contra el cordon, con el motor apagado, y uno esta sentado adentro escuchando musica.
+  Un limpiaparabrisas barriendo solo no es un detalle de mas, es una contradiccion con
+  la escena entera. Tapaban ademas el unico pedazo de calle que se ve, que es poco.
+
+  Lo que se fue con ellas es el pase de agua del shader. Ese pase existia por las
+  escobillas y no al reves: borraba el agua siguiendo el arco de la pala para que el
+  vidrio se limpiara justo debajo. Sin pala no hay nada que explique por que el agua
+  desaparece, asi que quedarselo seria peor que sacarlo. El agua ahora se queda, que es
+  lo que hace el agua sobre un parabrisas de un auto apagado.
+
+  El shader conserva el codigo del barrido detras de `if (uWipe.x > 0.0)`, apagado
+  desde `Effects.tsx` con un periodo de cero. No es codigo muerto por olvido: cuesta
+  nada, documenta como se resolvia un barrido sin estado entre cuadros, y si algun dia
+  el auto arranca vuelve con una linea.
 */
-const PERIODO =
-  typeof window !== 'undefined' && new URLSearchParams(location.search).has('ciclo')
-    ? parseFloat(new URLSearchParams(location.search).get('ciclo')!)
-    : 9
-export const CICLO = { periodo: PERIODO, pasada: 0.75, remojado: Math.min(5, PERIODO * 0.55) }
-
-function Wipers() {
-  const izq = useRef<THREE.Group>(null)
-  const der = useRef<THREE.Group>(null)
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime
-    const tc = t % CICLO.periodo
-    let barrido = 0
-    if (tc < CICLO.pasada) {
-      // la ida: limpia
-      barrido = tc / CICLO.pasada
-    } else if (tc < CICLO.pasada * 2) {
-      // la vuelta: la escobilla regresa a su descanso
-      barrido = 1 - (tc - CICLO.pasada) / CICLO.pasada
-    }
-    // easing: una escobilla arranca y frena, no se mueve a velocidad constante
-    const e = barrido * barrido * (3 - 2 * barrido)
-    const tiembla = Math.sin(t * 12.1) * 0.0015
-    // El barrido baja de 1.25 rad a 0.62: el parabrisas nuevo mide 21 cm de alto,
-    // no 42, asi que una escobilla que gira 70 grados se sale del vidrio por arriba
-    // y por abajo en vez de barrerlo.
-    /*
-      EL SIGNO. Era negativo y ese era el "los parabrisas se van para abajo" del
-      informe: no se hundia el vidrio, se hundian las escobillas.
-
-      En reposo la pala se apoya horizontal sobre el borde de abajo del parabrisas,
-      que es su lugar. Un giro NEGATIVO en Z lleva el +X hacia el -Y, o sea que la
-      pala bajaba: con 0.62 rad y 42 cm de largo, la punta se iba 24 cm por debajo de
-      su pivote. El parabrisas mide 30 cm de alto, asi que la escobilla desaparecia
-      entera adentro del tablero en vez de barrer el vidrio.
-
-      Una escobilla sube desde su descanso. El signo va positivo.
-    */
-    if (izq.current) izq.current.rotation.z = e * 0.62 + tiembla
-    if (der.current) der.current.rotation.z = e * 0.6 + tiembla
-  })
-
-  return (
-    /*
-      Al pie del parabrisas NUEVO. El grupo se apoya en el borde de abajo del vidrio,
-      calculado desde su centro: bajar media altura a lo largo del plano inclinado.
-    */
-    <group
-      position={[
-        0,
-        WINDSHIELD.pos[1] - (WINDSHIELD.height / 2) * Math.cos(WINDSHIELD.tilt),
-        WINDSHIELD.pos[2] - (WINDSHIELD.height / 2) * Math.sin(WINDSHIELD.tilt),
-      ]}
-      rotation={[WINDSHIELD.tilt, 0, 0]}
-    >
-      {([
-        [-0.5, izq],
-        [0.06, der],
-      ] as const).map(([x, ref], i) => (
-        <group key={i} ref={ref} position={[x, 0.02, 0.012]}>
-          {/* el brazo nace en el pivote: por eso la pala va corrida media longitud */}
-          <mesh position={[0.21, 0, 0]}>
-            <boxGeometry args={[0.42, 0.008, 0.005]} />
-            <meshStandardMaterial color="#070708" roughness={0.9} />
-          </mesh>
-          <mesh position={[0.08, 0, -0.004]}>
-            <boxGeometry args={[0.16, 0.005, 0.005]} />
-            <meshStandardMaterial color="#0a0a0c" roughness={0.7} metalness={0.3} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
-}
+const PERIODO = 0
+export const CICLO = { periodo: PERIODO, pasada: 0, remojado: 0 }
 
 /**
  * La serigrafía del perímetro.
@@ -349,7 +278,6 @@ export function Glass() {
       </mesh>
 
       <ChapaDelTecho />
-      <Wipers />
     </group>
   )
 }

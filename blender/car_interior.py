@@ -369,9 +369,28 @@ def main():
 
         os.makedirs(bake, exist_ok=True)
         setup_cycles(samples=int(C.arg('samples', '96')))
-        # sin las luces de area: se quedan en vivo en el navegador, que es donde
-        # pueden dar especular. Ver el docstring de luces.montar.
-        L.montar(bpy, C, con_areas=False)
+        """
+        CON las luces de area. Antes iba sin ellas y ese era el agujero del bloque B.
+
+        El razonamiento viejo tenia sentido a medias: las de area se quedan vivas en el
+        navegador porque son las unicas que pueden dar ESPECULAR, y lo que esta vivo no
+        se hornea para no contarlo dos veces. La parte que faltaba es que una luz de
+        area no da solo especular: da DIFUSA y da REBOTES, y en esta escena da casi
+        todos. Son los rectangulos de calle iluminada que se ven por el parabrisas y
+        por las ventanillas, o sea la unica luz grande que entra a la cabina.
+
+        Sacarlas del horneado dejaba el lightmap con lo poco que el farol mete por las
+        aberturas, y se nota medido: comparada con R0 zona por zona, la puerta quedaba
+        once pasos abajo y la consola diez, mientras el volante —que si recibe directo—
+        quedaba a medio paso. No era una escena oscura, era una escena SIN FUENTE de un
+        lado.
+
+        Lo que se paga es que la componente difusa de las tres areas queda contada dos
+        veces: una horneada y otra viva. Por eso las de `src/scene/Lighting.tsx` bajan a
+        la cuarta parte: su trabajo pasa a ser el brillo especular que dibuja la curva
+        del tablero, y el relleno lo pone el horneado, que ademas trae los rebotes.
+        """
+        L.montar(bpy, C, con_areas=True)
 
         for o in objs:
             C.assign(o, material_de_horneado(o.name))

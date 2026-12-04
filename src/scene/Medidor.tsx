@@ -73,6 +73,7 @@ const LIMITE_MS = 33
 
 export function Medidor() {
   const gl = useThree((s) => s.gl)
+  const escena = useThree((s) => s.scene)
   const buf = useRef<Cuadro[]>([])
   const t0 = useRef(0)
   const saltar = useRef(3)
@@ -128,8 +129,16 @@ export function Medidor() {
       },
     }
     ;(window as unknown as Record<string, unknown>).__cuadros = api
+    /*
+      La escena, a mano desde la consola. No es un atajo de depuracion suelto: hay
+      preguntas sobre la luz que SOLO se contestan mirando los materiales de verdad
+      —si a una zona le llego el lightmap, con cuanta intensidad, en que canal de UV—
+      y desde afuera no hay forma de verlas. Mirando la pantalla uno solo puede decir
+      "esa parte esta negra", que es el sintoma, nunca la causa.
+    */
+    ;(window as unknown as Record<string, unknown>).__escena = escena
     t0.current = performance.now() / 1000
-  }, [])
+  }, [escena])
 
   // prioridad muy baja: corre ANTES que nada, incluso antes de la máscara de lluvia
   useFrame(() => {
