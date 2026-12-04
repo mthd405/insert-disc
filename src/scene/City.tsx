@@ -19,6 +19,67 @@ import { buildingFacade, neonSign } from '../shaders/textures'
 const SODIO = '#ff8c2a'
 
 /**
+ * ===========================================================================
+ * CUANTA CALLE LLEGA AL OJO
+ * ===========================================================================
+ *
+ * "Afuera bajaria mucho la intensidad de la luz. Se tiene que ver un poco mas de
+ * noche afuera. Ahora como que veo mucho los lugares."
+ *
+ * Lo medi antes de tocar nada, en luminancia lineal, sobre la captura de la cabina:
+ *
+ *     zona                   media       p99
+ *     vidriera izquierda     0.241      0.881
+ *     por el parabrisas      0.118      1.000   <- recortado a blanco puro
+ *     tablero                0.0060     0.099
+ *     puerta del conductor   0.0030     0.029
+ *
+ * O sea que la calle venia CUARENTA VECES mas brillante que el tablero: mas de cinco
+ * pasos de diafragma. Con esa diferencia el ojo no tiene opcion, se va afuera, y la
+ * cabina —que es donde pasa la escena— queda de recorte. Y el p99 del parabrisas
+ * clavado en 1.000 quiere decir que habia pixeles en blanco puro: nada delata mas
+ * rapido que una noche no es una noche.
+ *
+ * POR QUE SON TRES FACTORES Y NO UNO. Bajar todo por igual no es lo que hace la
+ * noche: la noche es CONTRASTE. Lo que desaparece es la materia —las paredes, las
+ * veredas, las vidrieras, la gente— y lo que queda son los puntos de luz. Un
+ * multiplicador unico apaga las dos cosas a la vez, y lo que queda es la misma escena
+ * con menos exposicion: se lee a dia nublado con el brillo bajo, no a noche.
+ *
+ *   lugares  las superficies grandes encendidas: vidrieras, ventanas de los
+ *            edificios, el fondo de los carteles. Son las que te dicen DONDE estas,
+ *            y son las que estaban de mas. Bajan fuerte.
+ *   fuentes  lo que ES una luz: el bulbo del farol, los tubos de neon, el semaforo.
+ *            Bajan poco, porque tienen que seguir siendo lo unico que se lee.
+ *   luces    las luces de verdad que alumbran la calle. Bajan parejo con la materia
+ *            que alumbran.
+ *
+ * Se mueven desde la barra de direcciones (?lugares= ?fuentes= ?luces=) para medir
+ * sin recompilar.
+ *
+ * OJO CON LA SONDA DE ENTORNO: `scene.environment` se captura de ESTA ciudad (ver
+ * `EnvironmentProbe` en Lighting.tsx), asi que bajar la calle baja tambien lo que
+ * ilumina la cabina. Se compensa alla con `environmentIntensity`, y la compensacion
+ * esta medida: la cabina se queda donde estaba.
+ */
+const num = (clave: string, porDefecto: number) => {
+  if (typeof window === 'undefined') return porDefecto
+  const v = parseFloat(new URLSearchParams(location.search).get(clave) ?? '')
+  return Number.isFinite(v) ? v : porDefecto
+}
+
+export const NOCHE = {
+  lugares: num('lugares', 0.2),
+  fuentes: num('fuentes', 0.5),
+  luces: num('luces', 0.35),
+}
+
+/** escala un color escrito como tres numeros, que es como van los emisivos aca */
+const esc = (c: readonly number[], k = 1) =>
+  c.map((v) => v * k) as unknown as THREE.ColorRepresentation
+
+
+/**
  * El cielo. Una noche nublada sobre una ciudad grande nunca es negra: las nubes bajas
  * devuelven el naranja de miles de faroles de sodio. Ese resplandor sucio sobre el
  * horizonte es la mitad de la atmósfera de la escena y sale gratis.
@@ -198,7 +259,7 @@ function Building({
           color="#2a2c33"
           emissiveMap={tex.emissive}
           emissive="#ffffff"
-          emissiveIntensity={1.9}
+          emissiveIntensity={1.9 * NOCHE.lugares}
           roughness={0.96}
         />
       </mesh>
@@ -228,7 +289,7 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
         <capsuleGeometry args={[0.16, 0.42, 4, 12]} />
         {/* color por encima de 1: el buffer es de punto flotante, y es lo unico que
             sobrevive al ACES y hace que el bloom arranque de verdad */}
-        <meshBasicMaterial color={[6.5, 3.0, 0.9]} />
+        <meshBasicMaterial color={esc([6.5, 3.0, 0.9], NOCHE.fuentes)} />
       </mesh>
       {/*
         El alcance baja de 26 m a 10. El farol esta justo encima del auto, y con 26 m
@@ -239,7 +300,15 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
         asfalto mojado debajo suyo, que es su trabajo, y deja de iluminar el interior
         por segunda vez.
       */}
-      {lit && <pointLight position={[-1.42, 6.3, 0]} color={SODIO} intensity={60} distance={10} decay={2} />}
+      {lit && (
+        <pointLight
+          position={[-1.42, 6.3, 0]}
+          color={SODIO}
+          intensity={60 * NOCHE.luces}
+          distance={10}
+          decay={2}
+        />
+      )}
     </group>
   )
 }
@@ -270,7 +339,7 @@ function Vidriera({ position, size, color, scale = 1 }: {
       {/* el vidrio iluminado */}
       <mesh>
         <planeGeometry args={size} />
-        <meshBasicMaterial color={color.map((c) => c * scale) as unknown as THREE.ColorRepresentation} />
+        <meshBasicMaterial color={esc(color, scale * NOCHE.lugares)} />
       </mesh>
       {/* el marco, que la recorta y le da escala de local */}
       <mesh position={[0, 0, -0.04]}>
@@ -341,7 +410,7 @@ function Neon({
   return (
     <mesh position={position} rotation={[0, -Math.PI / 2, 0]} scale={scale}>
       <planeGeometry args={[2.4, 0.9]} />
-      <meshBasicMaterial ref={mat} map={tex} color={[3.4, 3.4, 3.4]} transparent />
+      <meshBasicMaterial ref={mat} map={tex} color={esc([3.4, 3.4, 3.4], NOCHE.fuentes)} transparent />
     </mesh>
   )
 }
@@ -390,9 +459,7 @@ function CartelCerca({
       {/* el fondo encendido, mas apagado que los tubos */}
       <mesh>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial
-          color={color.map((c) => c * 0.26) as unknown as THREE.ColorRepresentation}
-        />
+        <meshBasicMaterial color={esc(color, 0.26 * NOCHE.lugares)} />
       </mesh>
       {/* los tubos */}
       {Array.from({ length: tubos }, (_, i) => {
@@ -400,7 +467,7 @@ function CartelCerca({
         return (
           <mesh key={i} position={[0, y, 0.015]}>
             <planeGeometry args={[w * 0.9, 0.055]} />
-            <meshBasicMaterial color={color as unknown as THREE.ColorRepresentation} />
+            <meshBasicMaterial color={esc(color, NOCHE.fuentes)} />
           </mesh>
         )
       })}
@@ -428,7 +495,7 @@ function CrossAvenue() {
         </mesh>
         <mesh position={[0, 4.78, -0.23]}>
           <circleGeometry args={[0.075, 16]} />
-          <meshBasicMaterial color={[7.0, 0.5, 0.25]} />
+          <meshBasicMaterial color={esc([7.0, 0.5, 0.25], NOCHE.fuentes)} />
         </mesh>
       </group>
     </group>
@@ -509,7 +576,13 @@ export function City() {
         rojo del interior llega por donde tiene que llegar, por el reflejo que captura
         la sonda de entorno.
       */}
-      <pointLight position={[3.4, 4.2, -11]} color="#ff2440" intensity={34} distance={8} decay={2} />
+      <pointLight
+        position={[3.4, 4.2, -11]}
+        color="#ff2440"
+        intensity={34 * NOCHE.luces}
+        distance={8}
+        decay={2}
+      />
 
       {/*
         Los dos carteles cercanos. Son la fuente que le da especular al interior.
@@ -552,13 +625,13 @@ export function City() {
           un panel reventado: a 6 m de la cara, un valor alto se come medio cuadro */}
       <mesh position={[4.4, 1.35, -7.5]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[3.4, 2.2]} />
-        <meshBasicMaterial color={[0.42, 0.35, 0.21]} />
+        <meshBasicMaterial color={esc([0.42, 0.35, 0.21], NOCHE.lugares)} />
       </mesh>
       {/* las luces de adentro, que son las que sí brillan */}
       {[-1.1, 0, 1.1].map((z) => (
         <mesh key={z} position={[4.36, 2.3, -7.5 + z]} rotation={[0, -Math.PI / 2, 0]}>
           <planeGeometry args={[0.8, 0.08]} />
-          <meshBasicMaterial color={[2.6, 2.5, 2.2]} />
+          <meshBasicMaterial color={esc([2.6, 2.5, 2.2], NOCHE.fuentes)} />
         </mesh>
       ))}
     </group>

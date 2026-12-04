@@ -1,6 +1,21 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { NOCHE } from './City'
+
+/** el mismo escalador de colores que usa la ciudad */
+const esc = (c: readonly number[], k = 1) =>
+  c.map((v) => v * k) as unknown as THREE.ColorRepresentation
+
+/*
+  LA LUZ QUE BARRE LA CABINA NO BAJA, y es a proposito.
+
+  Los faros y las luces de posicion son objetos de la calle y bajan con el resto
+  (NOCHE.fuentes). La luz puntual que viaja con el auto, en cambio, no esta
+  alumbrando la calle: esta alumbrando el interior, y es el momento mas fuerte que
+  tiene la escena —un auto pasa y por un segundo se ve todo el tablero—. Bajarla
+  seria apagar la cabina, que es justo lo contrario de lo que se pidio.
+*/
 import { audio } from '../audio/AudioEngine'
 
 /**
@@ -111,7 +126,7 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
           position={[s * cfg.width * 0.33, 0.04, (facing * cfg.length) / 2 + facing * 0.01]}
         >
           <sphereGeometry args={[0.095, 12, 10]} />
-          <meshBasicMaterial color={[9.0, 8.2, 6.6]} />
+          <meshBasicMaterial color={esc([9.0, 8.2, 6.6], NOCHE.fuentes)} />
         </mesh>
       ))}
       {/* luces traseras */}
@@ -121,7 +136,7 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
           position={[s * cfg.width * 0.36, 0.05, (-facing * cfg.length) / 2 - facing * 0.01]}
         >
           <boxGeometry args={[0.16, 0.09, 0.03]} />
-          <meshBasicMaterial color={[6.0, 0.35, 0.18]} />
+          <meshBasicMaterial color={esc([6.0, 0.35, 0.18], NOCHE.fuentes)} />
         </mesh>
       ))}
 

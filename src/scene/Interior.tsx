@@ -138,11 +138,48 @@ const DOBLE = THREE.DoubleSide
  * Asi que la doble contabilidad existe y se acepta a sabiendas, con el numero medido.
  *
  * Se puede pisar con `?envcab=0.7` para volver a probarlo sin recompilar.
+ *
+ * ---------------------------------------------------------------------------
+ * DE 1 A 1,15: LA COMPENSACION DE HABER APAGADO LA CALLE, QUE RESULTO SER CHICA
+ *
+ * El cubo de la cabina se captura de la ciudad (ver `EnvironmentProbe` en
+ * Lighting.tsx), asi que al bajar la calle —que es lo que se pidio— era de esperar
+ * que el interior se cayera con ella. Medido, en luminancia lineal, con la calle ya
+ * baja y sin compensar nada:
+ *
+ *     zona        antes      calle baja    diferencia
+ *     tablero     0.00605    0.00513       -0.24 pasos
+ *     puerta      0.00290    0.00240       -0.27
+ *     consola     0.02819    0.02661       -0.08
+ *     volante     0.00859    0.00676       -0.35
+ *
+ * O sea: casi nada. La cabina NO la ilumina la calle, la ilumina el horneado, y el
+ * cubo de entorno aporta sobre todo las franjas de las aberturas, que se generan
+ * aparte y no cambiaron. Interpolando entre envcab 1 y 2,15 hasta volver al valor de
+ * antes, las zonas piden 1.12, 1.14, 1.06 y 1.44 (el volante pide mas porque recibe
+ * la dispersion del parabrisas, que SI es luz de afuera y tiene que bajar). 1,15.
+ *
+ * ---------------------------------------------------------------------------
+ * COMO CASI ME COMO UN 2,15
+ *
+ * La primera vuelta de esta misma medicion dijo que la cabina caia a la DECIMA parte
+ * y que hacia falta multiplicar por ocho. Era mentira, y la mentira vale escribirla
+ * porque es facil de repetir: el panel del navegador estrangula `requestAnimationFrame`
+ * a un cuadro por segundo cuando la pestania no esta a la vista, y la sonda de
+ * entorno captura el cubo en el cuadro 25. A un cuadro por segundo, eso son
+ * VEINTISEIS SEGUNDOS. Yo esperaba cinco y capturaba la escena todavia sin entorno.
+ *
+ * No se notaba porque una escena sin entorno no se ve rota: se ve oscura, que es
+ * exactamente lo que yo estaba tratando de medir.
+ *
+ * La captura ahora espera a que exista `window.__scene`, que la sonda asigna JUSTO
+ * despues de capturar el cubo. Es la unica senal confiable: el reloj no sirve cuando
+ * no sabes a que velocidad corre el reloj del otro lado.
  */
 const PESO_ENTORNO =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('envcab')
     ? parseFloat(new URLSearchParams(location.search).get('envcab')!)
-    : 1
+    : 1.15
 
 function useMaterials() {
   const sets = usePBR()
