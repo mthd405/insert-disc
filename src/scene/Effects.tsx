@@ -1,6 +1,5 @@
 import {
   Bloom,
-  ChromaticAberration,
   DepthOfField,
   EffectComposer,
   Noise,
@@ -8,7 +7,7 @@ import {
   Vignette,
 } from '@react-three/postprocessing'
 import { useFrame, useThree } from '@react-three/fiber'
-import { BlendFunction, ToneMappingMode } from 'postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CICLO } from './Glass'
@@ -45,10 +44,13 @@ function Film() {
   const effect = useMemo(
     () =>
       new FilmEffect({
-        halation: num('halation', 1.9),
+        // La halacion baja de 1.9 a 0.5. A 1.9 cada luz de la calle tenia un halo
+        // rojo que cruzaba medio cuadro y se apoyaba sobre el tablero; se leia a
+        // filtro, no a pelicula. En la referencia el sangrado rojo esta, pero es un
+        // tinte alrededor del cartel, no una capa sobre toda la toma.
+        halation: num('halation', 0.5),
         radius: 0.0085,
-        grain: num('grain', 0.011),
-        sharpen: num('sharpen', 0.62),
+        grain: num('grain', 0.009),
       }),
     [],
   )
@@ -154,7 +156,18 @@ export function Effects() {
       antes, el volante salia blando y la toma se leia a foto desenfocada en vez de
       a interior oscuro.
     */
-    return { focal: 0.16, bokeh: 15 }
+    /*
+      El foco pasa de 0.16 a 0.80 y el bokeh de 15 a 14.
+
+      Estaba al reves de la referencia: el interior salia blando y la calle a medio
+      enfocar. Con una banda de 0.16 el tablero entero quedaba fuera de foco, porque
+      la cabina ocupa de 30 cm a metro y medio y eso no entra en una banda angosta.
+      Con 0.80 la cabina entera queda nitida —se leen las paletas de las rejillas y
+      las agujas— y la ciudad, a veinte metros, se deshace igual en manchones. Que es
+      exactamente el contraste de 01-referencia-nitidez.png: adentro nitido, afuera
+      destruido.
+    */
+    return { focal: num('focal', 0.8), bokeh: num('bokeh', 14) }
   }, [view, openDrawer, consoleOpen])
 
   /*
@@ -184,10 +197,10 @@ export function Effects() {
   return (
     <EffectComposer multisampling={4} enableNormalPass={false}>
       {/*
-        `height` es la resolucion interna del pase de desenfoque. A 700 px el
-        remuestreo ablandaba tambien lo que estaba EN foco: el pase compone sobre
-        una version reducida de la imagen y ese paso de ida y vuelta cuesta nitidez
-        aunque el circulo de confusion sea cero.
+        `height` es la resolucion interna del pase de desenfoque. Sube a 1440: el
+        pase compone sobre una version reducida de la imagen y, con el lienzo a 1600
+        de ancho, a 1024 ese ida y vuelta ablandaba tambien lo que estaba EN foco,
+        aunque el circulo de confusion fuera cero.
       */}
       {pase('dof') && (
         <DepthOfField
@@ -195,7 +208,7 @@ export function Effects() {
           target={FOCUS_POINT}
           focalLength={lens.focal}
           bokehScale={lens.bokeh}
-          height={1024}
+          height={num('dofh', 1440)}
         />
       )}
       {/*
@@ -214,42 +227,49 @@ export function Effects() {
       */}
       {pase('bloom') && (
         <Bloom
-          intensity={2.9}
-          luminanceThreshold={0.62}
-          luminanceSmoothing={0.42}
+          /*
+            El umbral sube de 0.62 a 0.80 y la intensidad baja de 2.9 a 1.5.
+
+            A 0.62 entraba al bloom el tablero entero. Un tablero de cuero oscuro
+            bajo un farol lejano no florece: florecen las LUCES. El resultado era
+            una patina naranja encima de todo el interior que se comia los cantos,
+            y era la mitad del aspecto lavado. Ahora el umbral deja afuera cualquier
+            superficie del auto y solo entran los faroles, la vidriera y el reflejo
+            sobre el asfalto, que es donde el florecido tiene sentido fisico.
+          */
+          intensity={1.5}
+          luminanceThreshold={0.8}
+          luminanceSmoothing={0.25}
           mipmapBlur
-          radius={0.95}
+          radius={0.85}
         />
       )}
       {pase('rain') && (
         <RainGlass
           intensity={view === 'inspect' ? 0.45 : 1}
           blur={view === 'inspect' ? 0.5 : 1}
-          scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 1.15 : 0.12}
+          /*
+            La dispersion baja de 1.15 a 0.45. Es real —una pelicula de agua sobre
+            el vidrio dispersa la luz hacia adelante y el vidrio se vuelve luminoso—
+            pero a 1.15 sumaba un desenfoque ancho de la ciudad sobre medio cuadro y,
+            junto con el bloom, dejaba la cabina entera lechosa. A 0.45 el parabrisas
+            sigue siendo lo mas brillante y el tablero recupera su negro.
+          */
+          scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 0.45 : 0.08}
         />
       )}
       {pase('tone') && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
       {/*
-        La aberración cromática va baja y solo en los bordes. Es un desplazamiento
-        radial de los canales: pasado cierto punto deja de leerse como lente y
-        empieza a leerse como arrastre, que es justo lo que no queremos.
-      */}
-      {pase('ca') && (
-        <ChromaticAberration
-          offset={new THREE.Vector2(0.00045, 0.00045)}
-          radialModulation
-          modulationOffset={0.55}
-          blendFunction={BlendFunction.NORMAL}
-        />
-      )}
-      {/*
-        Halation y revelado van DESPUÉS del tone mapping, sobre valores ya
-        comprimidos: es un proceso de copia, le pasa a la imagen y no a la escena.
-        El grano viene adentro del mismo pase, pesado hacia las sombras, así que el
-        Noise de antes se fue: dos granos encima del otro se leen a ruido de video.
+        Aca estaba la aberracion cromatica y se fue.
+
+        El criterio para esta ronda es menos pases, no mas: un grade suave y una
+        pasada de grano fino, y nada mas. La aberracion aportaba poco —un
+        desplazamiento de canales en los bordes del cuadro— y costaba caro: sobre
+        cada luz chica el corrimiento radial se lee a arrastre, que es justo lo que
+        no queremos. Si alguna vez vuelve, vuelve en los bordes y en la mitad.
       */}
       {pase('film') && <Film />}
-      {pase('vignette') && <Vignette offset={0.34} darkness={0.5} eskil={false} />}
+      {pase('vignette') && <Vignette offset={0.42} darkness={0.38} eskil={false} />}
     </EffectComposer>
   )
 }

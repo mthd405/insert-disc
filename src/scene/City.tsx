@@ -230,7 +230,16 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
             sobrevive al ACES y hace que el bloom arranque de verdad */}
         <meshBasicMaterial color={[6.5, 3.0, 0.9]} />
       </mesh>
-      {lit && <pointLight position={[-1.42, 6.3, 0]} color={SODIO} intensity={90} distance={26} decay={2} />}
+      {/*
+        El alcance baja de 26 m a 10. El farol esta justo encima del auto, y con 26 m
+        de alcance su luz entraba a la cabina y la pintaba de naranja parejo: la
+        "barra de luz" del canto del tablero y el lavado de todo el interior salian
+        de aca. Y era doble contabilidad, porque ESTE MISMO farol ya esta horneado en
+        el lightmap, con rebotes de verdad. A 10 m sigue iluminando la vereda y el
+        asfalto mojado debajo suyo, que es su trabajo, y deja de iluminar el interior
+        por segunda vez.
+      */}
+      {lit && <pointLight position={[-1.42, 6.3, 0]} color={SODIO} intensity={60} distance={10} decay={2} />}
     </group>
   )
 }
@@ -337,6 +346,68 @@ function Neon({
   )
 }
 
+
+/**
+ * El cartel cercano. Es la fuente que le faltaba al interior.
+ *
+ * El problema que resuelve: la cabina se ve a blockout porque sus superficies no
+ * reflejan nada. Y no reflejan nada porque afuera no hay nada lo bastante grande,
+ * cercano y brillante como para dejar un reflejo con forma. Las luces de la calle
+ * son chicas y estan a veinte metros: en un tablero devuelven un punto, y un punto
+ * no cuenta una curvatura. Lo que cuenta una curvatura es una franja larga, y para
+ * tener una franja hace falta una fuente ANCHA y CERCA.
+ *
+ * Va SIN pointLight, a proposito. Si fuera una luz de verdad volveria a lavar el
+ * interior de naranja difuso, que es el problema que veniamos de sacar. Lo unico que
+ * hace es estar brillante en el lugar correcto para que la sonda de entorno lo
+ * capture: a partir de ahi, cada superficie con rugosidad baja lo devuelve sola,
+ * estirado segun su forma. Eso es un reflejo especular y es lo que hace que un canto
+ * se lea como canto.
+ *
+ * Los tubos son barras horizontales con separacion: un cartel de neon no es un panel
+ * parejo, y esa estructura se ve en el reflejo. Un rectangulo liso se delata.
+ */
+function CartelCerca({
+  position,
+  size,
+  color,
+  rotY = -Math.PI / 2,
+}: {
+  position: [number, number, number]
+  size: [number, number]
+  color: [number, number, number]
+  rotY?: number
+}) {
+  const [w, h] = size
+  const tubos = Math.max(3, Math.round(h / 0.22))
+  return (
+    <group position={position} rotation={[0, rotY, 0]}>
+      {/* la caja del cartel, que lo recorta contra la pared */}
+      <mesh position={[0, 0, -0.06]}>
+        <planeGeometry args={[w + 0.26, h + 0.26]} />
+        <meshStandardMaterial color="#09090b" roughness={0.9} />
+      </mesh>
+      {/* el fondo encendido, mas apagado que los tubos */}
+      <mesh>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial
+          color={color.map((c) => c * 0.26) as unknown as THREE.ColorRepresentation}
+        />
+      </mesh>
+      {/* los tubos */}
+      {Array.from({ length: tubos }, (_, i) => {
+        const y = (i / (tubos - 1) - 0.5) * (h - 0.1)
+        return (
+          <mesh key={i} position={[0, y, 0.015]}>
+            <planeGeometry args={[w * 0.9, 0.055]} />
+            <meshBasicMaterial color={color as unknown as THREE.ColorRepresentation} />
+          </mesh>
+        )
+      })}
+    </group>
+  )
+}
+
 /** La avenida que cruza adelante: es la que llena el parabrisas de luces. */
 function CrossAvenue() {
   return (
@@ -428,8 +499,35 @@ export function City() {
       <Neon text="FARMACIA" color="#2ab6ff" position={[-11.6, 3.4, -16]} scale={1.1} flicker={0.04} />
       <Neon text="LOTERIA" color="#ff6a1f" position={[-11.6, 2.8, -34]} scale={0.8} />
 
-      {/* el cartel rojo también manda luz de verdad adentro del auto */}
-      <pointLight position={[3.4, 4.2, -11]} color="#ff2440" intensity={48} distance={18} decay={2} />
+      {/*
+        El cartel rojo deja de mandar luz difusa adentro del auto.
+
+        Estaba a 12 m con 18 m de alcance, asi que llegaba justito y lo que llegaba
+        era un degrade rojo sobre el apoyabrazos: el "halo rojo" del informe. Una luz
+        a doce metros no hace eso; lo que hace un cartel a doce metros es VERSE
+        REFLEJADO en los cantos. Ahora alumbra solo la pared que tiene al lado y el
+        rojo del interior llega por donde tiene que llegar, por el reflejo que captura
+        la sonda de entorno.
+      */}
+      <pointLight position={[3.4, 4.2, -11]} color="#ff2440" intensity={34} distance={8} decay={2} />
+
+      {/*
+        Los dos carteles cercanos. Son la fuente que le da especular al interior.
+
+        A la derecha, rojo, a 4.2 m del hombro: es el que deja el reflejo rojo sobre
+        el canto de la consola y el lado derecho del tablero, como en la referencia.
+        A la izquierda, ambar de sodio, un poco mas lejos y mas alto: es el que corre
+        a lo largo del tablero y cuenta su curvatura.
+
+        Los colores son los que ya tenia la escena. Nada de rosa ni de cian.
+      */}
+      <CartelCerca position={[2.35, 1.95, -3.2]} size={[0.5, 2.3]} color={[7.5, 0.8, 1.0]} />
+      <CartelCerca
+        position={[-2.6, 2.35, -5.6]}
+        size={[0.46, 1.9]}
+        color={[7.0, 3.3, 0.9]}
+        rotY={Math.PI / 2}
+      />
 
       {/* vidriera de un local. Tiene que leerse como luz adentro de un local, no como
           un panel reventado: a 6 m de la cara, un valor alto se come medio cuadro */}

@@ -33,10 +33,25 @@ function useMaterials() {
     const s = surfaces()
 
     /** plastico gris muy oscuro granulado: tablero, consola, paneles */
+    /*
+      La rugosidad baja de 0.80 a 0.52 y el entorno sube a 1.6.
+
+      Es el cambio que hace que el interior deje de verse a blockout. A 0.80 el
+      tablero no devolvia NADA: lo unico que se veia de el era donde le pegaba una
+      luz rasante, o sea un canto encendido y el resto plano. Asi se ve un dibujo con
+      contorno, no un objeto.
+
+      Un tablero de los 90 no es mate: es plastico soft-touch, y de noche se le ve
+      correr el farol por encima en una franja larga y difusa. Esa franja es la que
+      cuenta la curvatura. En 01-referencia-nitidez.png no hay una sola superficie del
+      interior que no tenga su reflejo: el tablero, el canto de la consola, el aro del
+      volante, hasta el plastico del equipo.
+    */
     const plastico = new THREE.MeshStandardMaterial({
       color: '#050507',
-      roughness: 0.8,
+      roughness: 0.52,
       metalness: 0,
+      envMapIntensity: 1.6,
       /*
         El granulado del tablero tiene que VERSE, no solo estar.
 
@@ -54,8 +69,10 @@ function useMaterials() {
     /** tela jaspeada: techo */
     const tela = new THREE.MeshStandardMaterial({
       color: '#0b0b0f',
-      roughness: 0.98,
+      // el techo si es mate: es tela. Pero no 0.98, que es papel secante
+      roughness: 0.9,
       metalness: 0,
+      envMapIntensity: 0.5,
       normalMap: tile(s.cloth.normal, 95),
       normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: tile(s.cloth.roughness, 95),
@@ -63,8 +80,9 @@ function useMaterials() {
 
     const alfombra = new THREE.MeshStandardMaterial({
       color: '#060608',
-      roughness: 1,
+      roughness: 0.95,
       metalness: 0,
+      envMapIntensity: 0.35,
       normalMap: tile(s.carpet.normal, 80),
       normalScale: new THREE.Vector2(1.2, 1.2),
       roughnessMap: tile(s.carpet.roughness, 80),
@@ -75,10 +93,17 @@ function useMaterials() {
      * es lo que separa un volante de un toroide negro. El mapa de rugosidad del
      * cuero tiene zonas pulidas y zonas con poro, y eso alcanza para insinuarlo.
      */
+    /*
+      El volante. Goma con brillo de uso: la rugosidad baja a 0.38 porque el aro es
+      lo que esta MAS CERCA de los ojos y es donde un reflejo cuenta mas forma. En la
+      referencia el aro del volante se lee entero como una linea de luz curva que
+      sigue su seccion; eso es especular, no difusa.
+    */
     const volante = new THREE.MeshStandardMaterial({
       color: '#040405',
-      roughness: 0.66,
+      roughness: 0.38,
       metalness: 0,
+      envMapIntensity: 2.0,
       normalMap: tile(s.leather.normal, 55),
       normalScale: new THREE.Vector2(0.9, 0.9),
       roughnessMap: tile(s.leather.roughness, 55),

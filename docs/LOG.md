@@ -2,6 +2,61 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque A · qué se hizo (A2, A3, A4)
+
+Antes: `capturas/A1-00-raw.jpg` y la cabina lavada de la ronda 7.
+Después: `capturas/A2-despues-de-limpiar.jpg`.
+
+**Menos pases, no más.** Se fueron dos enteros:
+
+- La **máscara de enfoque**, con su explicación en el código de por qué se fue. Era
+  la doble línea.
+- La **aberración cromática**. Aportaba poco y sobre cada luz chica el corrimiento
+  radial se lee a arrastre.
+
+Y bajaron los que quedaron: bloom de 2.9/0.62 a 1.5/0.80 (el umbral viejo metía al
+bloom el tablero entero, no solo las luces), dispersión del vidrio de 1.15 a 0.45,
+halación de 1.9 a 0.5, viñeta de 0.50 a 0.38.
+
+**El desenfoque estaba al revés de la referencia.** Banda de foco de 0.16 a 0.80: con
+0.16 el tablero quedaba fuera de foco, porque la cabina ocupa de 30 cm a metro y
+medio y eso no entra en una banda angosta. Ahora adentro es nítido y la ciudad, a
+veinte metros, se deshace igual. Y la resolución interna del pase sube de 1024 a 1440,
+porque a 1024, con el lienzo a 1600, el remuestreo ablandaba también lo enfocado.
+
+**Los glows eran luces de la ciudad metidas adentro del auto.** El farol de sodio está
+justo encima y tenía 26 m de alcance: entraba a la cabina y la pintaba de naranja
+parejo. Encima era doble contabilidad, porque ese mismo farol ya está horneado en el
+lightmap. Bajó a 10 m. El cartel rojo, a doce metros con 18 de alcance, dejaba el
+degradé rojo del apoyabrazos: bajó a 8 m y ahora no llega. El rojo del interior llega
+por donde tiene que llegar, por el reflejo.
+
+**Y lo que de verdad cambió el aspecto: el interior ahora tiene especular.** Tres
+cosas juntas:
+
+1. Rugosidad del tablero de 0.80 a 0.52, volante de 0.66 a 0.38. A 0.80 el tablero no
+   devolvía nada y lo único que se veía era dónde pegaba una luz rasante: un canto
+   encendido y el resto plano, que es un dibujo con contorno.
+2. Dos **luces de área** nuevas, una en el plano del parabrisas y otra en la
+   ventanilla del conductor. Una luz puntual deja un punto de brillo; una de área deja
+   una franja, y la franja estirada sobre una superficie curva es lo que cuenta la
+   curvatura. Además es lo que pasa de verdad: por el parabrisas entra un rectángulo
+   de calle iluminada, no una lamparita.
+3. Dos **carteles cercanos** (rojo a la derecha, ámbar a la izquierda), geometría
+   emisiva sin pointLight, puestos fuera del encuadre. Están para que la sonda de
+   entorno los capture y cada superficie los devuelva sola.
+
+La sonda sube a 512 px y su intensidad de 0.5 a 1.5: ahora es la fuente principal del
+interior, que es como funciona un auto de noche —lo que ves del tablero es el reflejo
+de la calle, no la calle iluminándolo—.
+
+**Lo que sigue mal al cerrar A** (va a los bloques siguientes):
+
+- El borde superior del parabrisas tiene una banda pálida. Es el vidrio metiéndose en
+  el techo → bloque B.
+- La estela azul diagonal del vidrio izquierdo sigue → B3.
+- El volante todavía es más silueta que objeto: le falta el filo de luz en el aro.
+
 ### Bloque A · diagnóstico (A1)
 
 Capturé la misma toma agregando un pase por vez, con `?pases=` y `?sharpen=`,

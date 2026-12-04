@@ -1,7 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useStore } from '../state/store'
+
+/*
+  Las luces de area necesitan dos tablas precomputadas (las LTC) que no vienen
+  cargadas por defecto. Sin esto la luz existe pero no ilumina nada.
+*/
+RectAreaLightUniformsLib.init()
 
 /**
  * Luz.
@@ -25,7 +32,9 @@ function EnvironmentProbe() {
   const done = useRef(false)
 
   const { rt, cam } = useMemo(() => {
-    const rt = new THREE.WebGLCubeRenderTarget(256, {
+    // 512 y no 256: con el interior a rugosidad baja, el reflejo del cartel se ve
+    // con forma, y a 256 esa forma llegaba como una mancha.
+    const rt = new THREE.WebGLCubeRenderTarget(512, {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     })
@@ -46,7 +55,20 @@ function EnvironmentProbe() {
     // Ojo con este numero: la sonda captura la ciudad ENTERA, asi que cada vez que
     // se agrega algo brillante afuera, el interior se aclara solo. Con la vidriera
     // nueva, 0.95 pintaba de naranja hasta el techo.
-    scene.environmentIntensity = 0.5
+    /*
+      Sube de 0.5 a 1.35.
+
+      Antes el entorno era un relleno que habia que contener, porque ADEMAS estaban
+      las luces de la ciudad metiendose en la cabina: entre las dos cosas el interior
+      se lavaba. Ahora las luces se quedan afuera y el entorno es la fuente principal
+      del interior, que es como funciona de verdad un auto de noche: lo que ves del
+      tablero es el reflejo de la calle, no la calle iluminandolo.
+    */
+    scene.environmentIntensity =
+      typeof window !== 'undefined' && new URLSearchParams(location.search).has('env')
+        ? parseFloat(new URLSearchParams(location.search).get('env')!)
+        : 1.5
+    if (typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__scene = scene
     if (prev) prev.dispose?.()
     done.current = true
   })
@@ -173,6 +195,44 @@ export function Lighting() {
 
       {/* rebote frío desde la calle mojada hacia el interior */}
       <pointLight position={[-2.2, 0.4, -3]} color="#2e5a86" intensity={26} distance={11} decay={2} />
+
+      {/*
+        La luz que entra por el parabrisas, como luz de AREA.
+
+        Es la pieza que faltaba para que el interior se lea sin post. Una luz puntual
+        deja sobre el tablero un punto de brillo; una luz de area deja una FRANJA, y
+        esa franja, al estirarse sobre una superficie curva, es lo que cuenta la
+        curvatura. Es el mismo motivo por el que un fotografo de autos usa paneles
+        largos y no flashes: lo que dibuja la chapa es el reflejo de algo largo.
+
+        Y es lo que de verdad pasa: por el parabrisas no entra una lamparita, entra un
+        rectangulo de calle iluminada de metro y medio por medio metro. Ponerla
+        justo en el plano del vidrio, mirando hacia adentro, es copiar la situacion.
+
+        La intensidad es baja a proposito: el trabajo es el brillo especular, no
+        aclarar la cabina. El relleno ya lo da el lightmap.
+      */}
+      <rectAreaLight
+        position={[0, 0.74, -0.47]}
+        rotation={[-0.72, 0, 0]}
+        width={1.45}
+        height={0.4}
+        color="#ffb066"
+        intensity={2.6}
+      />
+      {/*
+        La segunda, por la ventanilla del conductor: angosta, alta y mas fria. Es la
+        que deja el filo de luz en el canto izquierdo del tablero y en el aro del
+        volante, que es el borde que mas cerca tenes y el que mas forma cuenta.
+      */}
+      <rectAreaLight
+        position={[-0.7, 0.74, 0.1]}
+        rotation={[0, Math.PI / 2, 0]}
+        width={0.75}
+        height={0.3}
+        color="#9fc0e8"
+        intensity={1.5}
+      />
 
       <HeadUnitGlow />
       <DomeLight />
