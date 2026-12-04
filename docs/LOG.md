@@ -81,6 +81,20 @@ la calle. Captura: `capturas/R5-estereo-visible.jpg`.
 
 ## Ronda 12 — nitidez, artefactos y pulido
 
+Santi modela la radio; mientras tanto, iteracion sola sobre vidrios, artefactos,
+nitidez y animacion. Estado: `capturas/R6-estado.jpg`.
+
+**El resultado tiene dos mitades y las dos importan.** Tres arreglos reales —el
+contorno de seleccion, el vidrio y la tapa del apoyabrazos (dos veces: su lightmap y su
+animacion)— y **dos mejoras que se probaron, se midieron y se descartaron**: SMAA y la
+anisotropia en los lightmaps. Las dos parecian obviamente buenas y las dos dieron entre
+0,1 % y 1 %. Quedan escritas con su medicion para que nadie —yo incluido— las vuelva a
+"arreglar" dentro de tres rondas.
+
+Lo que sigue pendiente de lo que pediste: una pasada por los poligonos del modelo y por
+el resto de las animaciones (el disco en la mano, las transiciones de camara, los
+botones). No llegue a eso.
+
 ### El escalonado del contorno de seleccion
 
 La mascara de silueta se dibujaba a UN CUARTO de resolucion, con el argumento de que
