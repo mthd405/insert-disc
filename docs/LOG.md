@@ -368,3 +368,37 @@ Esto me costó un rato de perseguir un fantasma. El método que terminó resolvi
 el mismo de siempre: `?raw=1` y mirar qué hay de verdad en la escena, en vez de deducir
 desde la imagen final. La vidriera estaba perfecta todo el tiempo; lo que fallaba era
 el encuadre.
+
+---
+
+## Ronda 5 — nitidez
+`97-nitidez.jpg` · `98-nitidez-con-gotas.jpg`
+
+Faltaba nitidez para llegar a la referencia. Eran cuatro cosas distintas comiéndosela,
+y la que más pesó es la que no estaba:
+
+**1. Máscara de enfoque.** Un render sale blando aunque esté perfectamente enfocado, y
+no es un defecto del render: es que le falta el último paso que recibe cualquier foto.
+Un negativo escaneado **se enfoca siempre**, porque el escáner y la óptica le quitan
+microcontraste y hay que devolvérselo. El método es el del cuarto oscuro: comparar el
+píxel con el promedio de sus vecinos y exagerar la diferencia. Va primero de todo el
+pase de película — enfocar después del grano sería enfocar el grano, que es exactamente
+como se arruina un escaneo.
+
+**2. El desenfoque corría a 700 px.** El pase de profundidad de campo compone sobre una
+versión reducida de la imagen, y ese viaje de ida y vuelta cuesta nitidez aunque el
+círculo de confusión sea cero. A 1024 el que está en foco queda en foco.
+
+**3. El umbral del bloom estaba en 0.42.** A ese valor entraban al florecido los medios
+tonos del tablero, no solo las luces: se derramaba sobre los cantos y comía
+microcontraste justo donde hace falta. A 0.62 florecen las luces y nada más.
+
+**4. Más píxeles de verdad.** `dpr` de [1, 1.75] a [1.25, 2]. El resto de la cadena solo
+puede conservar detalle, no inventarlo. Bajé el multisampling de 8 a 4 a cambio: con el
+doble de píxeles ya hay supermuestreo de hecho y el MSAA sobre ese target se paga caro.
+
+Ahora se leen las paletas de las rejillas, las agujas de los relojes, el aro del volante
+y cada gota del parabrisas.
+
+**Sin verificar:** el costo de dpr 2. En el panel del navegador no se puede medir. Si te
+va lento, el primer número a bajar es ese.

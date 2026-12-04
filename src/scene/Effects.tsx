@@ -34,7 +34,7 @@ import { useRainMask } from './RainMask'
 
 function Film() {
   const size = useThree((s) => s.size)
-  const effect = useMemo(() => new FilmEffect({ halation: 1.9, radius: 0.0085, grain: 0.011 }), [])
+  const effect = useMemo(() => new FilmEffect({ halation: 1.9, radius: 0.0085, grain: 0.011, sharpen: 0.62 }), [])
   useEffect(() => {
     effect.setSize(size.width, size.height)
   }, [effect, size.width, size.height])
@@ -143,14 +143,25 @@ export function Effects() {
 
   if (RAW) return null
 
+  /*
+    multisampling 4 y no 8: con dpr en 2 la escena ya se renderiza al doble de
+    pixeles, que es supermuestreo de hecho, y el MSAA sobre un target de ese tamano
+    se paga caro para una diferencia que no se ve.
+  */
   return (
     <EffectComposer multisampling={4} enableNormalPass={false}>
+      {/*
+        `height` es la resolucion interna del pase de desenfoque. A 700 px el
+        remuestreo ablandaba tambien lo que estaba EN foco: el pase compone sobre
+        una version reducida de la imagen y ese paso de ida y vuelta cuesta nitidez
+        aunque el circulo de confusion sea cero.
+      */}
       <DepthOfField
         ref={dof as never}
         target={FOCUS_POINT}
         focalLength={lens.focal}
         bokehScale={lens.bokeh}
-        height={700}
+        height={1024}
       />
       {/*
         El bloom es lo que convierte la calle en una pared de luz.
@@ -161,10 +172,15 @@ export function Effects() {
         proposito para que entren tambien los reflejos sobre el asfalto mojado, que es
         de donde viene la mitad del resplandor.
       */}
+      {/*
+        El umbral sube de 0.42 a 0.62. A 0.42 entraban al bloom los medios tonos del
+        tablero, no solo las luces: el florecido se derramaba sobre los cantos y comia
+        microcontraste justo donde hace falta. Ahora florecen las luces y nada mas.
+      */}
       <Bloom
-        intensity={2.7}
-        luminanceThreshold={0.42}
-        luminanceSmoothing={0.5}
+        intensity={2.9}
+        luminanceThreshold={0.62}
+        luminanceSmoothing={0.42}
         mipmapBlur
         radius={0.95}
       />

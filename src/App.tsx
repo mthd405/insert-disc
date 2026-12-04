@@ -11,8 +11,12 @@ export function App() {
   return (
     <>
       <Canvas
-        dpr={[1, 1.75]}
+        // mas pixeles de verdad: el resto de la cadena solo puede conservar
+        // detalle, no inventarlo
+        dpr={[1.25, 2]}
         gl={{
+          // el antialias del contexto no se usa cuando hay EffectComposer: lo
+          // resuelve el `multisampling` del composer, que es donde hay que subirlo
           antialias: false,
           powerPreference: 'high-performance',
           alpha: false,

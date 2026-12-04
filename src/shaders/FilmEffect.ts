@@ -31,6 +31,8 @@ uniform float uLift;
 uniform float uTime;
 uniform vec2  uAspect;
 uniform vec2  uGrainScale;
+uniform float uSharpen;
+uniform vec2  uTexel;
 
 float hash12(vec2 p){
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -40,6 +42,28 @@ float hash12(vec2 p){
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
   vec3 col = inputColor.rgb;
+
+  /*
+    Mascara de enfoque, antes que todo lo demas.
+
+    Un render sale blando aunque este perfectamente enfocado, y no es un defecto del
+    render: es que a la imagen le falta el ultimo paso que recibe cualquier foto. Un
+    negativo escaneado se enfoca SIEMPRE, porque el escaner y la optica le quitan
+    microcontraste y hay que devolverselo. El metodo es el mismo desde el cuarto
+    oscuro: se compara el pixel con el promedio de sus vecinos y se exagera la
+    diferencia. Donde hay un borde, el lado claro se aclara y el oscuro se oscurece;
+    donde no hay nada, no pasa nada.
+
+    Va PRIMERO, antes del halo y del grano. Enfocar despues del grano seria enfocar
+    el grano, que es exactamente como se arruina un escaneo.
+  */
+  vec3 prom = (
+    texture2D(inputBuffer, uv + vec2( uTexel.x, 0.0)).rgb +
+    texture2D(inputBuffer, uv + vec2(-uTexel.x, 0.0)).rgb +
+    texture2D(inputBuffer, uv + vec2(0.0,  uTexel.y)).rgb +
+    texture2D(inputBuffer, uv + vec2(0.0, -uTexel.y)).rgb
+  ) * 0.25;
+  col += (col - prom) * uSharpen;
 
   /*
     El halo. Se muestrea en espiral alrededor del pixel y se queda solo con lo que
@@ -127,10 +151,12 @@ export interface FilmOptions {
   radius?: number
   grain?: number
   lift?: number
+  /** mascara de enfoque: cuanto se exagera la diferencia con los vecinos */
+  sharpen?: number
 }
 
 export class FilmEffect extends Effect {
-  constructor({ halation = 1, radius = 0.035, grain = 0.03, lift = 1 }: FilmOptions = {}) {
+  constructor({ halation = 1, radius = 0.035, grain = 0.03, lift = 1, sharpen = 0.5 }: FilmOptions = {}) {
     super('FilmEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, THREE.Uniform>([
@@ -141,6 +167,8 @@ export class FilmEffect extends Effect {
         ['uTime', new THREE.Uniform(0)],
         ['uAspect', new THREE.Uniform(new THREE.Vector2(1.78, 1))],
         ['uGrainScale', new THREE.Uniform(new THREE.Vector2(1280, 720))],
+        ['uSharpen', new THREE.Uniform(sharpen)],
+        ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
       ]),
     })
   }
@@ -155,6 +183,8 @@ export class FilmEffect extends Effect {
     // el grano se ata a la resolucion real: si no, cambia de tamano con la ventana
     const gs = this.uniforms.get('uGrainScale')!.value as THREE.Vector2
     gs.set(w * 0.8, h * 0.8)
+    const tx = this.uniforms.get('uTexel')!.value as THREE.Vector2
+    tx.set(1 / Math.max(1, w), 1 / Math.max(1, h))
   }
 
   set halation(v: number) {
