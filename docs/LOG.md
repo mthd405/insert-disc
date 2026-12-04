@@ -149,3 +149,41 @@ negro y un lightmap en una superficie negra no tiene mucho que mostrar. Lo que s
 aporta es la caída: los rincones están oscuros porque les llega menos luz, no porque
 alguien los pintó más oscuros. Eso se va a notar cuando pase un auto y barra el
 interior.
+
+---
+
+## Fase 4 — parabrisas y post
+`80-post-pelicula.jpg` · `81-post-limpiaparabrisas.jpg`
+
+Lo que más acercó la escena a la referencia, y por lejos.
+
+**Dispersión hacia adelante en el vidrio.** Esta fue la idea que faltaba. Yo venía
+intentando que el parabrisas dominara subiendo el bloom, y no alcanzaba porque la
+calle es oscura de verdad y el bloom no tiene de dónde sacar luz. Pero una película de
+agua sobre un vidrio no es neutra: *dispersa*. Cada farol no llega como un punto, llega
+repartido sobre una zona mucho mayor, y el vidrio entero se vuelve una superficie
+luminosa. En la foto lo que brilla no es la calle, es el agua. Se resuelve sumando
+—no promediando— una versión muy desenfocada de lo que hay detrás.
+
+**Halation.** En película la luz fuerte atraviesa la emulsión, rebota en el dorso del
+soporte y vuelve a exponerla desde atrás; como la capa roja es la más profunda, lo que
+vuelve es rojo. En la Cinestill 800T es extremo porque le sacaron la capa antihalo.
+
+**Revelado:** sombras hacia el verde-cian, rojos abiertos, y un piso de negros.
+
+**Limpiaparabrisas:** no hay estado entre cuadros, así que se calcula para cada píxel
+cuánto hace que la escobilla pasó por ahí, usando su ángulo respecto del pivote. El
+ciclo vive en una sola constante que leen el shader y la geometría: si se desincronizan
+el ojo lo descubre al instante, porque lo que vende el gesto no es la escobilla sino
+que el agua desaparezca justo debajo de ella.
+
+### Tres errores que costaron
+1. **El grano se comió la imagen.** Amplitud alta y escala atada a 1920 fijo. Ahora va
+   atado a la resolución real y pesa hacia las sombras, como en la película: en las
+   luces la emulsión está saturada y el grano se disimula.
+2. **El halo salía como una flor de lunares.** 24 muestras en espiral alrededor de una
+   luz chica dejan 24 puntos. Se arregla rotando la espiral por píxel, y sobre todo
+   achicando el radio: el derrame ancho ya lo hace el bloom, acá solo hay que teñir.
+3. **El piso de negros borró el volante.** Estaba hecho con `max(col, piso)`, que
+   aplasta todo lo que está por debajo. La película no recorta, comprime: el negro
+   sube a un mínimo y el resto se reacomoda manteniendo las proporciones.

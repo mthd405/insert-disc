@@ -40,20 +40,57 @@ function GlassMaterial({ opacity = 0.05 }: { opacity?: number }) {
   )
 }
 
-/** Los limpiaparabrisas en reposo, apoyados abajo del parabrisas. */
+/**
+ * Los limpiaparabrisas.
+ *
+ * El ciclo tiene que ser EL MISMO que el del pase de lluvia, porque si la escobilla
+ * pasa en un momento y el agua se limpia en otro, el ojo lo descubre al instante: lo
+ * que vende el gesto no es la escobilla, es que el agua desaparezca justo debajo de
+ * ella. Período y duración viven en `CICLO` y los lee también `Effects.tsx`.
+ *
+ * Entre pasada y pasada no quedan quietos: vibran apenas con el motor al ralentí.
+ */
+export const CICLO = { periodo: 9, pasada: 0.75, remojado: 5 }
+
 function Wipers() {
-  const group = useRef<THREE.Group>(null)
+  const izq = useRef<THREE.Group>(null)
+  const der = useRef<THREE.Group>(null)
+
   useFrame((state) => {
-    if (!group.current) return
-    group.current.rotation.z = Math.sin(state.clock.elapsedTime * 12.1) * 0.002
+    const t = state.clock.elapsedTime
+    const tc = t % CICLO.periodo
+    let barrido = 0
+    if (tc < CICLO.pasada) {
+      // la ida: limpia
+      barrido = tc / CICLO.pasada
+    } else if (tc < CICLO.pasada * 2) {
+      // la vuelta: la escobilla regresa a su descanso
+      barrido = 1 - (tc - CICLO.pasada) / CICLO.pasada
+    }
+    // easing: una escobilla arranca y frena, no se mueve a velocidad constante
+    const e = barrido * barrido * (3 - 2 * barrido)
+    const tiembla = Math.sin(t * 12.1) * 0.0015
+    if (izq.current) izq.current.rotation.z = -e * 1.25 + tiembla
+    if (der.current) der.current.rotation.z = -e * 1.2 + tiembla
   })
+
   return (
-    <group ref={group} position={[0, 0.6, -0.62]} rotation={[WINDSHIELD.tilt, 0, 0]}>
-      {[-0.3, 0.32].map((x, i) => (
-        <mesh key={x} position={[x, 0.02, 0.01]} rotation={[0, 0, i === 0 ? 0.07 : -0.05]}>
-          <boxGeometry args={[0.5, 0.011, 0.007]} />
-          <meshStandardMaterial color="#080809" roughness={0.88} />
-        </mesh>
+    <group position={[0, 0.6, -0.62]} rotation={[WINDSHIELD.tilt, 0, 0]}>
+      {([
+        [-0.46, izq],
+        [0.1, der],
+      ] as const).map(([x, ref], i) => (
+        <group key={i} ref={ref} position={[x, 0.02, 0.012]}>
+          {/* el brazo nace en el pivote: por eso la pala va corrida media longitud */}
+          <mesh position={[0.26, 0, 0]}>
+            <boxGeometry args={[0.52, 0.009, 0.006]} />
+            <meshStandardMaterial color="#070708" roughness={0.9} />
+          </mesh>
+          <mesh position={[0.1, 0, -0.004]}>
+            <boxGeometry args={[0.2, 0.006, 0.006]} />
+            <meshStandardMaterial color="#0a0a0c" roughness={0.7} metalness={0.3} />
+          </mesh>
+        </group>
       ))}
     </group>
   )

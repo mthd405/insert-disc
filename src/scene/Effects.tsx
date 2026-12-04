@@ -11,6 +11,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { BlendFunction, ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { CICLO } from './Glass'
+import { FilmEffect } from '../shaders/FilmEffect'
 import { RainGlassEffect } from '../shaders/RainGlassEffect'
 import { useStore } from '../state/store'
 import { FOCUS_POINT } from './focus'
@@ -27,10 +29,19 @@ import { useRainMask } from './RainMask'
  *   4. ACES      recién acá se comprime el rango
  *   5. CA        aberración solo en los bordes del cuadro
  *   6. Viñeta
- *   7. Grano     lo último, como el negativo
+ *   7. Película  halation, revelado y grano, como el negativo
  */
 
-function RainGlass({ intensity, blur }: { intensity: number; blur: number }) {
+function Film() {
+  const size = useThree((s) => s.size)
+  const effect = useMemo(() => new FilmEffect({ halation: 1.9, radius: 0.0085, grain: 0.011 }), [])
+  useEffect(() => {
+    effect.setSize(size.width, size.height)
+  }, [effect, size.width, size.height])
+  return <primitive object={effect} dispose={null} />
+}
+
+function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: number; scatter: number }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const mask = useRainMask()
@@ -40,11 +51,18 @@ function RainGlass({ intensity, blur }: { intensity: number; blur: number }) {
   useEffect(() => {
     effect.intensity = intensity
     effect.blurAmount = blur
-  }, [effect, intensity, blur])
+    effect.scatter = scatter
+  }, [effect, intensity, blur, scatter])
 
   useEffect(() => {
     effect.mask = mask
   }, [effect, mask])
+
+  // el mismo ciclo que mueve las escobillas, importado de Glass para que no se
+  // puedan desincronizar por tocar un numero en un solo lado
+  useEffect(() => {
+    effect.setWipe(CICLO.periodo, CICLO.pasada, CICLO.remojado)
+  }, [effect])
 
   useEffect(() => {
     effect.setSize(size.width, size.height)
@@ -94,7 +112,7 @@ export function Effects() {
       antes, el volante salia blando y la toma se leia a foto desenfocada en vez de
       a interior oscuro.
     */
-    return { focal: 0.055, bokeh: 9 }
+    return { focal: 0.055, bokeh: 14 }
   }, [view, openDrawer, consoleOpen])
 
   /*
@@ -125,14 +143,27 @@ export function Effects() {
         bokehScale={lens.bokeh}
         height={700}
       />
+      {/*
+        El bloom es lo que convierte la calle en una pared de luz.
+
+        En la referencia el parabrisas es lo mas brillante del cuadro por lejos, y eso
+        no sale de tener mas faroles: sale de que el agua sobre el vidrio dispersa cada
+        luz en un manchon mucho mas grande que la luz misma. El umbral es bajo a
+        proposito para que entren tambien los reflejos sobre el asfalto mojado, que es
+        de donde viene la mitad del resplandor.
+      */}
       <Bloom
-        intensity={1.9}
-        luminanceThreshold={0.6}
-        luminanceSmoothing={0.4}
+        intensity={2.7}
+        luminanceThreshold={0.42}
+        luminanceSmoothing={0.5}
         mipmapBlur
-        radius={0.9}
+        radius={0.95}
       />
-      <RainGlass intensity={view === 'inspect' ? 0.45 : 1} blur={view === 'inspect' ? 0.5 : 1} />
+      <RainGlass
+        intensity={view === 'inspect' ? 0.45 : 1}
+        blur={view === 'inspect' ? 0.5 : 1}
+        scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 0.6 : 0.12}
+      />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <ChromaticAberration
         offset={new THREE.Vector2(0.0007, 0.0007)}
@@ -140,8 +171,14 @@ export function Effects() {
         modulationOffset={0.42}
         blendFunction={BlendFunction.NORMAL}
       />
-      <Vignette offset={0.36} darkness={0.52} eskil={false} />
-      <Noise opacity={0.042} premultiply blendFunction={BlendFunction.OVERLAY} />
+      {/*
+        Halation y revelado van DESPUÉS del tone mapping, sobre valores ya
+        comprimidos: es un proceso de copia, le pasa a la imagen y no a la escena.
+        El grano viene adentro del mismo pase, pesado hacia las sombras, así que el
+        Noise de antes se fue: dos granos encima del otro se leen a ruido de video.
+      */}
+      <Film />
+      <Vignette offset={0.34} darkness={0.5} eskil={false} />
     </EffectComposer>
   )
 }

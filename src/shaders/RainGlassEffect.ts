@@ -48,6 +48,8 @@ uniform float uBlur;
 uniform vec2  uAspect;
 uniform vec2  uTexel;
 uniform sampler2D uMask;
+uniform float uScatter;
+uniform vec3  uWipe;   // x: periodo, y: duracion de la pasada, z: cuanto tarda en volver a mojarse
 
 float hash11(float p){
   p = fract(p * 0.1031);
@@ -231,6 +233,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     muy poco (una gota gorda cada tanto).
   */
   vec4 d = vec4(0.0);
+  d = topmost(d, dropLayer(p, 155.0,  7.1, 0.06, 0.15, 0.93, 0.35));
   d = topmost(d, dropLayer(p, 118.0, 11.3, 0.07, 0.17, 0.90, 0.0));
   d = topmost(d, dropLayer(p,  83.0, 27.9, 0.08, 0.20, 0.78, 0.7));
   d = topmost(d, dropLayer(p,  57.0, 43.1, 0.09, 0.22, 0.62, 1.9));
@@ -241,14 +244,55 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   d = topmost(d, runLayer(uv, 11.0, t, 3.0));
   d = topmost(d, runLayer(uv, 17.0, t, 71.0));
 
-  float mask = d.z * uIntensity;
+  /*
+    El limpiaparabrisas.
+
+    No hay estado entre cuadros, asi que no se puede "borrar" el agua y esperar: hay
+    que calcular, para cada pixel, CUANTO HACE que la escobilla paso por ahi. Como la
+    escobilla barre un arco, el angulo del pixel respecto del pivote dice en que
+    momento del barrido le toca. Con eso y el reloj sale el tiempo transcurrido, y de
+    ahi cuanta agua volvio a juntarse.
+
+    Lo bueno de resolverlo asi es que el vidrio no queda limpio de golpe y sucio de
+    golpe: queda un frente de limpieza que recorre el parabrisas y detras suyo las
+    gotas van volviendo, primero las finas y despues las gordas, que es exactamente
+    lo que hace el agua.
+  */
+  float agua = 1.0;
+  if (uWipe.x > 0.0) {
+    vec2 pivote = vec2(0.46, -0.55);
+    float ang = atan(uv.y - pivote.y, (uv.x - pivote.x) * uAspect.x);
+    float frac = clamp((ang - 0.55) / (2.45 - 0.55), 0.0, 1.0);
+    float tc = mod(t, uWipe.x);
+    float desde = tc - frac * uWipe.y;
+    if (desde < 0.0) desde += uWipe.x;
+    agua = smoothstep(0.0, uWipe.z, desde);
+  }
+
+  float mask = d.z * uIntensity * agua;
 
   // La película de agua entre las gotas. Es lo que convierte la calle en manchones
   // de luz: en las referencias afuera no se lee nada, son luces desenfocadas.
-  vec3 wet = haze(uv, 3.4 * uBlur);
+  vec3 wet = haze(uv, 4.6 * uBlur);
   vec3 lens = haze(uv + d.xy * uIntensity, 0.9);
 
   vec3 col = mix(wet, lens, mask);
+
+  /*
+    Dispersión hacia adelante. Esto es lo que hace que el parabrisas DOMINE.
+
+    Una pelicula de agua sobre un vidrio no es neutra: dispersa. Cada farol que esta
+    del otro lado no llega como un punto, llega repartido sobre una zona mucho mas
+    grande que el farol, y el vidrio entero se vuelve una superficie luminosa. Por eso
+    en la foto de referencia el parabrisas es lo mas brillante del cuadro aunque la
+    calle de atras este oscura: lo que brilla no es la calle, es el agua.
+
+    Se hace sumando (no promediando) una version muy desenfocada de lo que hay detras.
+    Promediar solo emborrona; sumar es lo que agrega luz donde no habia.
+  */
+  vec3 disperso = haze(uv, 19.0 * uBlur);
+  // con el vidrio recien limpio dispersa menos: hay menos agua que disperse
+  col += disperso * uScatter * (0.45 + agua * 0.55);
 
   /*
     El brillo de la gota NO es libre: lo toma de lo que tiene detrás.
@@ -260,7 +304,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     borde del menisco siga existiendo.
   */
   float behind = dot(wet, vec3(0.2126, 0.7152, 0.0722));
-  col *= 1.0 + mask * 0.28;
+  col *= 1.0 + mask * 0.4;
   col += d.w * mask * (0.035 + behind * 1.5) * vec3(1.0, 0.97, 0.92);
 
   /*
@@ -287,10 +331,12 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 export interface RainGlassOptions {
   intensity?: number
   blur?: number
+  /** cuanta luz dispersa la pelicula de agua hacia el observador */
+  scatter?: number
 }
 
 export class RainGlassEffect extends Effect {
-  constructor({ intensity = 1, blur = 1 }: RainGlassOptions = {}) {
+  constructor({ intensity = 1, blur = 1, scatter = 0.55 }: RainGlassOptions = {}) {
     super('RainGlassEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
@@ -303,6 +349,8 @@ export class RainGlassEffect extends Effect {
         ['uAspect', new THREE.Uniform(new THREE.Vector2(1, 1))],
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
         ['uMask', new THREE.Uniform(null)],
+        ['uScatter', new THREE.Uniform(scatter)],
+        ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
       ]),
     })
   }
@@ -329,6 +377,23 @@ export class RainGlassEffect extends Effect {
   }
   set blurAmount(v: number) {
     this.uniforms.get('uBlur')!.value = v
+  }
+
+  set scatter(v: number) {
+    this.uniforms.get('uScatter')!.value = v
+  }
+
+  /** periodo del ciclo, duracion de la pasada y cuanto tarda en volver a mojarse */
+  setWipe(periodo: number, pasada: number, remojado: number) {
+    const w = this.uniforms.get('uWipe')!.value as THREE.Vector3
+    w.set(periodo, pasada, remojado)
+  }
+
+  /** el angulo de la escobilla ahora, para que la geometria acompane al shader */
+  wiperAngle(t: number, periodo: number, pasada: number) {
+    const tc = t % periodo
+    if (tc > pasada) return null
+    return 0.55 + (tc / pasada) * (2.45 - 0.55)
   }
 
   /** el render target donde se dibujaron los vidrios solos */

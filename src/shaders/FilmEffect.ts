@@ -1,0 +1,163 @@
+import { BlendFunction, Effect } from 'postprocessing'
+import * as THREE from 'three'
+
+/**
+ * Halation y revelado de película.
+ *
+ * Dos cosas que hace una emulsión de verdad y ningún render hace solo.
+ *
+ * HALATION. En una película en color, la luz fuerte atraviesa la emulsión, rebota en
+ * el dorso del soporte y vuelve a exponerla desde atrás. Como la capa roja es la más
+ * profunda, lo que vuelve es rojo: por eso alrededor de cada luz intensa aparece un
+ * halo rojizo que se derrama. En la Cinestill 800T es extremo, porque es una película
+ * de cine a la que le sacaron la capa antihalo. Es exactamente lo que se ve en la
+ * referencia: el cartel rojo no termina en su borde, sangra sobre el parabrisas y
+ * tiñe media toma.
+ *
+ * REVELADO. Negros que no son negro: en película el negro absoluto no existe, siempre
+ * hay un piso de densidad, y de noche con tungsteno ese piso tira a verde. Rojos
+ * saturados, que es lo que hace la 800T con los neones. Y grano, que no es ruido
+ * encima sino la estructura de la propia imagen.
+ *
+ * Va DESPUÉS del tone mapping, sobre valores ya comprimidos, porque es un proceso de
+ * copia: le pasa a la imagen, no a la escena.
+ */
+
+const fragmentShader = /* glsl */ `
+uniform float uHalation;
+uniform float uRadius;
+uniform float uGrain;
+uniform float uLift;
+uniform float uTime;
+uniform vec2  uAspect;
+uniform vec2  uGrainScale;
+
+float hash12(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
+  vec3 col = inputColor.rgb;
+
+  /*
+    El halo. Se muestrea en espiral alrededor del pixel y se queda solo con lo que
+    es CÁLIDO Y BRILLANTE: un rojo oscuro no produce halación, hace falta que la luz
+    sea fuerte. De ahi el producto entre "cuanto mas rojo que verde y azul" y el
+    brillo. Los radios crecen hacia afuera para que el halo caiga como cae de verdad,
+    denso cerca de la fuente y difuso lejos.
+  */
+  vec3 halo = vec3(0.0);
+  float wsum = 0.0;
+  /*
+    La espiral se arranca en un angulo distinto en cada pixel. Sin eso, 24 muestras
+    alrededor de una luz chica dejan 24 puntos y el halo se ve como una flor de
+    lunares en vez de un halo.
+
+    Y el radio es CHICO a proposito. La tentacion es agrandarlo para que el halo se
+    derrame mas, pero 24 muestras repartidas en un radio grande quedan lejos unas de
+    otras y el patron vuelve a verse. El derrame ancho ya lo hizo el bloom, que corre
+    antes en la cadena: acá solo hay que tenir de rojo lo que el bloom ya esparcio.
+  */
+  float jitter = hash12(uv * 311.7) * 6.2831;
+  for (int i = 0; i < 24; i++) {
+    float fi = float(i);
+    float ang = jitter + fi * 2.39996;        // angulo aureo: espiral sin patron
+    float rad = sqrt((fi + 0.5) / 24.0) * uRadius;
+    vec2 off = vec2(cos(ang), sin(ang)) * rad;
+    off.x /= uAspect.x;
+    vec3 sm = texture2D(inputBuffer, uv + off).rgb;
+    float warm = max(0.0, sm.r - max(sm.g, sm.b) * 0.80);
+    float bright = max(0.0, max(sm.r, max(sm.g, sm.b)) - 0.45);
+    float w = 1.0 / (1.0 + rad * 44.0);
+    halo += vec3(warm * bright) * w;
+    wsum += w;
+  }
+  halo /= max(wsum, 0.0001);
+
+  // el halo es rojo con una pizca de naranja, nunca blanco
+  col += halo * uHalation * vec3(1.0, 0.30, 0.17);
+
+  /*
+    Revelado.
+
+    Las sombras van hacia el verde-cian y las luces se quedan donde estan. El negro
+    nunca llega a cero: se levanta un piso minimo con tinte, que es lo que hace que
+    una foto de noche se vea a pelicula y no a render con el contraste al mango.
+  */
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float sombra = 1.0 - smoothstep(0.0, 0.30, lum);
+  col += vec3(-0.004, 0.0085, 0.003) * sombra;
+
+  /*
+    El piso de negros es un REMAPEO, no un recorte.
+
+    La primera version hacia max(col, piso) y eso aplasta: todo lo que estaba por
+    debajo del piso queda exactamente igual, del mismo color, y el detalle de esa
+    zona desaparece. En una escena que es casi toda sombra eso borro el volante
+    entero. La pelicula no recorta, comprime: el negro sube a un minimo y el resto
+    se reacomoda manteniendo las proporciones.
+  */
+  vec3 piso = vec3(0.012, 0.018, 0.016) * uLift;
+  col = piso + col * (1.0 - piso);
+
+  // un toque de contraste despues del piso, para que no quede lechoso
+  col = (col - 0.5) * 1.06 + 0.5;
+
+  // los rojos se abren, el resto queda
+  float rojo = smoothstep(0.04, 0.34, col.r - (col.g + col.b) * 0.5);
+  col.r += rojo * 0.1;
+  col.b -= rojo * 0.018;
+
+  /*
+    Grano. Se mueve cada cuadro y pesa mas en las sombras, como en la pelicula: en
+    las luces la emulsion esta saturada y el grano se disimula. Un grano parejo en
+    toda la imagen se lee a ruido de video.
+  */
+  float g = hash12(uv * uGrainScale + fract(uTime) * 713.0) - 0.5;
+  col += g * uGrain * (0.25 + sombra * 0.75);
+
+  outputColor = vec4(col, inputColor.a);
+}
+`
+
+export interface FilmOptions {
+  halation?: number
+  radius?: number
+  grain?: number
+  lift?: number
+}
+
+export class FilmEffect extends Effect {
+  constructor({ halation = 1, radius = 0.035, grain = 0.03, lift = 1 }: FilmOptions = {}) {
+    super('FilmEffect', fragmentShader, {
+      blendFunction: BlendFunction.NORMAL,
+      uniforms: new Map<string, THREE.Uniform>([
+        ['uHalation', new THREE.Uniform(halation)],
+        ['uRadius', new THREE.Uniform(radius)],
+        ['uGrain', new THREE.Uniform(grain)],
+        ['uLift', new THREE.Uniform(lift)],
+        ['uTime', new THREE.Uniform(0)],
+        ['uAspect', new THREE.Uniform(new THREE.Vector2(1.78, 1))],
+        ['uGrainScale', new THREE.Uniform(new THREE.Vector2(1280, 720))],
+      ]),
+    })
+  }
+
+  update(_r: THREE.WebGLRenderer, _b: THREE.WebGLRenderTarget, dt: number) {
+    this.uniforms.get('uTime')!.value += dt
+  }
+
+  setSize(w: number, h: number) {
+    const a = this.uniforms.get('uAspect')!.value as THREE.Vector2
+    a.set(Math.max(1, w / h), 1)
+    // el grano se ata a la resolucion real: si no, cambia de tamano con la ventana
+    const gs = this.uniforms.get('uGrainScale')!.value as THREE.Vector2
+    gs.set(w * 0.8, h * 0.8)
+  }
+
+  set halation(v: number) {
+    this.uniforms.get('uHalation')!.value = v
+  }
+}
