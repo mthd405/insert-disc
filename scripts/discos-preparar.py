@@ -62,9 +62,31 @@ LOMO_MM = 6.5
 #: a partir de donde se considera que el escaneo trae los dos lomos
 CON_LOMOS = (INLAY_ANCHO_MM / INLAY_ALTO_MM + (INLAY_ANCHO_MM - 2 * LOMO_MM) / INLAY_ALTO_MM) / 2
 
-#: el lado mas largo que se guarda. 1400 px sobre una tapa de 120 mm son 296 ppp, que
-#: es mas de lo que se llega a ver nunca: la caja en la mano ocupa 1200 px de alto.
-LADO = 1400
+#: y hasta donde. Un inlay con los dos lomos mide 1,271 de ancho sobre alto; con un
+#: margen generoso para recortes torcidos, cualquier cosa por encima de 1,45 YA NO ES
+#: un inlay: es un desplegable, una doble pagina, o el escaneo de la tapa y la
+#: contratapa juntas. Partirle el 4,33 % de cada lado a eso no da un lomo, da una
+#: tajada del dibujo.
+#:
+#: Lo encontre mirando los numeros de los diecinueve: diecisiete caen entre 1,26 y
+#: 1,29, y dos se van solos —Tercer Arco en 2,34 y el vivo de John Mayer en 1,52, que
+#: es doble—. Sin el tope, esos dos quedaban con un lomo que era un pedazo de la
+#: contratapa.
+INLAY_MAX = 1.45
+
+#: El lado mas largo de cada imagen, por lugar.
+#:
+#: No es un numero para todas, porque no todas se miran igual. La tapa y la
+#: contratapa se ven a veinte centimetros de la cara cuando agarras el disco, y ahi
+#: ocupan unos mil pixeles de alto: mas de 1024 no se llega a ver nunca. El disco se
+#: ve a traves del acrilico y girado. El lomo se ve de canto, en una franja de 6,5 mm
+#: que en pantalla son cuarenta pixeles de ancho.
+#:
+#: Y hay un segundo motivo, que es el que fija los numeros: los diecinueve discos se
+#: cargan ANTES de entrar, para que agarrar un disco no tenga tiron. Cada megabyte de
+#: mas son segundos de espera. Con estos tamanos son unos 400 kB por disco.
+LADOS = {'front': 1024, 'back': 1024, 'disc': 800, 'tray': 800, 'spine': 512}
+LADO = 1024
 
 
 def recortar_borde(im, tolerancia=14):
@@ -132,12 +154,53 @@ def tiene_marca_de_agua(im):
     return todo > 40 and med < todo * 0.18
 
 
+def paleta_de(im):
+    """Tres colores sacados de la tapa de verdad: fondo, tinta y acento.
+
+    Para que sirve: si una edicion no tiene escaneado el LOMO —pasa seguido, es la
+    parte que menos gente escanea— el lomo lo dibuja el generador de siempre, con el
+    titulo y el artista escritos. Ese generador necesita una paleta, y si se le da una
+    inventada el disco queda con un lomo de colores que no tienen nada que ver con su
+    tapa. En una fila donde los discos se eligen por el lomo, eso es peor que no tener
+    el escaneo: es informacion falsa.
+
+    Sacandola de la tapa, el lomo generado se lee como parte del mismo disco.
+
+    El metodo es tosco y alcanza: se reduce la tapa a ocho colores, se toma el mas
+    frecuente como fondo, el mas lejano a ese como tinta, y el mas saturado de los que
+    quedan como acento.
+    """
+    chica = im.convert('RGB').resize((64, 64), Image.LANCZOS)
+    q = chica.quantize(colors=8, method=Image.MEDIANCUT)
+    pal = q.getpalette()[: 8 * 3]
+    colores = [tuple(pal[i * 3 : i * 3 + 3]) for i in range(8)]
+    cuenta = q.getcolors() or []
+    cuenta.sort(reverse=True)
+    orden = [colores[i] for _, i in cuenta if i < len(colores)]
+    if not orden:
+        return None
+    fondo = orden[0]
+
+    def dist(c):
+        return sum((a - b) ** 2 for a, b in zip(c, fondo))
+
+    tinta = max(orden, key=dist)
+
+    def sat(c):
+        return max(c) - min(c)
+
+    resto = [c for c in orden if c != fondo and c != tinta] or [tinta]
+    acento = max(resto, key=sat)
+    return ['#%02x%02x%02x' % c for c in (fondo, tinta, acento)]
+
+
 def preparar(slug):
     dir_ = os.path.join(ALBUMS, slug)
     if not os.path.isdir(dir_):
         return {'error': 'sin carpeta'}
     hecho = {}
     notas = []
+    paleta = None
 
     # ---- tapa
     crudo = os.path.join(dir_, 'crudo-front.jpg')
@@ -146,7 +209,9 @@ def preparar(slug):
         if tiene_marca_de_agua(im):
             notas.append('front: parece tener marca de agua, descartada')
         else:
-            hecho['front'] = guardar(achicar(cuadrar(im)), os.path.join(dir_, 'front.jpg'))
+            tapa = achicar(cuadrar(im), LADOS['front'])
+            hecho['front'] = guardar(tapa, os.path.join(dir_, 'front.jpg'))
+            paleta = paleta_de(tapa)
     else:
         notas.append('front: no se bajo')
 
@@ -156,16 +221,19 @@ def preparar(slug):
         im = recortar_borde(Image.open(crudo))
         w, h = im.size
         prop = w / float(h)
-        if prop >= CON_LOMOS:
+        if CON_LOMOS <= prop <= INLAY_MAX:
             corte = int(round(w * (LOMO_MM / INLAY_ANCHO_MM)))
             lomo = im.crop((0, 0, corte, h))
             centro = im.crop((corte, 0, w - corte, h))
-            hecho['spine'] = guardar(achicar(lomo, 900), os.path.join(dir_, 'spine.jpg'))
-            hecho['back'] = guardar(achicar(centro), os.path.join(dir_, 'back.jpg'))
+            hecho['spine'] = guardar(achicar(lomo, LADOS['spine']), os.path.join(dir_, 'spine.jpg'))
+            hecho['back'] = guardar(achicar(centro, LADOS['back']), os.path.join(dir_, 'back.jpg'))
             notas.append('back: proporcion %.3f, trae los dos lomos' % prop)
         else:
-            hecho['back'] = guardar(achicar(im), os.path.join(dir_, 'back.jpg'))
-            notas.append('back: proporcion %.3f, sin lomos (el lomo lo pone el generador)' % prop)
+            hecho['back'] = guardar(achicar(im, LADOS['back']), os.path.join(dir_, 'back.jpg'))
+            notas.append(
+                'back: proporcion %.3f, no es un inlay con lomos; el lomo lo pone el '
+                'generador con los colores de la tapa' % prop
+            )
     else:
         notas.append('back: no se bajo')
 
@@ -173,7 +241,7 @@ def preparar(slug):
     crudo = os.path.join(dir_, 'crudo-disc.jpg')
     if os.path.exists(crudo):
         im = recortar_borde(Image.open(crudo))
-        hecho['disc'] = guardar(achicar(cuadrar(im), 1000), os.path.join(dir_, 'disc.jpg'))
+        hecho['disc'] = guardar(achicar(cuadrar(im), LADOS['disc']), os.path.join(dir_, 'disc.jpg'))
     else:
         notas.append('disc: no se bajo')
 
@@ -181,11 +249,11 @@ def preparar(slug):
     crudo = os.path.join(dir_, 'crudo-tray.jpg')
     if os.path.exists(crudo):
         im = recortar_borde(Image.open(crudo))
-        hecho['tray'] = guardar(achicar(im), os.path.join(dir_, 'tray.jpg'))
+        hecho['tray'] = guardar(achicar(im, LADOS['tray']), os.path.join(dir_, 'tray.jpg'))
     else:
         notas.append('tray: no se bajo')
 
-    return {'art': hecho, 'notas': notas}
+    return {'art': hecho, 'palette': paleta, 'notas': notas}
 
 
 def main():

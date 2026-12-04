@@ -93,8 +93,10 @@ export const DISCOS = [
     year: 1996,
     // "Los Piojos Tercer Arco full album" no devuelve nada; sin "full album", si
     buscaYT: ['Los Piojos Tercer Arco', 'Tercer Arco Los Piojos album'],
-    // en la tapa dice "Tercer Arco" y en YouTube esta cargado como "3er Arco"
+    // en la tapa dice "Tercer Arco"; en YouTube y en MusicBrainz esta cargado como
+    // "3er arco", asi que las dos busquedas necesitan el nombre de catalogo
     tituloYT: '3er Arco',
+    busca: '3er arco',
   },
   {
     slug: 'comfort-y-musica-para-volar',
@@ -108,6 +110,35 @@ export const DISCOS = [
 
 /** cuanto vale cada tipo de escaneo a la hora de elegir edicion */
 const VALOR = { Front: 8, Back: 5, Medium: 3, Tray: 2, Booklet: 1 }
+
+/*
+  ===========================================================================
+  LA RESOLUCION PUNTUA, Y TUVO QUE PUNTUAR
+  ===========================================================================
+
+  La primera version elegia la edicion mas COMPLETA y nada mas. El resultado fue una
+  fila donde siete de diecinueve discos tenian la tapa a 600 pixeles o menos —Dark
+  Side a 498, Currents a 450— y esos pixeles se ven: la tapa se mira a veinte
+  centimetros de la cara cuando agarras el disco, ocupando mil pixeles de pantalla.
+  Una tapa de 500 px ahi esta al doble de su tamaño.
+
+  El problema de fondo es que "completo" y "bien escaneado" no van juntos. Las
+  ediciones viejas que alguien se tomo el trabajo de escanear enteras suelen ser
+  escaneos viejos y chicos; las nuevas tienen una tapa enorme y nada mas.
+
+  Como se mide el tamaño sin bajar la imagen: un pedido HEAD y el Content-Length. No
+  da pixeles, da bytes, y alcanza de sobra para distinguir 500 px de 3000: son
+  cuarenta kilobytes contra cuatro megas.
+*/
+const VALOR_PESO = [
+  [2000000, 7],
+  [700000, 5],
+  [250000, 3],
+  [80000, 1],
+]
+
+/** una edicion en CD vale mas que una en otro formato */
+const VALOR_CD = 4
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -185,6 +216,35 @@ function puntuar(imagenes) {
   return { puntaje: p, tipos: [...tipos] }
 }
 
+/** cuantos bytes pesa una imagen, sin bajarla */
+async function pesar(url) {
+  const ruta = cacheRuta('peso_' + url)
+  if (fs.existsSync(ruta)) return JSON.parse(fs.readFileSync(ruta, 'utf8')).bytes
+  try {
+    await dormir(250)
+    const r = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': UA }, redirect: 'follow' })
+    const n = parseInt(r.headers.get('content-length') || '0', 10) || 0
+    fs.writeFileSync(ruta, JSON.stringify({ bytes: n }))
+    return n
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Si la edicion es en CD.
+ *
+ * Importa mas de lo que parece: la busqueda de Nevermind eligio una edicion en
+ * **slotMusic** —esas tarjetas de memoria con musica que existieron dos años— porque
+ * tenia el juego de escaneos completo. La tapa que trae es la de la tarjeta, con su
+ * blister azul y su logo, no la del disco. Arte equivocado presentado con total
+ * seguridad, que es la peor clase de error que puede tener un dato.
+ */
+function esCD(release) {
+  const medios = release.media || []
+  return medios.some((m) => /^CD/i.test(m.format || ''))
+}
+
 async function main() {
   const soloEstos = process.argv.slice(2)
   const previo = fs.existsSync(SALIDA) ? JSON.parse(fs.readFileSync(SALIDA, 'utf8')) : {}
@@ -219,12 +279,27 @@ async function main() {
         continue
       }
       if (caa.faltante || !caa.images?.length) continue
-      const { puntaje, tipos } = puntuar(caa.images)
+      const { puntaje: pTipos, tipos } = puntuar(caa.images)
+      // sin tapa no hay edicion que valga: es lo unico que no se puede suplir
+      if (!tipos.includes('Front')) continue
+
+      const tapa =
+        caa.images.find((i) => i.front) ||
+        caa.images.find((i) => (i.types || []).includes('Front'))
+      const bytes = await pesar(tapa.image)
+      const pPeso = VALOR_PESO.find(([min]) => bytes >= min)?.[1] ?? 0
+      const pCD = esCD(c) ? VALOR_CD : 0
+      const puntaje = pTipos + pPeso + pCD
+
       if (!mejor || puntaje > mejor.puntaje) {
-        mejor = { puntaje, tipos, id: c.id, release: c, images: caa.images }
-        process.stderr.write(`  ${c.id} -> ${puntaje} [${tipos.join(', ')}]\n`)
+        mejor = { puntaje, tipos, id: c.id, release: c, images: caa.images, bytes }
+        process.stderr.write(
+          `  ${c.id} -> ${puntaje} (tipos ${pTipos} + peso ${pPeso} + cd ${pCD}) ${(bytes / 1e6).toFixed(1)} MB [${tipos.join(', ')}]\n`,
+        )
       }
-      if (puntaje >= VALOR.Front + VALOR.Back + VALOR.Medium + VALOR.Tray) break
+      const TOPE =
+        VALOR.Front + VALOR.Back + VALOR.Medium + VALOR.Tray + VALOR_PESO[0][1] + VALOR_CD
+      if (puntaje >= TOPE) break
     }
 
     if (!mejor) {
@@ -244,6 +319,7 @@ async function main() {
       country: mejor.release.country || null,
       puntaje: mejor.puntaje,
       tipos: mejor.tipos,
+      bytesTapa: mejor.bytes,
       images: mejor.images.map((i) => ({
         types: i.types,
         front: i.front,

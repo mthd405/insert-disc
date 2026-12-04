@@ -563,3 +563,121 @@ canvas {
 .ambiente-slider:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px rgba(240, 237, 230, 0.35);
 }
+
+/* --------------------------------------------------- el reproductor de YouTube */
+
+/*
+  La tarjeta de "Now playing".
+
+  Vive en el HUD, que tiene `pointer-events: none` para no comerse los clics de la
+  escena, asi que acá hay que devolverselos: adentro hay un reproductor que la gente
+  tiene que poder usar. Es la regla de YouTube y ademas es lo razonable.
+
+  Va abajo a la derecha porque es la unica esquina libre: arriba a la izquierda esta
+  la linea de lo que suena, abajo al medio la pista, y abajo a la izquierda la barra
+  de ambiente.
+*/
+.yt {
+  position: absolute;
+  right: 1.6rem;
+  bottom: 1.6rem;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px solid rgba(232, 228, 220, 0.14);
+  border-radius: 6px;
+  background: rgba(10, 10, 13, 0.72);
+  backdrop-filter: blur(6px);
+  max-width: 300px;
+}
+
+.yt-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.yt-titulo {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 228, 220, 0.45);
+}
+
+.yt-min {
+  width: 1.2rem;
+  height: 1.2rem;
+  line-height: 1;
+  border: 1px solid rgba(232, 228, 220, 0.18);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.yt-min:hover {
+  color: var(--ink);
+  border-color: var(--sodio);
+}
+
+/*
+  NADA ENCIMA DEL REPRODUCTOR.
+
+  Sin `overflow: hidden` el iframe se sale de las esquinas redondeadas, y la
+  "solucion" habitual —un pseudo-elemento con la mascara por encima— seria poner algo
+  arriba del reproductor, que es justo lo que las reglas de YouTube no permiten.
+  Recortando el contenedor no hay nada apoyado sobre el video.
+*/
+.yt-marco {
+  overflow: hidden;
+  border-radius: 3px;
+  background: #000;
+}
+
+.yt-player,
+.yt-player iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+
+.yt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.yt-tema {
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.yt-meta {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  color: rgba(232, 228, 220, 0.42);
+}
+
+.yt-meta a {
+  color: rgba(232, 228, 220, 0.62);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.yt-meta a:hover {
+  color: var(--sodio);
+}
+
+.yt-aviso {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.03em;
+  color: var(--sodio);
+}

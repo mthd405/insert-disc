@@ -10,6 +10,7 @@ import { PassingTraffic } from './PassingTraffic'
 import { Medidor } from './Medidor'
 import { Precalentar } from './Precalentar'
 import { useStore } from '../state/store'
+import { precargarArte } from '../data/arte'
 import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
 import { VisorHolder } from '../cd/VisorHolder'
@@ -18,6 +19,18 @@ import { Console } from '../cd/Console'
 import { InspectView } from '../cd/InspectView'
 
 export function Scene() {
+  /*
+    El arte de los discos se pide ACA, en el primer render, y no en un efecto.
+
+    Tiene que arrancar al mismo tiempo que el modelo del auto para que la pantalla de
+    carga lo cuente: el progreso sale del gestor de carga de three, que empieza a
+    contar con el primer pedido. Pedido despues, la barra llegaria al final y la
+    escena seguiria bajando imagenes en silencio.
+
+    Es idempotente, asi que el doble montaje de React en desarrollo no lo duplica.
+  */
+  precargarArte()
+
   return (
     <>
       <DriverCamera />

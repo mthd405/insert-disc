@@ -6,6 +6,7 @@ import { antiAliasEspecular, toparBrillo, usePBR } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { surfaces, tile } from '../shaders/surfaces'
 import { albumBack, albumCover, albumSpine, discLabel, scratches } from '../shaders/textures'
+import { textura } from '../data/arte'
 
 /**
  * La caja de CD.
@@ -79,7 +80,13 @@ function materialesDelDisco(album: Album) {
   if (!m) {
     m = {
       labelMat: new THREE.MeshPhysicalMaterial({
-        map: discLabel(album.title, album.palette, !!album.burned),
+        /*
+          El sello del disco. Si la edicion lo trae escaneado va ese; si no, el
+          dibujado de siempre. Ojo que el escaneo del `Medium` viene cuadrado y con el
+          agujero del centro adentro de la imagen, que es justo lo que necesita el
+          anillo: las UV del anillo van de 0 a 1 sobre el cuadrado que lo contiene.
+        */
+        map: textura(album.arte?.disc) ?? discLabel(album.title, album.palette, !!album.burned),
         transparent: true,
         roughness: 0.46,
         metalness: 0.2,
@@ -173,32 +180,56 @@ export interface JewelCaseProps {
  */
 const ARTES = new Map<string, { cover: THREE.Texture; back: THREE.Texture; spineTex: THREE.Texture }>()
 
+/**
+ * El arte de un disco: el escaneado si lo tiene, el dibujado si no.
+ *
+ * Los dos caminos conviven PIEZA POR PIEZA y no disco por disco, y eso importa: hay
+ * ediciones que tienen tapa y contratapa escaneadas pero no el lomo, que es la parte
+ * que menos gente escanea. Ese disco usa sus dos escaneos y dibuja el lomo con los
+ * colores sacados de su propia tapa (ver `paleta_de` en scripts/discos-preparar.py),
+ * asi que el lomo generado se lee como parte del mismo disco y no como un intruso en
+ * la fila.
+ *
+ * EL LOMO ESCANEADO NO SE ROTA y el dibujado si. No es un capricho: el plano del lomo
+ * mide 8,8 x 118 mm, o sea que es alto y angosto, igual que un lomo de verdad. Un
+ * escaneo del lomo ya viene asi y entra derecho. El canvas generado, en cambio, se
+ * dibuja a lo largo —es la unica forma de escribir el titulo en horizontal— y por eso
+ * hay que darlo vuelta noventa grados.
+ */
 function artesDe(album: Album) {
   let a = ARTES.get(album.id)
   if (!a) {
-    const spine = albumSpine(album.title, album.artist, album.palette, album.wear)
-    // El lomo se dibuja a lo largo, pero su plano tiene el alto de la caja en V.
-    // Rotar la textura 90 grados es más barato que generar un canvas transpuesto.
-    const spineTex = spine.clone()
-    spineTex.center.set(0.5, 0.5)
-    spineTex.rotation = Math.PI / 2
-    spineTex.needsUpdate = true
+    const lomoReal = textura(album.arte?.spine)
+    let spineTex: THREE.Texture
+    if (lomoReal) {
+      spineTex = lomoReal
+    } else {
+      const spine = albumSpine(album.title, album.artist, album.palette, album.wear)
+      spineTex = spine.clone()
+      spineTex.center.set(0.5, 0.5)
+      spineTex.rotation = Math.PI / 2
+      spineTex.needsUpdate = true
+    }
     a = {
-      cover: albumCover(
-        album.title,
-        album.artist,
-        album.palette,
-        album.id.charCodeAt(1) * 17,
-        album.burned,
-      ),
-      back: albumBack(
-        album.title,
-        album.artist,
-        album.year,
-        album.tracks,
-        album.palette,
-        !!album.burned,
-      ),
+      cover:
+        textura(album.arte?.front) ??
+        albumCover(
+          album.title,
+          album.artist,
+          album.palette,
+          album.id.charCodeAt(1) * 17,
+          album.burned,
+        ),
+      back:
+        textura(album.arte?.back) ??
+        albumBack(
+          album.title,
+          album.artist,
+          album.year,
+          album.tracks,
+          album.palette,
+          !!album.burned,
+        ),
       spineTex,
     }
     ARTES.set(album.id, a)

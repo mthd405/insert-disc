@@ -1,12 +1,20 @@
 /**
  * Los discos de la escena.
  *
- * Todo esto es PLACEHOLDER hasta que lleguen los discos reales.
- * Para reemplazar uno:
- *   1. poner la tapa en  public/covers/<id>-front.jpg   (cuadrada, 1000x1000 o más)
- *   2. la contratapa en  public/covers/<id>-back.jpg    (opcional)
- *   3. el audio en       public/audio/<id>/<n>.mp3
- *   4. borrar `palette` — solo se usa para generar la tapa falsa
+ * Hay dos juegos y conviven a proposito:
+ *
+ *   LOS DE VERDAD, que se leen de `public/albums/albums.json` al arrancar. Cada uno
+ *   trae su arte escaneado del Cover Art Archive y sus temas, que suenan por el
+ *   reproductor embebido oficial de YouTube. Ver `docs/06-discos-y-musica.md` y las
+ *   herramientas de `scripts/discos-*`.
+ *
+ *   LOS INVENTADOS, que son los que estuvieron todo este tiempo. Quedan como red: si
+ *   el archivo no esta, o no se puede leer, o esta vacio, la escena arranca igual con
+ *   ellos. Nunca hay una fila vacia.
+ *
+ * AGREGAR UN DISCO NO TOCA CODIGO. Se corre el pipeline de `scripts/` con su entrada
+ * nueva, y aparece. Eso es lo que pide el documento y es la unica forma de que la
+ * coleccion siga creciendo sin que cada disco sea una tarea de programacion.
  *
  * Los 19 discos viven en el compartimento de la consola central, parados en fila.
  * Son 19 y no un número redondo porque es lo que entra: el hueco mide 198 mm y cada
@@ -20,6 +28,18 @@ export interface Track {
   /** duración en segundos, para la pantalla del stereo antes de que cargue el audio */
   duration: number
   src?: string
+  /** el video de YouTube que suena para este tema, si el disco es de verdad */
+  videoId?: string
+}
+
+/** las imagenes escaneadas de la edicion, ya recortadas para su lugar en la caja */
+export interface ArteAlbum {
+  front?: string
+  back?: string
+  /** la franja del lomo, cuando la edicion la trae escaneada */
+  spine?: string
+  disc?: string
+  tray?: string
 }
 
 export interface Album {
@@ -35,11 +55,22 @@ export interface Album {
   /** cuánto gastó el lomo de papel, 0 a 1 */
   wear: number
   tracks: Track[]
+
+  // --- lo que solo tienen los discos de verdad ---
+  /** el nombre de carpeta en public/albums */
+  slug?: string
+  /** el sello de la edicion que se uso */
+  label?: string | null
+  /** la edicion en MusicBrainz de donde salio el arte */
+  mbid?: string
+  arte?: ArteAlbum
+  artSource?: string
+  youtube?: { playlistId: string; channel: string | null }
 }
 
 const t = (title: string, duration: number): Track => ({ title, duration })
 
-export const ALBUMS: Album[] = [
+const FICTICIOS: Album[] = [
   {
     id: 'a01',
     title: 'Luz de Sodio',
@@ -234,6 +265,101 @@ export const ALBUMS: Album[] = [
     tracks: [t('Último verano', 256), t('Balneario', 212), t('Fogón', 243), t('Marzo', 198)],
   },
 ]
+
+/*
+  ===========================================================================
+  `ALBUMS` ES UN `let` Y ESO ES A PROPOSITO
+  ===========================================================================
+
+  Los discos de verdad llegan por red, y la escena entera —la fila del apoyabrazos,
+  el display de la radio, los creditos— ya los pide como un arreglo sincronico. Las
+  dos formas de resolver eso eran meter el arreglo en un contexto de React y tocar los
+  quince lugares que lo usan, o reemplazar el arreglo antes de que se dibuje nada.
+
+  La segunda es mejor acá por un motivo que no es la pereza: `cargarAlbumsReales` corre
+  en `main.tsx` ANTES del primer render, asi que no existe un momento en que algo haya
+  leido la lista vieja. Un contexto de React daria exactamente el mismo resultado con
+  mas piezas, y ademas haria que un dato que no cambia nunca durante la sesion parezca
+  que cambia.
+
+  Los modulos de ES exportan enlaces vivos, no copias: quien hace `import { ALBUMS }`
+  ve el arreglo nuevo. Lo unico que hay que cuidar es no leerlo en el cuerpo de un
+  modulo, porque eso si corre antes. Pasaba en `Precalentar.tsx` y esta arreglado ahi.
+*/
+export let ALBUMS: Album[] = FICTICIOS
+
+/** ¿la fila es de discos de verdad? Lo miran los creditos y la tarjeta del reproductor. */
+export let HAY_DISCOS_REALES = false
+
+interface AlbumJSON {
+  slug: string
+  title: string
+  artist: string
+  year: number
+  label: string | null
+  mbid: string
+  art: Record<string, string>
+  palette: [string, string, string] | null
+  artSource: string
+  youtube: { playlistId: string; channel: string | null }
+  tracks: { n: number; title: string; videoId: string; duration: string; seconds: number }[]
+}
+
+const PALETA_NEUTRA: [string, string, string] = ['#17171c', '#e8e4dc', '#9aa0a8']
+
+/**
+ * Lee los discos de verdad. Se llama una vez, antes del primer render.
+ *
+ * Si algo falla —no hay archivo, no hay red, el JSON esta roto, la lista vino
+ * vacia— devuelve false y la escena sigue con los inventados. Es a proposito que no
+ * tire: que un proyecto no abra porque no pudo leer un archivo de datos opcional es
+ * peor que mostrar discos de mentira.
+ */
+export async function cargarAlbumsReales(): Promise<boolean> {
+  try {
+    const r = await fetch('/albums/albums.json', { cache: 'no-cache' })
+    if (!r.ok) return false
+    const crudo = (await r.json()) as AlbumJSON[]
+    if (!Array.isArray(crudo) || crudo.length === 0) return false
+
+    ALBUMS = crudo.map((a) => ({
+      id: a.slug,
+      slug: a.slug,
+      title: a.title,
+      artist: a.artist,
+      year: a.year,
+      label: a.label,
+      mbid: a.mbid,
+      where: 'console' as const,
+      palette: a.palette ?? PALETA_NEUTRA,
+      /*
+        El desgaste del lomo sale del slug y no de un sorteo: tiene que ser el MISMO
+        en cada carga, porque si no el mismo disco se ve distinto cada vez que entras
+        y la coleccion deja de sentirse tuya. Es la cuenta mas barata que da un numero
+        estable a partir de un texto.
+      */
+      wear: ((a.slug.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 70) / 100),
+      arte: {
+        front: a.art.front && `/albums/${a.slug}/${a.art.front}`,
+        back: a.art.back && `/albums/${a.slug}/${a.art.back}`,
+        spine: a.art.spine && `/albums/${a.slug}/${a.art.spine}`,
+        disc: a.art.disc && `/albums/${a.slug}/${a.art.disc}`,
+        tray: a.art.tray && `/albums/${a.slug}/${a.art.tray}`,
+      },
+      artSource: a.artSource,
+      youtube: a.youtube,
+      tracks: a.tracks.map((t) => ({
+        title: t.title,
+        duration: t.seconds,
+        videoId: t.videoId,
+      })),
+    }))
+    HAY_DISCOS_REALES = true
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const albumById = (id: string | null): Album | null =>
   id ? (ALBUMS.find((a) => a.id === id) ?? null) : null

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
 import { audio } from '../audio/AudioEngine'
+import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
 
 /**
  * La interfaz es lo más chica posible a propósito. Todo lo que se puede hacer con el objeto
@@ -18,6 +19,8 @@ export function Hud() {
   const started = useStore((s) => s.started)
   const view = useStore((s) => s.view)
   const foco = useStore((s) => s.foco)
+  // deja bajado el script del reproductor antes de que haga falta
+  usePrecargaYouTube()
 
   // en desarrollo, el store queda a mano en la consola del navegador para poder
   // llevar la escena a cualquier estado sin tener que buscar el objeto con el mouse
@@ -135,6 +138,13 @@ export function Hud() {
           </div>
         </div>
       )}
+
+      {/*
+        El reproductor de YouTube, abajo a la derecha. Solo aparece con un disco de
+        verdad puesto; con los discos inventados no hay nada que reproducir y la
+        tarjeta no se monta. Ver ui/NowPlaying.tsx para por que se VE.
+      */}
+      <NowPlaying />
 
       <CartelDelCursor />
 

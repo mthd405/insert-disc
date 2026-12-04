@@ -1,0 +1,34 @@
+{
+  "tercer-arco": {
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#35311c",
+      "#0d0d09",
+      "#3c371f"
+    ],
+    "notas": [
+      "back: proporcion 2.340, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+    ]
+  },
+  "where-the-light-is": {
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#100c08",
+      "#a1948c",
+      "#403731"
+    ],
+    "notas": [
+      "back: proporcion 1.518, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa",
+      "tray: no se bajo"
+    ]
+  }
+}

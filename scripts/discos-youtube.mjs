@@ -210,8 +210,7 @@ async function main() {
         const delArtista = !!can && (can.includes(art) || art.includes(can))
         const puntaje = (exacto ? 4 : contiene ? 1 : 0) + (delArtista ? 3 : 0)
         process.stderr.write(
-          `  ${id} "${pl.titulo}" (${pl.canal}) ${pl.tracks.length} temas -> ${puntaje}
-`,
+          `  ${id} "${pl.titulo}" (${pl.canal}) ${pl.tracks.length} temas -> ${puntaje}\n`,
         )
         if (!contiene || pl.tracks.length === 0) continue
         if (

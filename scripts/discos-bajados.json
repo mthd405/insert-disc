@@ -1,0 +1,401 @@
+{
+  "the-dark-side-of-the-moon": {
+    "mbid": "8d17f5db-b9d0-4e35-9a06-9e1bffebc5be",
+    "tiene": {
+      "front": {
+        "id": 31474374042,
+        "url": "http://coverartarchive.org/release/8d17f5db-b9d0-4e35-9a06-9e1bffebc5be/31474374042.jpg"
+      },
+      "back": {
+        "id": 31474375145,
+        "url": "http://coverartarchive.org/release/8d17f5db-b9d0-4e35-9a06-9e1bffebc5be/31474375145.jpg"
+      },
+      "disc": {
+        "id": 31474376000,
+        "url": "http://coverartarchive.org/release/8d17f5db-b9d0-4e35-9a06-9e1bffebc5be/31474376000.jpg"
+      },
+      "tray": {
+        "id": 31474376000,
+        "url": "http://coverartarchive.org/release/8d17f5db-b9d0-4e35-9a06-9e1bffebc5be/31474376000.jpg"
+      }
+    },
+    "falta": []
+  },
+  "in-rainbows": {
+    "mbid": "2ea2402a-1c7a-4d11-a250-afdf7067d81a",
+    "tiene": {
+      "front": {
+        "id": 43802802328,
+        "url": "https://coverartarchive.org/release/2ea2402a-1c7a-4d11-a250-afdf7067d81a/43802802328.jpg"
+      },
+      "back": {
+        "id": 35796292279,
+        "url": "https://coverartarchive.org/release/2ea2402a-1c7a-4d11-a250-afdf7067d81a/35796292279.jpg"
+      },
+      "disc": {
+        "id": 43802922196,
+        "url": "https://coverartarchive.org/release/2ea2402a-1c7a-4d11-a250-afdf7067d81a/43802922196.jpg"
+      },
+      "tray": {
+        "id": 43802805165,
+        "url": "https://coverartarchive.org/release/2ea2402a-1c7a-4d11-a250-afdf7067d81a/43802805165.jpg"
+      }
+    },
+    "falta": []
+  },
+  "oktubre": {
+    "mbid": "2afdb85c-738c-4a68-9d46-ffe32c138002",
+    "tiene": {
+      "front": {
+        "id": 22424315483,
+        "url": "http://coverartarchive.org/release/2afdb85c-738c-4a68-9d46-ffe32c138002/22424315483.jpg"
+      },
+      "back": {
+        "id": 22424320229,
+        "url": "http://coverartarchive.org/release/2afdb85c-738c-4a68-9d46-ffe32c138002/22424320229.jpg"
+      }
+    },
+    "falta": [
+      "disc",
+      "tray"
+    ]
+  },
+  "clics-modernos": {
+    "mbid": "f6571e61-db6d-489f-9ebf-eae5ba59e0d0",
+    "tiene": {
+      "front": {
+        "id": 43708928710,
+        "url": "https://coverartarchive.org/release/f6571e61-db6d-489f-9ebf-eae5ba59e0d0/43708928710.png"
+      },
+      "back": {
+        "id": 43708929795,
+        "url": "https://coverartarchive.org/release/f6571e61-db6d-489f-9ebf-eae5ba59e0d0/43708929795.png"
+      },
+      "disc": {
+        "id": 43708933193,
+        "url": "https://coverartarchive.org/release/f6571e61-db6d-489f-9ebf-eae5ba59e0d0/43708933193.png"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "cancion-animal": {
+    "mbid": "43500162-0628-431f-90e4-8417eec3b6b5",
+    "tiene": {
+      "front": {
+        "id": 43315476126,
+        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315476126.jpg"
+      },
+      "back": {
+        "id": 43315477124,
+        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315477124.jpg"
+      },
+      "disc": {
+        "id": 43315477574,
+        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315477574.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "amor-amarillo": {
+    "mbid": "931e4737-f1a6-46dd-87ba-6bc1580837cc",
+    "tiene": {
+      "front": {
+        "id": 17519261070,
+        "url": "http://coverartarchive.org/release/931e4737-f1a6-46dd-87ba-6bc1580837cc/17519261070.jpg"
+      },
+      "back": {
+        "id": 17519264883,
+        "url": "http://coverartarchive.org/release/931e4737-f1a6-46dd-87ba-6bc1580837cc/17519264883.jpg"
+      },
+      "disc": {
+        "id": 17519266481,
+        "url": "http://coverartarchive.org/release/931e4737-f1a6-46dd-87ba-6bc1580837cc/17519266481.jpg"
+      },
+      "tray": {
+        "id": 17519263452,
+        "url": "http://coverartarchive.org/release/931e4737-f1a6-46dd-87ba-6bc1580837cc/17519263452.jpg"
+      }
+    },
+    "falta": []
+  },
+  "ten": {
+    "mbid": "ead8be7c-5252-4f86-9cad-b7c98aef226d",
+    "tiene": {
+      "front": {
+        "id": 31844905357,
+        "url": "http://coverartarchive.org/release/ead8be7c-5252-4f86-9cad-b7c98aef226d/31844905357.jpg"
+      },
+      "back": {
+        "id": 31844905955,
+        "url": "http://coverartarchive.org/release/ead8be7c-5252-4f86-9cad-b7c98aef226d/31844905955.jpg"
+      },
+      "disc": {
+        "id": 31844906506,
+        "url": "http://coverartarchive.org/release/ead8be7c-5252-4f86-9cad-b7c98aef226d/31844906506.jpg"
+      },
+      "tray": {
+        "id": 31844905955,
+        "url": "http://coverartarchive.org/release/ead8be7c-5252-4f86-9cad-b7c98aef226d/31844905955.jpg"
+      }
+    },
+    "falta": []
+  },
+  "currents": {
+    "mbid": "f942ccca-07a9-45cd-8981-a0ad8f0dc788",
+    "tiene": {
+      "front": {
+        "id": 11436206456,
+        "url": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/11436206456.jpg"
+      },
+      "back": {
+        "id": 11436208670,
+        "url": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/11436208670.jpg"
+      },
+      "disc": {
+        "id": 39209797239,
+        "url": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/39209797239.jpg"
+      },
+      "tray": {
+        "id": 39209805608,
+        "url": "https://coverartarchive.org/release/f942ccca-07a9-45cd-8981-a0ad8f0dc788/39209805608.jpg"
+      }
+    },
+    "falta": []
+  },
+  "off-the-wall": {
+    "mbid": "8db58db2-ef99-33d7-9d40-ce955e7e1f7e",
+    "tiene": {
+      "front": {
+        "id": 43746280139,
+        "url": "https://coverartarchive.org/release/8db58db2-ef99-33d7-9d40-ce955e7e1f7e/43746280139.png"
+      },
+      "back": {
+        "id": 43746306454,
+        "url": "https://coverartarchive.org/release/8db58db2-ef99-33d7-9d40-ce955e7e1f7e/43746306454.png"
+      },
+      "disc": {
+        "id": 43746302269,
+        "url": "https://coverartarchive.org/release/8db58db2-ef99-33d7-9d40-ce955e7e1f7e/43746302269.png"
+      },
+      "tray": {
+        "id": 43746304896,
+        "url": "https://coverartarchive.org/release/8db58db2-ef99-33d7-9d40-ce955e7e1f7e/43746304896.png"
+      }
+    },
+    "falta": []
+  },
+  "sticky-fingers": {
+    "mbid": "646a6b74-4bb5-4b12-9cf3-060caccc3879",
+    "tiene": {
+      "front": {
+        "id": "9793377442",
+        "url": "http://coverartarchive.org/release/646a6b74-4bb5-4b12-9cf3-060caccc3879/9793377442.jpg"
+      },
+      "back": {
+        "id": "9793382675",
+        "url": "http://coverartarchive.org/release/646a6b74-4bb5-4b12-9cf3-060caccc3879/9793382675.jpg"
+      },
+      "disc": {
+        "id": "9793381520",
+        "url": "http://coverartarchive.org/release/646a6b74-4bb5-4b12-9cf3-060caccc3879/9793381520.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "dire-straits": {
+    "mbid": "f13f0821-3a9a-4b9a-a471-da106e243063",
+    "tiene": {
+      "front": {
+        "id": 24721954437,
+        "url": "http://coverartarchive.org/release/f13f0821-3a9a-4b9a-a471-da106e243063/24721954437.jpg"
+      },
+      "back": {
+        "id": 24721955113,
+        "url": "http://coverartarchive.org/release/f13f0821-3a9a-4b9a-a471-da106e243063/24721955113.jpg"
+      },
+      "disc": {
+        "id": 24433637289,
+        "url": "http://coverartarchive.org/release/f13f0821-3a9a-4b9a-a471-da106e243063/24433637289.png"
+      },
+      "tray": {
+        "id": 28749654623,
+        "url": "http://coverartarchive.org/release/f13f0821-3a9a-4b9a-a471-da106e243063/28749654623.jpg"
+      }
+    },
+    "falta": []
+  },
+  "led-zeppelin-iv": {
+    "mbid": "2a73b5f2-f680-4c3b-902f-7e395dece103",
+    "tiene": {
+      "front": {
+        "id": 11436695641,
+        "url": "https://coverartarchive.org/release/2a73b5f2-f680-4c3b-902f-7e395dece103/11436695641.jpg"
+      },
+      "back": {
+        "id": 28214568334,
+        "url": "https://coverartarchive.org/release/2a73b5f2-f680-4c3b-902f-7e395dece103/28214568334.jpg"
+      },
+      "disc": {
+        "id": 28214569712,
+        "url": "https://coverartarchive.org/release/2a73b5f2-f680-4c3b-902f-7e395dece103/28214569712.jpg"
+      },
+      "tray": {
+        "id": 28214569172,
+        "url": "https://coverartarchive.org/release/2a73b5f2-f680-4c3b-902f-7e395dece103/28214569172.jpg"
+      }
+    },
+    "falta": []
+  },
+  "rumours": {
+    "mbid": "1f44d1cf-185d-493b-a98e-20651aff7900",
+    "tiene": {
+      "front": {
+        "id": 20977965895,
+        "url": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977965895.jpg"
+      },
+      "back": {
+        "id": 20977967967,
+        "url": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20977967967.jpg"
+      },
+      "disc": {
+        "id": 20978066441,
+        "url": "http://coverartarchive.org/release/1f44d1cf-185d-493b-a98e-20651aff7900/20978066441.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "nevermind": {
+    "mbid": "c31c0754-3f52-427f-8708-5a84c485ec32",
+    "tiene": {
+      "front": {
+        "id": 35467797449,
+        "url": "http://coverartarchive.org/release/c31c0754-3f52-427f-8708-5a84c485ec32/35467797449.jpg"
+      },
+      "back": {
+        "id": 35467798206,
+        "url": "http://coverartarchive.org/release/c31c0754-3f52-427f-8708-5a84c485ec32/35467798206.jpg"
+      },
+      "disc": {
+        "id": 35467799167,
+        "url": "http://coverartarchive.org/release/c31c0754-3f52-427f-8708-5a84c485ec32/35467799167.jpg"
+      },
+      "tray": {
+        "id": 35467798890,
+        "url": "http://coverartarchive.org/release/c31c0754-3f52-427f-8708-5a84c485ec32/35467798890.jpg"
+      }
+    },
+    "falta": []
+  },
+  "where-the-light-is": {
+    "mbid": "035972fd-2ec3-44eb-9ba6-e229fd5d9195",
+    "tiene": {
+      "front": {
+        "id": 31669288547,
+        "url": "http://coverartarchive.org/release/035972fd-2ec3-44eb-9ba6-e229fd5d9195/31669288547.jpg"
+      },
+      "back": {
+        "id": 31669291557,
+        "url": "http://coverartarchive.org/release/035972fd-2ec3-44eb-9ba6-e229fd5d9195/31669291557.jpg"
+      },
+      "disc": {
+        "id": 31669308138,
+        "url": "http://coverartarchive.org/release/035972fd-2ec3-44eb-9ba6-e229fd5d9195/31669308138.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "paranoid": {
+    "mbid": "b3b30172-7dc3-3000-b83f-fb8fe6103079",
+    "tiene": {
+      "front": {
+        "id": 2630552336,
+        "url": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630552336.jpg"
+      },
+      "back": {
+        "id": 2630562454,
+        "url": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630562454.jpg"
+      },
+      "disc": {
+        "id": 2630609873,
+        "url": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630609873.jpg"
+      },
+      "tray": {
+        "id": 2630573662,
+        "url": "http://coverartarchive.org/release/b3b30172-7dc3-3000-b83f-fb8fe6103079/2630573662.jpg"
+      }
+    },
+    "falta": []
+  },
+  "tercer-arco": {
+    "mbid": "c242c2ac-e533-4276-830f-26b73477391c",
+    "tiene": {
+      "front": {
+        "id": 43775753481,
+        "url": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775753481.jpg"
+      },
+      "back": {
+        "id": 43775754096,
+        "url": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775754096.jpg"
+      },
+      "disc": {
+        "id": 43775758350,
+        "url": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775758350.jpg"
+      },
+      "tray": {
+        "id": 43775755120,
+        "url": "https://coverartarchive.org/release/c242c2ac-e533-4276-830f-26b73477391c/43775755120.jpg"
+      }
+    },
+    "falta": []
+  },
+  "comfort-y-musica-para-volar": {
+    "mbid": "41c24948-7ced-47b3-b519-88bb12537782",
+    "tiene": {
+      "front": {
+        "id": 11560853567,
+        "url": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560853567.jpg"
+      },
+      "back": {
+        "id": 986940346,
+        "url": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/986940346.jpg"
+      },
+      "disc": {
+        "id": 11560860964,
+        "url": "https://coverartarchive.org/release/41c24948-7ced-47b3-b519-88bb12537782/11560860964.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  },
+  "favourite-worst-nightmare": {
+    "mbid": "0f370d8c-3300-4dd5-98cf-b8ff3c092d2e",
+    "tiene": {
+      "front": {
+        "id": 18419213992,
+        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992.jpg"
+      },
+      "back": {
+        "id": 18419222225,
+        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225.jpg"
+      },
+      "disc": {
+        "id": 18419221775,
+        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775.jpg"
+      }
+    },
+    "falta": [
+      "tray"
+    ]
+  }
+}

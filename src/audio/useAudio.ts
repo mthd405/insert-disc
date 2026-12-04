@@ -87,6 +87,20 @@ export function useAudio() {
       const track = album?.tracks[s.trackIndex]
       if (!track) return
 
+      /*
+        CON UN DISCO DE VERDAD, EL RELOJ NO ES ESTE.
+
+        Lo lleva el reproductor de YouTube (ver audio/useYouTube.ts), que sabe donde
+        va el tema de verdad, y es lo que pide el documento: el display muestra lo que
+        dice el reproductor, no un numero que sube solo. Si los dos escribieran
+        `elapsed` se pisarian doscientas veces por segundo, y peor: este de aca
+        llamaria a `next()` al llegar a la duracion de la tabla, que puede no ser la
+        del video, cortando el tema antes de que termine.
+
+        Este reloj se queda para los discos inventados, que no tienen con que sonar.
+      */
+      if (album.youtube) return
+
       const t = audio.hasAudio ? audio.currentTime : s.elapsed + dt
       if (t >= track.duration) s.next()
       else s.setElapsed(t)

@@ -75,7 +75,18 @@ import { ALBUMS, useStore } from '../state/store'
   guantera y la visera no pueden estar abiertas a la vez, y cada una tiene su propia
   fila de cajas.
 */
-const PASOS: Record<string, unknown>[] = [
+/*
+  ES UNA FUNCION Y NO UNA CONSTANTE, Y LA RAZON ES EL ORDEN DE ARRANQUE.
+
+  Adentro hay `ALBUMS[0].id`. `ALBUMS` ahora se reemplaza con los discos de verdad
+  cuando llegan (ver data/albums.ts), y el cuerpo de un modulo corre al importarlo,
+  o sea ANTES de eso. Escrito como constante, el precalentado se armaba con el id de
+  un disco inventado, que despues no existe: se precalentaban los materiales de una
+  tapa que nadie iba a ver y faltaba precalentar la de verdad.
+
+  Llamandola cuando hace falta, lee la lista que de verdad va a usar la escena.
+*/
+const pasos = (): Record<string, unknown>[] => [
   {
     // el apoyabrazos abierto, con un disco resaltado (el hover tiene su variante)
     consoleOpen: true,
@@ -163,6 +174,8 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
   const camera = useThree((s) => s.camera)
 
   useEffect(() => {
+    // la tabla de estados se arma ACA, cuando la lista de discos ya es la definitiva
+    const PASOS = pasos()
     /*
       UNA SOLA VEZ POR CARGA, y no una por montaje.
 
