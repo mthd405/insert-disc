@@ -2,7 +2,78 @@
 
 ## Ronda 10 — docs/05-correcciones.md
 
-En curso. Va punto por punto, con la captura y la medicion de cada uno.
+Diez commits, uno por punto. **Antes: `capturas/R4-antes-cabina.jpg`. Despues:
+`capturas/R4-despues-cabina.jpg`.** La vara sigue siendo `capturas/R0-cycles-cabina.png`.
+
+### LA RUTA QUE PEDISTE PRIMERO
+
+**`blender/radio_base.blend`**, generado por `blender -b -P blender/radio_base.py`.
+Detalle completo abajo, en D1.
+
+### Que se resolvio, por bloque
+
+| | |
+|---|---|
+| **A** pantalla de carga | Hecho. El relleno no se congela: medido en dos corridas, todos los deltas positivos. |
+| **B** luz y lectura del auto | Hecho en lo de fondo. Queda la curva de arriba del tablero dos pasos por debajo de R0. |
+| **C** gotas | Criterio cumplido: 89,9 % entre 2 y 6 px. **El azulejo de Blender (C1) no esta hecho**, y es una decision explicada. |
+| **D1** radio_base.blend | Hecho. |
+| **D3** enchufe para radio.glb | Hecho y esperando el archivo. |
+| **E1** la tapa primero | Hecho. |
+| **E2** el disco pegado al mouse | Hecho y probado en los cinco caminos de cancelacion. |
+| **E3** hover de contorno | Hecho. |
+| **F1** techo del brillo del CD | Hecho. La verificacion automatica quedo a medio camino. |
+| **F2** camara a la radio | Hecho: del 21 % al 32 % del ancho. |
+| **G** controles de sonido | Hecho. |
+
+### La conclusion de la ronda
+
+Si la ronda pasada fue "nadie habia puesto los numeros en la misma escala", esta fue
+**"nadie habia comprobado que el instrumento midiera lo que decia medir"**. Casi todos
+los puntos empezaron con una medicion que resulto estar midiendo otra cosa:
+
+- Las gotas de 34 px no eran gotas: eran los faroles de la calle desenfocados al otro
+  lado del vidrio. El detector media contraste, no agua.
+- La cabina no estaba oscura: estaba **sin fuente** de un lado, y los numeros lo
+  gritaban —el volante a medio paso de R0 y la puerta a once—. Un problema de
+  exposicion es parejo; ese no lo era.
+- El reflejo del CD medido con una caja de pantalla incluia la calle; medido por
+  diferencia incluia la calle colandose por un acrilico transparente; medido con dos
+  capturas incluia la lluvia moviendose entre una y otra.
+- Dos corridas del mismo ajuste de brillo daban 25 y 287 pixeles recortados, porque el
+  barrido arrancaba donde habia quedado el anterior.
+- Y un test de cancelacion de arrastre dio los cinco casos en rojo porque habia corrido
+  con los manejadores ya desmontados.
+
+De ahi salieron las herramientas que ahora estan en el repo y que son la mitad del
+trabajo de esta ronda: `?medir=1` (conservar el buffer de dibujo para medir adentro de
+la pagina a resolucion real), `?gotas=1` (dibujar la mascara de agua sola), `?quieto=1`
+(congelar el trafico), `window.__store`, `window.__rotInspect`, `window.__bajoElPuntero`
+(preguntarle al RAYO que hay bajo un punto, no al pixel) y la mascara de silueta de
+`scene/HoverMask.tsx`, que nacio para el hover y sirve para medir.
+
+Y una correccion de fondo que explica varias rondas de ajustes a ciegas: **la web
+estaba en ACES y la vara se rinde con AgX.** El pie de ACES es mucho mas duro, y esta
+escena vive entera ahi abajo. Como la cabina salia negra se subian las luces; como las
+luces subidas quemaban lo poco que llegaba se bajaba el horneado; y asi, ronda tras
+ronda, calibrando contra una curva que no era la de la vara.
+
+### Lo que queda sin resolver
+
+1. **El azulejo de gotas de Blender (C1).** No esta hecho. C2 ya estaba cumplido, C3 y
+   C4 se cumplen sin el, y lo que aportaria es la FORMA de la gota —una gota de verdad
+   no es un circulo— que ya no es lo que se ve. Queda propuesto.
+2. **La curva de arriba del tablero, dos pasos por debajo de R0.** Es la unica zona que
+   no entro en rango y no se arregla con los dos controles que hay: sube con el
+   lightmap junto con todo lo demas.
+3. **La verificacion automatica del brillo del CD.** El techo esta puesto y probado,
+   pero no deje corriendo un "cero pixeles recortados en los 360 grados de los dos
+   ejes". El instrumento para hacerla bien quedo escrito a medias.
+4. **La doble contabilidad de las luces de area.** Su difusa esta horneada y encima
+   estan vivas. Bajarlas empeoro la medicion, asi que se acepta a sabiendas.
+5. Lo de siempre, que no es de esta ronda: los discos reales los traes vos, el fondo de
+   ciudad definitivo sigue pendiente, y la fluidez no se puede juzgar desde aca.
+
 
 ### D1 — `blender/radio_base.blend`
 
