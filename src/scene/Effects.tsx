@@ -190,10 +190,15 @@ export function Effects() {
         scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 1.15 : 0.12}
       />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {/*
+        La aberración cromática va baja y solo en los bordes. Es un desplazamiento
+        radial de los canales: pasado cierto punto deja de leerse como lente y
+        empieza a leerse como arrastre, que es justo lo que no queremos.
+      */}
       <ChromaticAberration
-        offset={new THREE.Vector2(0.0007, 0.0007)}
+        offset={new THREE.Vector2(0.00045, 0.00045)}
         radialModulation
-        modulationOffset={0.42}
+        modulationOffset={0.55}
         blendFunction={BlendFunction.NORMAL}
       />
       {/*

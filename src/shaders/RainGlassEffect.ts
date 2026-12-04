@@ -193,19 +193,38 @@ vec4 topmost(vec4 a, vec4 b){
   return b.z > a.z ? b : a;
 }
 
-/* bruma del agua sobre el vidrio: una cruz de 9 tomas, suficiente a esta escala */
+float hash12(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+/*
+  Bruma del agua sobre el vidrio.
+
+  Antes esto era una cruz de nueve tomas, y funcionaba bien para la bruma corta. Pero
+  la dispersion usa la misma funcion con un radio de diecinueve pixeles, y ahi nueve
+  tomas quedan tan separadas que cada luz deja OCHO FANTASMAS en cruz en vez de un
+  halo. A simple vista eso se lee como arrastre de movimiento, aunque no haya ningun
+  motion blur en la cadena: es puro error de muestreo.
+
+  La solucion es la misma que ya habia usado para el halo: catorce tomas en espiral
+  de angulo aureo, con el arranque rotado un angulo distinto en cada pixel. Rotar el
+  patron convierte el error en ruido, y el ruido a esta escala es invisible — ademas
+  de ser lo que hace el grano dos pasos mas adelante.
+*/
 vec3 haze(vec2 uv, float radius){
-  vec3 c = texture2D(inputBuffer, uv).rgb * 0.26;
-  vec2 e = uTexel * radius;
-  c += texture2D(inputBuffer, uv + vec2( e.x, 0.0)).rgb * 0.115;
-  c += texture2D(inputBuffer, uv + vec2(-e.x, 0.0)).rgb * 0.115;
-  c += texture2D(inputBuffer, uv + vec2(0.0,  e.y)).rgb * 0.115;
-  c += texture2D(inputBuffer, uv + vec2(0.0, -e.y)).rgb * 0.115;
-  c += texture2D(inputBuffer, uv + e * 0.72).rgb * 0.0725;
-  c += texture2D(inputBuffer, uv - e * 0.72).rgb * 0.0725;
-  c += texture2D(inputBuffer, uv + vec2(e.x, -e.y) * 0.72).rgb * 0.0725;
-  c += texture2D(inputBuffer, uv + vec2(-e.x, e.y) * 0.72).rgb * 0.0725;
-  return c;
+  vec3 c = vec3(0.0);
+  float jitter = hash12(uv * 311.7) * 6.2831;
+  for (int i = 0; i < 14; i++) {
+    float fi = float(i);
+    float ang = jitter + fi * 2.39996;
+    // raiz cuadrada: reparte las tomas por AREA y no por radio, que si no se
+    // amontonan todas cerca del centro y el borde del desenfoque queda sucio
+    float rad = sqrt((fi + 0.5) / 14.0) * radius;
+    c += texture2D(inputBuffer, uv + vec2(cos(ang), sin(ang)) * rad * uTexel).rgb;
+  }
+  return c / 14.0;
 }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor){

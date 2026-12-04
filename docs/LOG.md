@@ -432,3 +432,28 @@ milímetro y milímetro y medio, que es lo que mide una gota en un parabrisas. A
 densidad estaba atada al ancho de la pantalla, así que cambiaba de tamaño al
 redimensionar la ventana. Ocho capas de gotas quietas y dos de gotas que corren, todas
 sobre el vidrio. El limpiaparabrisas también barre en coordenadas de vidrio.
+
+---
+
+## Ronda 7 — lo que parecía motion blur
+`A0-sin-fantasmas.jpg`
+
+No había ningún motion blur en la cadena. Era **error de muestreo**.
+
+La bruma del vidrio estaba hecha con una cruz de nueve tomas, que funciona bien para un
+radio corto. Pero la dispersión usa la misma función con un radio de diecinueve
+píxeles, y ahí nueve tomas quedan tan separadas que cada luz deja **ocho fantasmas en
+cruz** en vez de un halo. A simple vista eso se lee como arrastre de movimiento.
+
+La solución es la misma que ya había usado para el halation: catorce tomas en espiral
+de ángulo áureo, con el arranque rotado un ángulo distinto en cada píxel. Rotar el
+patrón convierte el error estructurado en ruido, y el ruido a esta escala es invisible.
+Las tomas se reparten por raíz cuadrada para que queden distribuidas por ÁREA y no por
+radio: si no, se amontonan cerca del centro y el borde del desenfoque queda sucio.
+
+De paso bajé la aberración cromática. Es un desplazamiento radial de los canales, y
+pasada cierta intensidad deja de leerse como lente y empieza a leerse como arrastre.
+
+Y bajé el peso del grano en las sombras. En película el grano se ve más ahí, pero sobre
+una superficie oscura y lisa —el apoyabrazos, la tapa de la consola— un grano muy
+cargado deja de leerse como emulsión y pasa a leerse como ruido de sensor.

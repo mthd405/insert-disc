@@ -140,7 +140,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     toda la imagen se lee a ruido de video.
   */
   float g = hash12(uv * uGrainScale + fract(uTime) * 713.0) - 0.5;
-  col += g * uGrain * (0.25 + sombra * 0.75);
+  // El peso hacia las sombras baja de 0.75 a 0.45. En pelicula el grano se ve mas
+  // en las sombras, si, pero sobre una superficie oscura y lisa —el apoyabrazos, la
+  // tapa de la consola— un grano muy cargado deja de leerse como emulsion y pasa a
+  // leerse como ruido de sensor.
+  col += g * uGrain * (0.3 + sombra * 0.45);
 
   outputColor = vec4(col, inputColor.a);
 }
