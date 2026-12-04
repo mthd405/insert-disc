@@ -46,7 +46,17 @@ export function Gauges() {
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime
     const k = 1 - Math.pow(0.02, dt)
-    lit.current += ((power ? 1 : 0.42) - lit.current) * k
+    /*
+      Los relojes estan prendidos SIEMPRE, no cuando prendes el equipo.
+
+      Eran dos cosas distintas confundidas en una: `power` es el equipo de musica, y
+      la luz del instrumental depende del contacto, que esta puesto —el motor esta al
+      ralenti, es la premisa de la escena—. Con el equipo apagado el tablero quedaba
+      casi a oscuras y el auto se leia a auto estacionado y muerto. Prender el equipo
+      ahora solo agrega un poco mas de brillo, como cuando sube la carga del
+      alternador.
+    */
+    lit.current += ((power ? 1 : 0.82) - lit.current) * k
 
     /*
       El motor está al ralentí: la aguja del cuentavueltas no está quieta, tiembla
@@ -59,9 +69,11 @@ export function Gauges() {
     }
     if (speed.current) speed.current.rotation.z = angleFor(0, 260)
 
-    const g = 0.012 * lit.current
+    const g = 0.016 * lit.current
     if (glow.current) glow.current.intensity = g
-    const o = 0.06 + lit.current * 0.3
+    // la esfera sube de 0.36 a 0.52 como maximo: en la referencia el velocimetro se
+    // LEE —se distinguen los numeros— sin ser lo mas brillante del cuadro
+    const o = 0.1 + lit.current * 0.42
     mats.speed.opacity = o
     mats.tach.opacity = o
   })

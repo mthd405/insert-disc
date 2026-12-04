@@ -174,7 +174,14 @@ function HeadUnitGlow() {
     // equipo en el centro del tablero y el apoyabrazos a 30 cm, cualquier valor por
     // encima de 0.1 pinta de verde la consola, la tapa y la palanca. Ya me paso dos
     // veces: es el error mas facil de cometer con una luz puntual en un espacio chico.
-    const target = power ? (playing ? 0.055 : 0.04) : 0
+    /*
+      Baja otra vez, de 0.055 a 0.032. Con el disco puesto el display se delataba
+      como un manchon verde sobre la consola y el tunel —el "glow sin sentido" del
+      informe—, y un display de un equipo de los 90 no alumbra: se ve EL, y a lo sumo
+      se le adivina el reflejo en el plastico de al lado. El alcance tambien se acorta
+      a 22 cm para que no llegue ni a la palanca.
+    */
+    const target = power ? (playing ? 0.032 : 0.024) : 0
     // el display de un equipo viejo no es estable, late apenas
     const flick = power ? 1 + Math.sin(t * 7.3) * 0.03 + Math.sin(t * 23.1) * 0.015 : 1
     light.current.intensity += (target * flick - light.current.intensity) * 0.08
@@ -186,7 +193,7 @@ function HeadUnitGlow() {
       position={[0.15, 0.52, -0.28]}
       color="#4fe39a"
       intensity={0}
-      distance={0.3}
+      distance={0.22}
       decay={2}
     />
   )

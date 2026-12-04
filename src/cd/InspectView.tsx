@@ -102,6 +102,23 @@ export function InspectView() {
       if (rayo.ray.intersectPlane(plano, golpe)) destino.copy(golpe)
     }
 
+    /*
+      La cercania a la ranura se mide EN PANTALLA, no en el espacio.
+
+      Tiene que ser asi: el disco se mueve sobre un plano a 40 cm de los ojos y la
+      ranura del equipo esta a 1,30 m, asi que en el espacio nunca se tocan —hay casi
+      un metro entre los dos— por mas que en la imagen esten superpuestos. Y lo que
+      uno percibe es la imagen: uno lleva el disco HASTA EL EQUIPO mirando la
+      pantalla. Comparar las dos proyecciones es medir lo que de verdad esta haciendo.
+
+      El factor 0.75 en Y es porque la pantalla es mas ancha que alta: sin el, la zona
+      sensible seria un ovalo achatado en vez de un circulo.
+    */
+    const cercaDeLaRanura = () => {
+      ranuraNdc.copy(RANURA).project(camera)
+      return Math.hypot(puntero.x - ranuraNdc.x, (puntero.y - ranuraNdc.y) * 0.75) < 0.17
+    }
+
     const down = (e: PointerEvent) => {
       if (disco.current.llevando) return
       dragging.current = true
@@ -111,20 +128,7 @@ export function InspectView() {
     const move = (e: PointerEvent) => {
       if (disco.current.llevando) {
         enPlano(e, disco.current.pos)
-        /*
-          La cercania a la ranura se mide EN PANTALLA, no en el espacio.
-
-          Tiene que ser asi: el disco se mueve sobre un plano a 40 cm de los ojos y
-          la ranura del equipo esta a 1,30 m, asi que en el espacio nunca se tocan
-          —hay casi un metro entre los dos— por mas que en la imagen esten
-          superpuestos. Y lo que uno percibe es la imagen: uno lleva el disco HASTA
-          EL EQUIPO mirando la pantalla. Comparar las dos proyecciones es medir lo
-          que el usuario de verdad esta haciendo.
-        */
-        ranuraNdc.copy(RANURA).project(camera)
-        const dx = puntero.x - ranuraNdc.x
-        const dy = puntero.y - ranuraNdc.y
-        disco.current.cerca = Math.hypot(dx, dy * 0.75) < 0.17
+        disco.current.cerca = cercaDeLaRanura()
         el.style.cursor = disco.current.cerca ? 'copy' : 'grabbing'
         return
       }
@@ -137,8 +141,16 @@ export function InspectView() {
       rot.current.yaw += vel.current.yaw
       rot.current.pitch += vel.current.pitch
     }
-    const up = () => {
+    const up = (e: PointerEvent) => {
       if (disco.current.llevando) {
+        /*
+          Se vuelve a medir ACA, con la posicion donde se solto, y no se confia en lo
+          que haya quedado del ultimo movimiento. Un gesto rapido —agarrar y tirar de
+          un saque— puede terminar sin que haya llegado un solo evento de movimiento
+          intermedio, y entonces el disco se soltaba sobre el equipo y no pasaba nada.
+        */
+        enPlano(e, disco.current.pos)
+        disco.current.cerca = cercaDeLaRanura()
         /*
           Se suelta. Si quedo cerca de la ranura, entra y suena; si no, vuelve solo a
           su lugar en la caja. Que vuelva solo y no se quede flotando es lo que hace
