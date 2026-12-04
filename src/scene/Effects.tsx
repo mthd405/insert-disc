@@ -2,6 +2,7 @@ import {
   Bloom,
   DepthOfField,
   EffectComposer,
+  N8AO,
   Noise,
   ToneMapping,
   Vignette,
@@ -190,18 +191,64 @@ export function Effects() {
   if (RAW) return null
 
   /*
-    multisampling 4 y no 8: con dpr en 2 la escena ya se renderiza al doble de
-    pixeles, que es supermuestreo de hecho, y el MSAA sobre un target de ese tamano
-    se paga caro para una diferencia que no se ve.
+    multisampling en CERO, y no es por costo: N8AO no funciona con MSAA.
+
+    El sintoma es categorico —el cuadro entero sale negro en cuanto hay un efecto
+    despues de la oclusion— y la causa es que el pase de oclusion necesita LEER la
+    textura de profundidad del buffer de entrada, y la profundidad de un target
+    multimuestreado no se puede leer como una textura comun. Con los pases sueltos no
+    se ve: `?pases=ao` anda, porque no hay nadie despues que lea el resultado.
+
+    Lo que se pierde es poco. Con dpr en 2 la escena ya se renderiza al doble de
+    pixeles, que es supermuestreo de hecho, y en una toma que es casi toda superficie
+    oscura y continua casi no hay bordes de alto contraste donde el MSAA haga falta.
+    Los que hay —el canto del tablero contra el parabrisas— los resuelve el
+    supermuestreo.
   */
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <EffectComposer multisampling={0} enableNormalPass={false}>
       {/*
         `height` es la resolucion interna del pase de desenfoque. Sube a 1440: el
         pase compone sobre una version reducida de la imagen y, con el lienzo a 1600
         de ancho, a 1024 ese ida y vuelta ablandaba tambien lo que estaba EN foco,
         aunque el circulo de confusion fuera cero.
       */}
+      {/*
+        Oclusión ambiental en tiempo real, PRIMERA de la cadena.
+
+        Va primera porque es lo único que mira la geometría: trabaja con profundidad y
+        normales, así que necesita la imagen antes de que el desenfoque la ablande y
+        antes de que el florecido le meta luz encima.
+
+        Qué agrega sobre el lightmap, que ya trae oclusión horneada. El lightmap la
+        trae a escala de pieza —el fondo de la guantera está oscuro, el rincón entre
+        el túnel y el asiento también— pero no a escala de JUNTA, porque está en una
+        textura de 2048 repartida entre 4.660 islas: una ranura de tres milímetros
+        entre el marco de una rejilla y el tablero no tiene ni un píxel donde
+        guardarse. Y esa es exactamente la escala a la que el ojo decide si dos piezas
+        se tocan o si una flota sobre la otra. En 02-referencia-luz-blender.png lo que
+        hace legible el tablero no es su color, es que cada rejilla tiene su sombrita
+        en el borde.
+
+        El radio va en metros y es chico a propósito: las uniones de una cabina son de
+        centímetros. Con el radio grande que uno usaría en una habitación, la
+        oclusión deja de leerse como contacto y se vuelve una mancha que oscurece
+        zonas enteras.
+      */}
+      {pase('ao') && (
+        <N8AO
+          aoRadius={0.17}
+          distanceFalloff={0.5}
+          intensity={2.6}
+          // media resolución: la oclusión es de baja frecuencia y a resolución
+          // completa cuesta el doble para una diferencia que no se ve
+          halfRes
+          aoSamples={16}
+          denoiseSamples={8}
+          denoiseRadius={10}
+          color="#06060a"
+        />
+      )}
       {pase('dof') && (
         <DepthOfField
           ref={dof as never}

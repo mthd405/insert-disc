@@ -1,7 +1,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { materialPBR, usePBR } from '../shaders/pbr'
+import { clonarPBR, materialPBR, usePBR } from '../shaders/pbr'
 
 /**
  * El interior del auto, ya no es proxy.
@@ -25,19 +25,30 @@ const HIDDEN = new Set(['zona_asientos'])
 /**
  * Cuanto pesa la luz horneada.
  *
- * Baja de 0.55 a 0.03 y no es un ajuste de gusto: es la consecuencia aritmetica de
- * haber corregido el albedo. Un lightmap guarda IRRADIANCIA, o sea cuanta luz le
- * llega a cada punto, y lo que se ve es albedo por irradiancia. El tablero pasa de
- * un albedo de 0.0015 (que era "#050507", negro absoluto) a 0.05, que es el 5 % de
- * reflectancia que mide de verdad un plastico negro de auto: treinta y tres veces
- * mas. Con el mismo lightmap, la cabina salia treinta y tres veces mas clara.
+ * Es PI, y no un numero elegido a ojo. Sale de que los dos lados usan convenciones
+ * distintas y hay que traducir una vez.
  *
- * Se puede pisar con `?lm=0.05` para buscar el valor sin recompilar.
+ * Blender hornea DIFFUSE sin pasada de color y guarda B, el valor tal que el color
+ * final es albedo por B. Como el color final de una superficie difusa es
+ * albedo / pi por la irradiancia E, lo que queda guardado es B = E / pi.
+ *
+ * three hace otra cosa: suma el texel del lightmap a la IRRADIANCIA y despues aplica
+ * su propio albedo / pi. O sea que espera E, no E / pi. La traduccion entre los dos
+ * es multiplicar por pi, y no hay nada mas.
+ *
+ * Que antes estuviera en 0.55 es la prueba de que nunca se habia hecho esa cuenta:
+ * el valor se habia ido buscando a ojo contra un albedo del interior treinta veces
+ * mas bajo del que corresponde. Ahora los dos lados hablan en watts.
+ *
+ * Lo unico que queda afuera de la cuenta es el techo de 1.0 del PNG: una irradiancia
+ * mayor que pi se recorta al guardarse. Pasa solo en el borde de las aberturas.
+ *
+ * Se puede pisar con `?lm=2` para probar sin recompilar.
  */
 const LIGHTMAP_INTENSITY =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('lm')
     ? parseFloat(new URLSearchParams(location.search).get('lm')!)
-    : 0.03
+    : Math.PI
 
 /*
   El TECHO va a doble cara. Los demas, no.
@@ -237,7 +248,9 @@ export function Interior() {
           horneada.channel = 1
           horneada.colorSpace = THREE.SRGBColorSpace
           horneada.flipY = false
-          const m = base.clone()
+          // clonarPBR y no base.clone(): ver el comentario en shaders/pbr.ts, three
+          // no copia onBeforeCompile y el clon sale sin el parche triplanar
+          const m = clonarPBR(base)
           m.lightMap = horneada
           m.lightMapIntensity = LIGHTMAP_INTENSITY
           return { name, geometry: n.geometry, material: m }

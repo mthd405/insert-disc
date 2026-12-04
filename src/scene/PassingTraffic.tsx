@@ -11,6 +11,18 @@ import { audio } from '../audio/AudioEngine'
  * el tablero y las manos. Esa es la vida de la escena.
  */
 
+/**
+ * `?quieto=1` congela el trafico y le apaga los faros.
+ *
+ * Es una herramienta de medicion, no una opcion. Comparar dos capturas del interior
+ * con los autos pasando no mide nada: el faro de un auto a tres metros es, por un
+ * segundo, la luz mas fuerte que entra a la cabina, asi que dos cuadros tomados con
+ * un segundo de diferencia pueden salir el doble de claros uno que otro sin que nadie
+ * haya tocado una sola linea. Con esto, la unica variable es la que uno cambio.
+ */
+const QUIETO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('quieto')
+
 const Z_START = 38
 const Z_END = -66
 const SPAN = Z_START - Z_END
@@ -33,6 +45,11 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
 
   useFrame((state) => {
     if (!group.current) return
+    if (QUIETO) {
+      if (light.current) light.current.intensity = 0
+      group.current.position.z = Z_START
+      return
+    }
     const t = state.clock.elapsedTime * cfg.speed + cfg.offset
     const p = ((t % 1) + 1) % 1
     // dir -1 se aleja (de Z_START a Z_END), dir 1 viene hacia vos

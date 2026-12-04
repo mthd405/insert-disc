@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.join(HERE, 'lib'))
 
 import common as C          # noqa: E402
 import car_interior as CI   # noqa: E402
+import luces as L           # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 TEX = os.path.join(ROOT, 'public', 'textures')
@@ -52,58 +53,6 @@ CAM_NEAR = 0.05           # el near de la cámara web, en src/App.tsx
 # Las zonas que la escena web no dibuja. Es una sola y la razón es simple: estás
 # sentado en el asiento. Ver HIDDEN en src/scene/Interior.tsx.
 OCULTAS = {'asientos'}
-
-# ----------------------------------------------------------------- las luces
-#
-# Las mismas que src/scene/Lighting.tsx. Las potencias NO son las de three (una está
-# en candelas y la otra en watts, y la conversión depende del espectro): están
-# calibradas para que la exposición resultante sea la misma. Lo que se copia exacto, y
-# es lo que importa para la forma, son las POSICIONES, los TAMAÑOS y los COLORES.
-#
-# El farol de sodio y el rebote del asfalto ya estaban en car_interior.BAKE_LIGHTS y
-# se reusan desde ahí: si mañana se mueve el farol, se mueve en un solo lado.
-
-# (posición, rotación euler XYZ, ancho, alto, color, potencia)
-#
-# Las dos luces de área son la pieza central. Una fuente puntual deja un punto de
-# brillo sobre una superficie curva; una fuente alargada deja una FRANJA, y la franja
-# estirándose sobre la curva es literalmente lo que cuenta la curva. Por eso un
-# fotógrafo de autos usa paneles de dos metros y no flashes.
-#
-# Las potencias. Una luz de área de 1,45 × 0,4 m a treinta centímetros del tablero
-# abarca unos 6 estereorradianes vistos desde ahí: casi la mitad del cielo de esa
-# superficie. Con 26 W eso da una irradiancia de 90 W/m², veinte veces la de un farol
-# de calle a seis metros, y la cabina sale blanca. 1,6 W deja el tablero en torno a
-# 0,1 en lineal, que después de AgX es el gris apenas legible de la referencia.
-AREAS = [
-    # la calle iluminada entrando por el parabrisas: ancha, baja y cálida
-    ((0, 0.74, -0.47), (-0.72, 0, 0), 1.45, 0.4, (1.0, 0.69, 0.4), 1.6),
-    # la ventanilla del conductor: angosta, alta y fría. Es la que deja el filo de luz
-    # en el canto izquierdo del tablero y en el aro del volante.
-    ((-0.7, 0.74, 0.1), (0, math.pi / 2, 0), 0.75, 0.3, (0.62, 0.75, 0.91), 0.9),
-]
-
-# Las luces puntuales de BAKE_LIGHTS están en la escala del horneado, que se normaliza
-# aparte. Para un render directo hay que bajarlas.
-PUNTUALES = 0.25
-# Los colores de los carteles vienen de three, donde un emisivo es solo un color
-# brillante y no ilumina nada. En Cycles sí ilumina, así que hay que traducirlos.
-EMISIVOS = 0.45
-
-# Los carteles cercanos de src/scene/City.tsx, como geometría emisiva. No son luces:
-# son lo que la cabina REFLEJA. Sin ellos el interior refleja negro y un plástico que
-# refleja negro no se lee como plástico, se lee como cartón pintado.
-# (posición, tamaño, color, rotación en Y)
-CARTELES = [
-    ((2.35, 1.95, -3.2), (0.5, 2.3), (7.5, 0.8, 1.0), 0.0),
-    ((-2.6, 2.35, -5.6), (0.45, 1.9), (7.2, 3.4, 0.9), 0.0),
-    ((1.15, 1.22, -10.2), (2.4, 0.62), (7.0, 1.9, 0.5), 0.0),
-    ((-2.3, 1.05, -13.5), (1.8, 0.5), (6.2, 0.7, 0.9), 0.0),
-    # las vidrieras de la vereda de enfrente: grandes, tibias y bajas
-    ((-4.5, 2.1, -11.0), (3.8, 2.6), (1.75, 1.22, 0.7), math.pi / 2),
-    ((4.4, 1.35, -7.5), (3.0, 2.2), (1.1, 0.8, 0.55), -math.pi / 2),
-]
-
 
 # ------------------------------------------------------------------ materiales
 
@@ -300,57 +249,6 @@ def materiales():
 
 # --------------------------------------------------------------------- escena
 
-def panel_emisivo(nombre, pos, size, color, rot=(0, 0, 0)):
-    """Un rectángulo que emite. Es lo que la cabina refleja, no lo que la ilumina."""
-    ob = C.plane(nombre, size[0], size[1], loc=pos, rot=rot)
-    mat = bpy.data.materials.new('e_' + nombre)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    for n in list(nt.nodes):
-        if n.type != 'OUTPUT_MATERIAL':
-            nt.nodes.remove(n)
-    em = nt.nodes.new('ShaderNodeEmission')
-    em.inputs['Color'].default_value = (*[min(1.0, c / max(color)) for c in color], 1)
-    em.inputs['Strength'].default_value = max(color) * EMISIVOS
-    nt.links.new(em.outputs['Emission'], nt.nodes['Material Output'].inputs['Surface'])
-    C.assign(ob, mat)
-    return ob
-
-
-def montar_luces():
-    # el farol de sodio y el rebote frío del asfalto, los mismos del horneado
-    for loc, col, power, radius in CI.BAKE_LIGHTS:
-        ld = bpy.data.lights.new('luz', 'POINT')
-        ld.energy = power * PUNTUALES
-        ld.color = col
-        ld.shadow_soft_size = radius
-        ob = bpy.data.objects.new('luz', ld)
-        bpy.context.collection.objects.link(ob)
-        ob.location = loc
-
-    for pos, rot, w, h, col, power in AREAS:
-        ld = bpy.data.lights.new('area', 'AREA')
-        ld.shape = 'RECTANGLE'
-        ld.size, ld.size_y = w, h
-        ld.energy = power
-        ld.color = col
-        ob = bpy.data.objects.new('area', ld)
-        bpy.context.collection.objects.link(ob)
-        ob.location = pos
-        ob.rotation_euler = rot
-
-    for i, (pos, size, col, rotY) in enumerate(CARTELES):
-        panel_emisivo('cartel%d' % i, pos, size, col, rot=(0, rotY, 0))
-
-    # el cielo: naranja sucio de ciudad nublada, nunca negro
-    w = bpy.data.worlds.new('cielo')
-    bpy.context.scene.world = w
-    w.use_nodes = True
-    bg = w.node_tree.nodes['Background']
-    bg.inputs[0].default_value = (0.09, 0.068, 0.05, 1)
-    bg.inputs[1].default_value = 0.12
-
-
 def montar_camara():
     cam_data = bpy.data.cameras.new('cam')
     cam_data.lens = CAM_LENS
@@ -403,7 +301,7 @@ def main():
     C.assign(well, mats['well'])
     C.assign(lid, mats['lid'])
 
-    montar_luces()
+    L.montar(bpy, C)
     montar_camara()
 
     sc = CI.setup_cycles(samples=samples)

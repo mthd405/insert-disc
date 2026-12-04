@@ -127,6 +127,48 @@ export interface OpcionesPBR {
   nombre?: string
 }
 
+/**
+ * Todos los materiales del interior, para poder darles el mapa de entorno de la
+ * cabina en cuanto esté armado.
+ *
+ * Hace falta un registro porque el entorno no existe cuando se crean los materiales:
+ * se captura con una cámara de cubo después de que la escena esté montada (ver
+ * `EnvironmentProbe` en Lighting.tsx). Y tiene que ser un `envMap` propio y no
+ * `scene.environment`, que es global: lo que entra por MI parabrisas no tiene por qué
+ * reflejarse en el edificio de enfrente.
+ */
+export const MATERIALES_PBR: THREE.MeshStandardMaterial[] = []
+
+/**
+ * Clonar un material de estos. HAY QUE USAR ESTO Y NO `.clone()`.
+ *
+ * `Material.copy` de three copia una lista fija de propiedades, y `onBeforeCompile` y
+ * `customProgramCacheKey` no están en esa lista. O sea que un clon sale SIN el parche:
+ * se compila el MeshStandardMaterial de fábrica y las texturas se muestrean por las UV
+ * del modelo en vez de por posición de mundo. Y como cada zona se clona para colgarle
+ * su propio lightmap, eso significaba que casi todo el interior estaba usando las UV
+ * malas mientras el original, que no se dibuja en ningún lado, tenía el parche puesto.
+ *
+ * Se ve exactamente como se esperaría: el grano estirado y de distinto tamaño en cada
+ * pieza, que es el problema que la triplanar venía a resolver.
+ */
+export function clonarPBR(m: THREE.MeshStandardMaterial) {
+  const c = m.clone()
+  c.onBeforeCompile = m.onBeforeCompile
+  c.customProgramCacheKey = m.customProgramCacheKey
+  MATERIALES_PBR.push(c)
+  return c
+}
+
+export function ponerEntornoCabina(env: THREE.Texture) {
+  for (const m of MATERIALES_PBR) {
+    if (m.envMap === env) continue
+    m.envMap = env
+    // el mapa de entorno cambia los defines del programa, así que hay que recompilar
+    m.needsUpdate = true
+  }
+}
+
 /* -------------------------------------------------------------------- GLSL */
 
 const COMUN = /* glsl */ `
@@ -269,5 +311,6 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
   // Sin esto, three reusa el programa compilado de otro material que tenga las mismas
   // opciones y el parche no se aplica: la clave de caché no mira onBeforeCompile.
   mat.customProgramCacheKey = () => 'pbr-triplanar'
+  MATERIALES_PBR.push(mat)
   return mat
 }

@@ -4,6 +4,120 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque B · iluminacion, rim lights y forma
+
+`src/scene/entornoCabina.ts` (nuevo), `src/scene/Lighting.tsx`, `src/scene/Effects.tsx`,
+`blender/lib/luces.py` (nuevo), `blender/car_interior.py`.
+Capturas: `capturas/R3-B-luz.jpg`, la comparacion de tres en `capturas/R4-comparacion.jpg`
+y la oclusion en `capturas/R5-ao.jpg`.
+
+**B1 y B2 · los rim lights, que no se ponen con una luz**
+
+Un rim light no es una luz: es un REFLEJO. Lo que se ve en el canto de una pieza curva
+es la imagen de algo brillante que esta en la direccion en que ese canto refleja. Con
+una fuente puntual el canto devuelve un punto, y un punto sobre una curva es un lunar;
+con una fuente alargada devuelve la franja entera, y la franja estirandose a lo largo
+de la curva es literalmente lo que dibuja la curva.
+
+Adentro de un auto de noche esas fuentes alargadas existen y son las aberturas. Asi
+que se arma un mapa de entorno PROPIO DEL INTERIOR: se meten cinco paneles emisivos en
+la escena (parabrisas ancho y bajo, las dos ventanillas, la luneta, el asfalto mojado
+desde abajo), se captura un cubo desde el centro de la cabina, y se sacan. Dura seis
+renders y se hace una sola vez, al cargar.
+
+Dos detalles que hacen la diferencia:
+
+- Los paneles van EN LA ESCENA, no en un set aparte. Asi el cubo tiene las franjas y
+  ademas la ciudad de verdad detras, en vez de un estudio de fotografia que reemplaza
+  la calle. Y como estan afuera del auto, la carroceria los tapa sola: las franjas
+  aparecen exactamente en la direccion de las aberturas, que es lo correcto.
+- El cubo se filtra con PMREM. Un cubo crudo se muestrea por niveles de mipmap, y un
+  mipmap es un promedio de caja: no tiene nada que ver con como se desparrama un
+  reflejo segun la rugosidad. Con una franja finita sobre fondo negro eso se nota
+  muchisimo — la franja se corta en escalones en las superficies rugosas y desaparece
+  en las medias.
+
+Va como `envMap` de cada material del interior y no como `scene.environment`, que es
+global: lo que entra por MI parabrisas no tiene por que reflejarse en el edificio de
+enfrente.
+
+**Una trampa que costo encontrar:** `material.clone()` de three NO copia
+`onBeforeCompile`. Como cada zona se clona para colgarle su lightmap, el parche
+triplanar del bloque A no estaba llegando a ninguna zona dibujada — estaba puesto en
+los originales, que no se dibujan en ningun lado. Se veia exactamente como se
+esperaria: el grano estirado y de distinto tamano en cada pieza, que es el problema
+que la triplanar venia a resolver. Queda `clonarPBR()`.
+
+**B3 · oclusion en tiempo real**
+
+N8AO, primero de la cadena, radio 17 cm. El radio chico no es ahorro: las uniones de
+una cabina son de centimetros, y con el radio que uno usaria en una habitacion la
+oclusion deja de leerse como contacto y se vuelve una mancha.
+
+Lo que agrega sobre el lightmap se ve en `R5-ao.jpg`: la capota del instrumental tira
+sombra sobre los relojes, las paletas de las rejillas tienen su ranura oscura, el aro
+del volante se apoya. El lightmap trae oclusion a escala de PIEZA; a escala de JUNTA
+no puede, porque son 4.660 islas repartidas en una textura de 2048 y una ranura de
+tres milimetros no tiene ni un pixel donde guardarse. Y esa es exactamente la escala a
+la que el ojo decide si dos piezas se tocan o si una flota sobre la otra.
+
+**Y lo que costo: N8AO no funciona con MSAA.** El sintoma es categorico —el cuadro
+entero sale negro en cuanto hay un efecto despues de la oclusion— y la causa es que el
+pase necesita LEER la textura de profundidad del buffer de entrada, y la de un target
+multimuestreado no se puede leer como una textura comun. Con los pases sueltos no se
+ve: `?pases=ao` anda, porque no hay nadie despues que lea el resultado. El
+`multisampling` pasa a 0; con dpr en 2 la escena ya se renderiza al doble de pixeles,
+que es supermuestreo de hecho.
+
+**B4 · el horneado, rehecho**
+
+Tres cambios, y los tres son de correccion, no de calidad:
+
+1. **2048 por zona** en vez de 1024, con denoise de OpenImageDenoise.
+2. **Los albedos del horneado pasan a ser los reales.** Estaban en 0,8 — un interior
+   de auto que refleja el 80 % de la luz, dieciseis veces uno de verdad. El lightmap
+   no guarda el color de la superficie, pero SI depende de el para los rebotes: la luz
+   que llega al techo es en buena parte luz que pego antes en el tablero. Con 0,8 el
+   lightmap traia muchisima mas luz indirecta de la que corresponde, y ademas neutra,
+   cuando el rebote real de una cabina negra es practicamente nulo.
+3. **Las normales del techo se dan vuelta.** El modelo se hizo para verse desde
+   afuera, asi que el techo apunta a la calle. Para el navegador eso se venia tapando
+   con DoubleSide, pero para el horneado no hay parche: Cycles hornea la luz que
+   recibe la cara segun SU normal, asi que lo que quedaba guardado en el lightmap del
+   techo era la luz que le llega DEL CIELO. Adentro del auto eso es, literalmente, el
+   lightmap equivocado. Esto cierra de paso el punto 3 de "lo que quedaba sin
+   resolver" de la ronda 8.
+
+**La intensidad del lightmap pasa a ser PI, y es una cuenta, no un gusto.** Blender
+hornea B tal que color = albedo por B, o sea B = E / pi. three suma el texel a la
+IRRADIANCIA y despues aplica su propio albedo / pi, o sea espera E. La traduccion es
+multiplicar por pi. Que antes estuviera en 0,55 es la prueba de que esa cuenta nunca
+se habia hecho: el valor se venia buscando a ojo contra un albedo treinta veces mas
+bajo del que corresponde.
+
+**Lo que aparecio al hacer la cuenta: mas doble conteo.** Con el lightmap en su valor
+correcto el tablero salio lavado otra vez, y la razon era que el farol de sodio y el
+rebote frio del asfalto estaban EN LOS DOS LADOS — horneados en `luces.py` y ademas
+como luces de verdad en `Lighting.tsx`. Una luz contada dos veces no se ve como una
+luz mas fuerte: se ve como una cabina lavada, porque el relleno sube parejo y los
+negros se van. Se fueron de `Lighting.tsx`.
+
+Y al reves: las tres luces de AREA salieron del HORNEADO y se quedan en vivo, porque
+son las unicas que pueden dar brillo especular y ningun lightmap guarda eso. La regla
+queda escrita en los dos archivos: lo que esta en `luces.py` no va en `Lighting.tsx`,
+y al reves.
+
+**Herramienta nueva: `?quieto=1`** congela el trafico y le apaga los faros. No es una
+opcion, es instrumental: el faro de un auto a tres metros es por un segundo la luz mas
+fuerte que entra a la cabina, asi que dos capturas tomadas con un segundo de
+diferencia pueden salir el doble de claras una que otra sin que nadie haya tocado una
+linea. Las comparaciones de esta ronda estan todas tomadas con esto puesto.
+
+**Que sigue mal:** contra `R0` la web todavia tiene menos contraste entre la tapa del
+tablero y su cara frontal, y le falta el reflejo rosado del cartel de la derecha. Los
+dos salen de que el entorno de la cabina es un cubo de 256 capturado una vez: no tiene
+la resolucion angular para devolver un cartel con forma.
+
 ### Bloque A · materiales
 
 `src/shaders/pbr.ts` (nuevo) + `src/scene/Interior.tsx`. Captura: `capturas/R2-A-materiales.jpg`

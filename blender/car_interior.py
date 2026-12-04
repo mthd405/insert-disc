@@ -27,12 +27,14 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 import mathutils
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
 import common as C  # noqa: E402
+import luces as L  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 SRC = os.path.join(ROOT, 'public', 'models', 'source', 'gltf', 'scene.gltf')
@@ -265,6 +267,34 @@ def zone_of(x0, x1, y0, y1, z0, z1):
     return 'resto'
 
 
+def techo_hacia_adentro(obj):
+    """
+    Da vuelta las caras del techo que miran al cielo.
+
+    El modelo se hizo para verse DESDE AFUERA, asi que el techo tiene las normales
+    apuntando hacia la calle. Para el navegador eso se venia tapando con DoubleSide
+    —three da vuelta la normal sola en las caras traseras—, pero para el HORNEADO no
+    hay parche posible: Cycles hornea la luz que recibe la cara segun SU normal, asi
+    que lo que quedaba guardado en el lightmap del techo era la luz que le llega por
+    arriba, del cielo. Adentro del auto eso es, literalmente, el lightmap equivocado.
+
+    El criterio es el unico que sirve para una chapa de techo y no se puede equivocar:
+    una cara del techo que apunta para arriba esta al reves. No se tocan las que ya
+    apuntan hacia abajo, que son las que estan bien.
+    """
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    dadas = [f for f in bm.faces if f.normal.y > 0.0]
+    for f in dadas:
+        f.normal_flip()
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    print('  techo: %d de %d caras dadas vuelta' % (len(dadas), len(me.polygons)))
+    return obj
+
+
 def group_by_zone(parts):
     """Junta las piezas sueltas en un objeto por zona."""
     buckets = {z: [] for z in ZONES}
@@ -332,18 +362,22 @@ def main():
     if bake:
         parts = separate_parts(body)
         zones = group_by_zone(parts)
+        if 'techo' in zones:
+            techo_hacia_adentro(zones['techo'])
         well, lid = build_console()
         objs = list(zones.values()) + [wheel, well, lid]
 
         os.makedirs(bake, exist_ok=True)
         setup_cycles(samples=int(C.arg('samples', '96')))
-        add_bake_lights()
+        # sin las luces de area: se quedan en vivo en el navegador, que es donde
+        # pueden dar especular. Ver el docstring de luces.montar.
+        L.montar(bpy, C, con_areas=False)
 
         for o in objs:
-            C.assign(o, C.material('m_' + o.name, roughness=0.7))
+            C.assign(o, material_de_horneado(o.name))
             lightmap_uv(o)
 
-        size = int(C.arg('size', '1024'))
+        size = int(C.arg('size', '2048'))
         for o in objs:
             bake_object(o, os.path.join(bake, o.name + '.png'), size)
 
@@ -378,6 +412,8 @@ def main():
         parts = separate_parts(body)
         print('%d partes sueltas -> zonas:' % len(parts))
         zones = group_by_zone(parts)
+        if 'techo' in zones:
+            techo_hacia_adentro(zones['techo'])
         well, lid = build_console()
 
         objs = list(zones.values()) + [wheel, well, lid]
@@ -485,20 +521,42 @@ def build_console():
 
 # ------------------------------------------------------------------ horneado
 #
-# Las luces fijas de la escena, en coordenadas de la escena web. Son las mismas que
-# estan en src/scene/Lighting.tsx y City.tsx: el farol de sodio arriba a la izquierda
-# y el cartel rojo del hotel a la derecha. Lo que NO se hornea son las dinamicas: los
-# faros que pasan, el display del equipo, el plafon y la luz de la consola. Esas
-# siguen siendo luces de verdad en el navegador, porque son las que se mueven y las
-# que hacen que la escena este viva.
-BAKE_LIGHTS = [
-    # (posicion, color, potencia en watts, radio)
-    ((-1.6, 6.4, -9.0), (1.0, 0.59, 0.25), 2600.0, 1.2),   # farol de sodio
-    ((3.4, 4.2, -11.0), (1.0, 0.14, 0.25), 900.0, 0.9),    # cartel rojo del hotel
-    ((-2.2, 0.4, -3.0), (0.18, 0.35, 0.53), 260.0, 1.5),   # rebote frio del asfalto
-]
+# Las luces fijas salen de blender/lib/luces.py, que es el MISMO archivo que usa el
+# render de Cycles (blender/cycles_cabina.py). Si el farol se moviera en un lado y no
+# en el otro, la comparacion entre el render y la escena web dejaria de medir nada.
+#
+# Lo que NO se hornea son las dinamicas: los faros que pasan, el display del equipo,
+# el plafon y la luz de la consola. Esas siguen siendo luces de verdad en el
+# navegador, porque son las que se mueven y las que hacen que la escena este viva.
+#
+# ---------------------------------------------------------------------------------
+# QUE GUARDA UN LIGHTMAP, Y POR QUE EL ALBEDO DE ESTOS MATERIALES IMPORTA
+#
+# El horneado DIFFUSE sin pasada de color guarda irradiancia dividida por pi, o sea
+# la luz que LLEGA a cada punto, sin el color de la superficie. Del otro lado three
+# hace color por eso, asi que el material lo pone el navegador. Hasta aca, el albedo
+# que tengan los materiales en Blender parece no importar.
+#
+# Importa, y mucho, por los REBOTES. La luz que llega al techo es en buena parte luz
+# que antes pego en el tablero y volvio, y cuanta vuelve depende del albedo del
+# tablero. Hasta la ronda 9 el horneado usaba un gris de 0.8 para todo: un interior
+# de auto que refleja el 80 % de la luz, dieciseis veces mas que uno de verdad. El
+# resultado era un lightmap con muchisima mas luz indirecta de la que corresponde, y
+# ademas neutra, cuando el rebote real de una cabina negra es practicamente nulo.
+ALBEDO = {
+    'techo': 0.075, 'piso': 0.030, 'puertas': 0.045, 'tablero': 0.052,
+    'consola': 0.052, 'asientos': 0.042, 'pilares': 0.052, 'espejo': 0.55,
+    'resto': 0.052, 'weel_default_0': 0.036, 'consola_hueco': 0.052,
+    'consola_tapa': 0.044,
+}
 
 
+def material_de_horneado(nombre):
+    """Un difuso del albedo que de verdad tiene esa pieza. Ver el comentario de arriba."""
+    clave = nombre.replace('zona_', '')
+    a = ALBEDO.get(clave, ALBEDO.get(nombre, 0.05))
+    mat = C.material('m_' + nombre, color=(a, a, a, 1.0), roughness=0.75)
+    return mat
 def setup_cycles(samples=96):
     import addon_utils
     addon_utils.enable('cycles', default_set=True, persistent=True)
@@ -529,24 +587,6 @@ def setup_cycles(samples=96):
     except Exception:
         pass
     return sc
-
-
-def add_bake_lights():
-    for loc, col, power, radius in BAKE_LIGHTS:
-        ld = bpy.data.lights.new('bake', 'POINT')
-        ld.energy = power
-        ld.color = col
-        ld.shadow_soft_size = radius
-        ob = bpy.data.objects.new('bake_light', ld)
-        bpy.context.collection.objects.link(ob)
-        ob.location = loc
-    # el cielo naranja sucio de una ciudad nublada de noche
-    w = bpy.data.worlds.new('cielo')
-    bpy.context.scene.world = w
-    w.use_nodes = True
-    bg = w.node_tree.nodes['Background']
-    bg.inputs[0].default_value = (0.10, 0.075, 0.055, 1)
-    bg.inputs[1].default_value = 0.35
 
 
 def lightmap_uv(obj, margin=0.08):

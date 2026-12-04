@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
+import { ponerEntornoCabina } from '../shaders/pbr'
+import { CENTRO_CABINA, panelesCabina } from './entornoCabina'
 import { useStore } from '../state/store'
 
 /*
@@ -33,7 +35,14 @@ RectAreaLightUniformsLib.init()
 export const ENTORNOS: {
   ciudad: THREE.Texture | null
   estudio: THREE.Texture | null
-} = { ciudad: null, estudio: null }
+  /**
+   * El entorno QUE VE EL INTERIOR. Es la ciudad de verdad más las franjas de luz de
+   * las aberturas (ver `entornoCabina.ts`). Va aparte y no en `scene.environment`
+   * porque ese es global: lo que entra por mi parabrisas no tiene por qué reflejarse
+   * en el edificio de enfrente.
+   */
+  cabina: THREE.Texture | null
+} = { ciudad: null, estudio: null, cabina: null }
 
 /** la intensidad que le corresponde a cada uno */
 /*
@@ -110,7 +119,7 @@ function EnvironmentProbe() {
   const frames = useRef(0)
   const done = useRef(false)
 
-  const { rt, cam } = useMemo(() => {
+  const { rt, cam, rtCabina, camCabina, paneles } = useMemo(() => {
     // 512 y no 256: con el interior a rugosidad baja, el reflejo del cartel se ve
     // con forma, y a 256 esa forma llegaba como una mancha.
     const rt = new THREE.WebGLCubeRenderTarget(512, {
@@ -119,7 +128,23 @@ function EnvironmentProbe() {
     })
     const cam = new THREE.CubeCamera(0.2, 120, rt)
     cam.position.set(0, 1.1, -0.2)
-    return { rt, cam }
+
+    /*
+      El segundo cubo: el mismo mundo pero con las franjas de las aberturas puestas.
+      Se captura desde el centro de la cabina y a la altura de los ojos, que es desde
+      donde se ven los reflejos que importan.
+
+      `near` arranca en 0.02 y no en 0.2: los paneles están a dos metros, pero el
+      tablero y el volante están a treinta centímetros, y si el cubo los recorta el
+      interior se refleja a sí mismo con agujeros.
+    */
+    const rtCabina = new THREE.WebGLCubeRenderTarget(256, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    })
+    const camCabina = new THREE.CubeCamera(0.02, 60, rtCabina)
+    camCabina.position.copy(CENTRO_CABINA)
+    return { rt, cam, rtCabina, camCabina, paneles: panelesCabina() }
   }, [])
 
   useFrame(() => {
@@ -160,6 +185,37 @@ function EnvironmentProbe() {
       ;(window as unknown as Record<string, unknown>).__scene = scene
     }
     ENTORNOS.ciudad = rt.texture
+
+    /*
+      Segunda pasada: las franjas de las aberturas entran a la escena, se captura el
+      cubo de la cabina, y salen. Dura seis renders y se hace una sola vez.
+
+      Que las franjas estén EN LA ESCENA y no en un set aparte es lo que hace que el
+      interior refleje la ciudad de verdad detrás de ellas, en vez de un estudio de
+      fotografía que reemplaza la calle.
+    */
+    scene.add(paneles)
+    camCabina.update(gl, scene)
+    scene.remove(paneles)
+
+    /*
+      Y se filtra con PMREM.
+
+      Un cubo crudo como `envMap` funciona, pero three lo muestrea por niveles de
+      mipmap, y un mipmap es un promedio de caja: no tiene nada que ver con cómo se
+      desparrama un reflejo según la rugosidad. Con una franja finita sobre un fondo
+      negro eso se nota muchísimo — la franja se corta en escalones en las superficies
+      rugosas y desaparece en las medias — y además la parte difusa queda mal, que es
+      justo la que hace de relleno. PMREM precalcula el desparramo real para cada
+      rugosidad. Se paga una vez, al cargar.
+    */
+    const pmrem = new THREE.PMREMGenerator(gl)
+    pmrem.compileCubemapShader()
+    const envCabina = pmrem.fromCubemap(rtCabina.texture).texture
+    pmrem.dispose()
+    ENTORNOS.cabina = envCabina
+    ponerEntornoCabina(envCabina)
+
     if (!ENTORNOS.estudio) ENTORNOS.estudio = armarEstudio(gl)
     if (prev && prev !== ENTORNOS.estudio) prev.dispose?.()
     done.current = true
@@ -295,20 +351,24 @@ export function Lighting() {
       */}
       <hemisphereLight args={['#1b2436', '#2a160c', 0.022]} />
 
-      {/* el farol de sodio que cae sobre el auto desde arriba a la izquierda */}
-      <spotLight
-        position={[-1.6, 6.4, -9]}
-        angle={0.95}
-        penumbra={0.9}
-        intensity={16}
-        distance={30}
-        decay={2}
-        color="#ff9640"
-        target-position={[0, 0, -2]}
-      />
+      {/*
+        ACA ESTABAN EL FAROL DE SODIO Y EL REBOTE DEL ASFALTO, Y SE FUERON.
 
-      {/* rebote frío desde la calle mojada hacia el interior */}
-      <pointLight position={[-2.2, 0.4, -3]} color="#2e5a86" intensity={8} distance={11} decay={2} />
+        No porque sobraran: porque estaban DOS VECES. Las dos están en
+        blender/lib/luces.py, que es la lista que hornea el lightmap, y además
+        estaban acá como luces de verdad. Una luz contada dos veces no se ve como una
+        luz más fuerte, se ve como una cabina lavada: el relleno sube parejo y los
+        negros se van, que es exactamente lo que pasaba.
+
+        Es el mismo error que la ronda pasada encontró en el farol —que estaba
+        horneado y encima era una puntual con 26 m de alcance— y que había quedado a
+        medio arreglar: se le bajó el alcance en vez de sacarla.
+
+        La regla queda escrita: lo que está en luces.py NO va acá. Lo que va acá es lo
+        que el horneado no puede dar — lo que se mueve (los faros que pasan, el
+        plafón, el display) y lo que necesita BRILLO ESPECULAR, que es el trabajo de
+        las tres luces de área de abajo.
+      */}
 
       {/*
         La luz que entra por el parabrisas, como luz de AREA.
@@ -332,7 +392,15 @@ export function Lighting() {
         width={1.45}
         height={0.4}
         color="#ffb066"
-        intensity={0.85}
+        /*
+          Sube de 0.85 a 2.4 porque ahora esta luz es lo único que trae la calle: las
+          dos de área salieron del horneado. Estaban en los dos lados a la vez, y lo
+          que está horneado no se puede repetir en vivo — su parte difusa entraba dos
+          veces. Se quedan en el navegador y no en el lightmap porque son las únicas
+          que pueden dar BRILLO ESPECULAR, que es lo que dibuja la curva del tablero
+          y ningún lightmap guarda.
+        */
+        intensity={2.4}
       />
       {/*
         La segunda, por la ventanilla del conductor: angosta, alta y mas fria. Es la
@@ -345,7 +413,22 @@ export function Lighting() {
         width={0.75}
         height={0.3}
         color="#9fc0e8"
-        intensity={0.4}
+        intensity={1.1}
+      />
+
+      {/*
+        La tercera, por la ventanilla del acompañante. Es la más tenue de las tres y
+        está del lado del cartel del hotel, así que es cálida. Hace poco en el cuadro
+        —entra casi de canto— pero es la que le da el filo al borde derecho del
+        tablero y al canto de la guantera, que sin ella se funden con el negro.
+      */}
+      <rectAreaLight
+        position={[0.72, 0.74, 0.05]}
+        rotation={[0, -Math.PI / 2, 0]}
+        width={0.75}
+        height={0.3}
+        color="#ffc2a8"
+        intensity={0.55}
       />
 
       <HeadUnitGlow />
