@@ -80,7 +80,10 @@ export function useRainMask() {
       fragmentShader: maskFrag,
       uniforms: {
         // tamaño del parabrisas en metros, para pasar de UV a superficie real
-        uSize: { value: new THREE.Vector2(1.5, 0.42) },
+        // el tamano REAL del parabrisas, en metros. Si no coincide con el plano,
+        // las gotas salen de otro tamano del que deberian y el limpiaparabrisas
+        // barre en el lugar equivocado.
+        uSize: { value: new THREE.Vector2(1.41, 0.215) },
       },
       side: THREE.DoubleSide,
       // el vidrio no escribe profundidad en la escena, pero acá sí: es lo único que hay

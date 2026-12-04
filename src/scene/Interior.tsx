@@ -109,14 +109,63 @@ function useMaterials() {
       roughnessMap: tile(s.leather.roughness, 55),
     })
 
-    return { plastico, tela, alfombra, volante }
+    /**
+     * El panel de puerta.
+     *
+     * Tiene material propio y no el del tablero por dos razones. La de forma: un
+     * panel de puerta no es la misma pieza que el tablero —es vinilo texturado sobre
+     * carton, mas mate y con grano mas grueso—, y darle el mismo material era una
+     * simplificacion que se notaba.
+     *
+     * La de fondo: en el canto donde el panel se junta con el tablero hay una tira de
+     * geometria de un poligono de ancho, casi de canto a la camara. Con rugosidad
+     * baja esa tira devolvia la vidriera de enfrente como una raya celeste
+     * entrecortada que cruzaba en diagonal, y no se leia a reflejo sino a error. Es
+     * la "estela blanca del vidrio lateral" del informe: no estaba en el vidrio,
+     * estaba ahi. Subiendole la rugosidad el reflejo se abre y deja de ser una raya.
+     */
+    const puerta = new THREE.MeshStandardMaterial({
+      color: '#060609',
+      roughness: 0.74,
+      metalness: 0,
+      envMapIntensity: 0.55,
+      normalMap: tile(s.vinyl.normal, 30),
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: tile(s.vinyl.roughness, 30),
+    })
+
+    /**
+     * El retrovisor.
+     *
+     * Es la unica superficie de la cabina que no es plastico negro, y hace mas de lo
+     * que parece: cuelga en el medio del parabrisas, contra la zona mas brillante
+     * del cuadro, asi que es lo primero que el ojo encuentra. En la referencia el
+     * espejo tiene la calle adentro y eso solo ya cuenta que hay un mundo detras.
+     *
+     * Metal pulido con rugosidad muy baja: devuelve la sonda de entorno, que captura
+     * la ciudad entera, asi que lo que se ve adentro ES la calle. Tintado oscuro
+     * porque un espejo de noche no es un espejo de dia: devuelve poco, y lo que
+     * devuelve son las luces.
+     */
+    const espejo = new THREE.MeshStandardMaterial({
+      color: '#6a7078',
+      roughness: 0.09,
+      metalness: 1,
+      envMapIntensity: 1.1,
+    })
+
+    return { plastico, tela, alfombra, volante, puerta, espejo }
   }, [])
 }
 
-const MATERIAL_BY_ZONE: Record<string, 'plastico' | 'tela' | 'alfombra' | 'volante'> = {
+const MATERIAL_BY_ZONE: Record<
+  string,
+  'plastico' | 'tela' | 'alfombra' | 'volante' | 'puerta' | 'espejo'
+> = {
   zona_techo: 'tela',
+  zona_espejo: 'espejo',
   zona_piso: 'alfombra',
-  zona_puertas: 'plastico',
+  zona_puertas: 'puerta',
   zona_tablero: 'plastico',
   zona_consola: 'plastico',
   zona_resto: 'plastico',
@@ -146,11 +195,20 @@ export function Interior() {
   const piezas = useMemo(
     () =>
       Object.entries(nodes)
-        .filter(([name, n]) => n.isMesh && !HIDDEN.has(name) && name !== 'consola_tapa')
+        .filter(
+          ([name, n]) =>
+            n.isMesh &&
+            // en modo depuracion se dibuja todo, incluido lo que normalmente se oculta
+            (ZONA_DEBUG === name || !HIDDEN.has(name)) &&
+            name !== 'consola_tapa',
+        )
         .map(([name, n]) => {
           const base = mats[MATERIAL_BY_ZONE[name] ?? 'plastico']
           const horneada = (n.material as THREE.MeshStandardMaterial | undefined)?.map
-          if (!horneada) return { name, geometry: n.geometry, material: base }
+          // el espejo no lleva luz horneada: lo que devuelve es reflejo, no difusa
+          if (!horneada || name === 'zona_espejo') {
+            return { name, geometry: n.geometry, material: base }
+          }
           horneada.channel = 1
           horneada.colorSpace = THREE.SRGBColorSpace
           horneada.flipY = false
@@ -162,14 +220,29 @@ export function Interior() {
     [nodes, mats],
   )
 
+  /*
+    Depuracion: `?zona=zona_techo` pinta esa zona de fucsia plano y el resto de gris
+    oscuro. Sirve para contestar donde esta cada cosa en el encuadre, que mirando la
+    escena terminada no se puede: a esta oscuridad las zonas se confunden entre si.
+  */
+  const resaltar = ZONA_DEBUG
   return (
     <group>
       {piezas.map((p) => (
-        <mesh key={p.name} geometry={p.geometry} material={p.material} />
+        <mesh
+          key={p.name}
+          geometry={p.geometry}
+          material={resaltar ? (p.name === resaltar ? DEBUG_ON : DEBUG_OFF) : p.material}
+        />
       ))}
     </group>
   )
 }
+
+const ZONA_DEBUG =
+  typeof window !== 'undefined' ? new URLSearchParams(location.search).get('zona') : null
+const DEBUG_ON = new THREE.MeshBasicMaterial({ color: '#ff00aa' })
+const DEBUG_OFF = new THREE.MeshBasicMaterial({ color: '#1a1a20' })
 
 /** la tapa del apoyabrazos se exporta aparte: la anima la consola */
 export function useConsoleParts() {

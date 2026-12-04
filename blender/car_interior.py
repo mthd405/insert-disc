@@ -225,7 +225,8 @@ EYE_OVER_WHEEL = 0.16
 EYE_BEHIND_WHEEL = 0.92
 
 
-ZONES = ('techo', 'piso', 'puertas', 'tablero', 'consola', 'asientos', 'pilares', 'resto')
+ZONES = ('techo', 'piso', 'puertas', 'tablero', 'consola', 'asientos', 'pilares',
+         'espejo', 'resto')
 
 
 def zone_of(x0, x1, y0, y1, z0, z1):
@@ -240,6 +241,13 @@ def zone_of(x0, x1, y0, y1, z0, z1):
     cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
     if cy > 0.78:
         return 'techo'
+    # El retrovisor. Tiene zona propia porque su centroide caia justo del lado de
+    # 'asientos' (cz = -0.29, contra el corte en -0.30) y los asientos NO se dibujan:
+    # estas sentado en ellos. Asi que el espejo del modelo existia pero no se veia.
+    # Ademas necesita material propio, que es lo unico que no es plastico negro en
+    # toda la cabina.
+    if cy > 0.70 and abs(cx) < 0.25 and cz < -0.20 and (y1 - y0) < 0.14 and (z1 - z0) < 0.14:
+        return 'espejo'
     if cy < 0.12:
         return 'piso'
     if abs(cx) > 0.55:
@@ -507,7 +515,19 @@ def setup_cycles(samples=96):
     except Exception as e:
         print('bake en CPU:', e)
     sc.cycles.samples = samples
+    # Denoise con OpenImageDenoise sobre el horneado. Sin esto, a pocas muestras el
+    # lightmap queda con ruido de alta frecuencia que en el navegador se lee como
+    # suciedad: manchas que aparecen y desaparecen segun donde mires.
     sc.cycles.use_denoising = True
+    try:
+        sc.cycles.denoiser = 'OPENIMAGEDENOISE'
+        sc.cycles.denoising_use_gpu = True
+    except Exception as e:
+        print('denoiser por defecto:', e)
+    try:
+        sc.render.bake.use_pass_direct = True
+    except Exception:
+        pass
     return sc
 
 
@@ -569,7 +589,11 @@ def bake_object(obj, path, size=1024):
 
     C.activate(obj)
     sc = bpy.context.scene
-    sc.render.bake.margin = 6
+    # El margen sube de 6 a 16 px. Es cuanto se desborda el horneado por fuera del
+    # borde de cada isla. Con islas chicas y el filtro bilineal del navegador, 6 px
+    # dejaban entrar el fondo negro en los bordes: eso era la mitad del "AO
+    # manchado". A 2048 px hay lugar de sobra para 16.
+    sc.render.bake.margin = 16
     sc.render.bake.use_selected_to_active = False
     sc.render.bake.use_pass_direct = True
     sc.render.bake.use_pass_indirect = True

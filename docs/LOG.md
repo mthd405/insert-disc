@@ -2,6 +2,45 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque B · vidrios, techo y espejo
+
+Captura: `capturas/B1-vidrios-ajustados.jpg`.
+
+**B1 y B2 eran el mismo error.** Los planos de vidrio estaban puestos a ojo y el
+parabrisas medía 1,5 × 0,42 cuando la abertura real mide 1,41 × 0,215. Al ser del
+doble de alto, su borde de arriba se metía 4 cm DENTRO del techo: de ahí las gotas
+sobre la chapa y el aspecto de descapotable. El techo nunca estuvo abierto.
+
+Las cotas ahora salen de medir, no de estimar: `scripts/medir_aberturas.py` recorre
+interior.glb y devuelve los dos rieles de la abertura —el borde delantero del techo
+en z −0,290 / y +0,800 y el tope del tablero en z −0,418 / y +0,632—. De ahí salen el
+centro, el largo y la inclinación (37,3° y no 44,4°).
+
+Las ventanillas laterales iban de 0,61 a 0,91 de alto, o sea que media ventanilla
+caía por debajo del alfeizar, encima del panel de la puerta. Ahora arrancan en el
+alfeizar.
+
+Para verificarlo hay dos modos nuevos: `?vidrio=1` pinta los vidrios de fucsia opaco
+y `?zona=zona_techo` pinta esa zona del auto. Sin eso no había forma de saber dónde
+estaba cada cosa: a esta oscuridad las zonas se confunden entre sí.
+
+Y como el vidrio se movió, se mudaron con él el limpiaparabrisas (con el barrido
+bajado de 1,25 rad a 0,62, porque 70° sobre un vidrio de 21 cm se sale por arriba y
+por abajo) y la hoja pegada.
+
+**B3: la estela blanca no estaba en el vidrio.** Estaba en el canto donde el panel de
+puerta se junta con el tablero, donde hay una tira de geometría de un polígono de
+ancho, casi de canto a la cámara. Con la rugosidad baja del bloque A esa tira
+devolvía la vidriera de enfrente como una raya celeste entrecortada. Las puertas
+tienen ahora material propio y más mate —que además es lo que son, vinilo texturado
+sobre cartón, no el plástico del tablero— y el reflejo se abre y deja de ser una raya.
+
+**B4: el retrovisor existía pero nunca se vio.** Su centroide caía en z −0,29, contra
+el corte de zona en −0,30, así que quedaba agrupado con los ASIENTOS, y los asientos
+no se dibujan porque estás sentado en ellos. Ahora tiene zona propia en el export
+(`zona_espejo`, 25 piezas, 152 tris) y material de metal pulido tintado: lo que se ve
+adentro es la sonda de entorno, o sea la calle de verdad.
+
 ### Bloque A · qué se hizo (A2, A3, A4)
 
 Antes: `capturas/A1-00-raw.jpg` y la cabina lavada de la ronda 7.

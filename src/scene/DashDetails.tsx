@@ -87,7 +87,9 @@ export function HojaEnElVidrio() {
       contra un fondo oscuro no se ve, y lo que la hace funcionar en la referencia es
       justamente que esta a contraluz contra la zona mas brillante del cuadro.
     */
-    <group position={[-0.47, 0.805, -0.495]} rotation={[0.775, 0, 0]} scale={2.1}>
+    // sobre el plano NUEVO del parabrisas: antes estaba en las cotas viejas, que
+    // quedaban por encima del cabezal del techo
+    <group position={[-0.47, 0.753, -0.321]} rotation={[0.651, 0, 0]} scale={1.5}>
       <group ref={g}>
         <mesh geometry={geo}>
           {/* casi negra: a contraluz una hoja mojada es una silueta, no un objeto verde */}

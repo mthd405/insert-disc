@@ -131,6 +131,82 @@ vec4 dropLayer(vec2 p, float cells, float seed, float rMin, float rMax, float fi
   return vec4(off, mask, spec);
 }
 
+
+/*
+  Los impactos.
+
+  Es lo que hace que la lluvia este PASANDO y no solo este. Un parabrisas lleno de
+  gotas quietas se lee a vidrio sucio; lo que dice "llueve ahora" es que cada tanto
+  caiga una gota nueva y estalle.
+
+  Un impacto de verdad dura un cuarto de segundo y tiene tres momentos: la corona que
+  se abre, las gotitas que salen disparadas, y lo que queda asentado. Aca eso es un
+  anillo que crece y se desvanece, mas un punado de satelites alrededor.
+
+  No hay estado entre cuadros, asi que el tiempo del impacto se saca de la celda: cada
+  celda tiene su propio desfase y su propio periodo, y el reloj hace el resto. Como
+  los periodos no son multiplos entre si, los impactos nunca caen todos juntos.
+*/
+vec4 splashLayer(vec2 p, float cells, float t, float seed){
+  vec2 gp = p * cells;
+  vec2 cell = floor(gp);
+  vec2 f = fract(gp);
+  vec3 h = hash32(cell + seed);
+
+  // Solo una celda de cada siete llega a recibir impactos. Sin esta reja, con la
+  // grilla fina que hace falta para que la corona tenga tamano de corona, caian
+  // treinta gotas a la vez y el parabrisas se leia a agua hirviendo.
+  if (h.z > 0.14) return vec4(0.0);
+
+  // cada celda recibe un impacto cada tantos segundos, con su desfase
+  float periodo = 9.0 + h.x * 26.0;
+  float fase = fract((t + h.y * periodo) / periodo);
+  // el impacto ocupa solo el principio del ciclo: el resto del tiempo no pasa nada
+  float vida = 0.013;
+  if (fase > vida) return vec4(0.0);
+  float e = fase / vida;                       // 0 recien caida, 1 terminando
+
+  vec2 centre = vec2(0.5) + (hash22(cell + seed * 3.1) - 0.5) * 0.7;
+  vec2 d = f - centre;
+  float dist = length(d);
+
+  // la corona: un anillo que se abre y se apaga. Los radios van en unidades de
+  // celda, asi que con 70 celdas por metro (celda de 14 mm) la corona termina
+  // midiendo unos 7 mm de diametro, que es lo que mide de verdad.
+  float radio = 0.04 + e * 0.22;
+  float grosor = 0.045 * (1.0 - e * 0.55);
+  float anillo = smoothstep(grosor, 0.0, abs(dist - radio)) * (1.0 - e) * (1.0 - e);
+
+  vec4 out4 = vec4(0.0);
+  if (anillo > 0.001) {
+    vec2 n = normalize(d + 1e-5);
+    // la corona desvia hacia afuera, como una lente anular
+    out4.xy = n * anillo * 0.9 / cells;
+    out4.z = anillo * 0.85;
+    out4.w = anillo * 0.5;
+  }
+
+  // los satelites: cuatro gotitas que salen disparadas y caen
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float a = (hash11(fi + h.z * 17.0) + fi * 0.25) * 6.2831;
+    float alcance = (0.10 + hash11(fi * 3.7 + h.x * 9.0) * 0.18) * e;
+    vec2 sp = centre + vec2(cos(a), sin(a)) * alcance;
+    float sr = 0.022 * (1.0 - e * 0.6);
+    float sd = length(f - sp);
+    if (sd < sr) {
+      float m = smoothstep(sr, sr * 0.6, sd) * (1.0 - e);
+      if (m > out4.z) {
+        vec2 n = (f - sp) / sr;
+        out4.xy = -n * sr * 1.2 / cells;
+        out4.z = m;
+        out4.w = m * 0.7;
+      }
+    }
+  }
+  return out4;
+}
+
 /*
   Las gotas que corren.
 
@@ -151,7 +227,18 @@ vec4 runLayer(vec2 p, float cols, float t, float seed, float alto){
   float cx = (col + 0.5) / cols + wig;
   float dx = p.x - cx;
 
-  float head = fract(h.z + t * speed) * alto;
+  /*
+    HACIA ABAJO.
+
+    Estaba al reves y es fisica rota: en un auto parado el agua baja. El error era
+    sutil de ver en el codigo: p.y sale de la UV del plano, que crece hacia ARRIBA,
+    asi que un head que crece con el tiempo sube. El 1.0 menos lo da vuelta.
+
+    El reguero de gotitas (estela, mas abajo) se dibuja con dy > 0, o sea POR
+    ENCIMA de la cabeza, que es lo correcto justamente para una gota que baja: lo que
+    queda atras queda arriba.
+  */
+  float head = (1.0 - fract(h.z + t * speed)) * alto;
   float dy = p.y - head;
 
   float r = 0.0022 + h.y * 0.0032;
@@ -283,6 +370,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   d = topmost(d, runLayer(p,  9.0, t, 3.0, alto));
   d = topmost(d, runLayer(p, 14.0, t, 71.0, alto));
 
+  // los impactos, en dos densidades: unos pocos grandes y mas chicos seguidos
+  d = topmost(d, splashLayer(p, 70.0, t, 5.0));
+  d = topmost(d, splashLayer(p, 115.0, t, 131.0));
+
   /*
     El limpiaparabrisas.
 
@@ -401,7 +492,7 @@ export class RainGlassEffect extends Effect {
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
         ['uMask', new THREE.Uniform(null)],
         ['uScatter', new THREE.Uniform(scatter)],
-        ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.5, 0.42))],
+        ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.41, 0.215))],
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
       ]),
     })

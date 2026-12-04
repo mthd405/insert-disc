@@ -19,14 +19,34 @@ import { markAsGlass } from './RainMask'
  * el pilar A o el espejo: lo que esta delante del vidrio queda seco solo.
  */
 
+/*
+  Las cotas salen de medir el modelo, no de estimarlas: `scripts/medir_aberturas.py`
+  recorre interior.glb y devuelve el borde delantero del techo y el tope del tablero,
+  que son los dos rieles de la abertura.
+
+    riel de arriba (cabezal del techo):  z -0.290, y +0.800
+    riel de abajo  (tope del tablero):   z -0.418, y +0.632
+
+  De ahi salen el centro, el largo y la inclinacion. El valor viejo tenia 0.42 de
+  alto —el doble de la abertura real, 0.211— y por eso el borde de arriba se metia
+  dentro del techo: de ahi las gotas sobre la chapa. Y 1.5 de ancho en una cabina de
+  1.45, asi que tambien se pasaba por los costados.
+*/
 const WINDSHIELD = {
-  width: 1.5,
-  height: 0.42,
-  pos: [0, 0.741, -0.444] as [number, number, number],
-  tilt: 0.775, // 44.4 grados respecto de la vertical
+  width: 1.41,
+  height: 0.215,
+  pos: [0, 0.716, -0.354] as [number, number, number],
+  tilt: 0.651, // 37.3 grados respecto de la vertical
 }
 
+const VENTANILLA = { x: 0.7, y: 0.845, z: 0.08, largo: 0.78, alto: 0.19 }
+
+/** `?vidrio=1` pinta los vidrios de fucsia opaco, para verificar que calcen. */
+const DEBUG_VIDRIO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('vidrio')
+
 function GlassMaterial({ opacity = 0.05 }: { opacity?: number }) {
+  if (DEBUG_VIDRIO) return <meshBasicMaterial color="#ff00aa" side={THREE.DoubleSide} />
   return (
     <meshStandardMaterial
       color="#070a10"
@@ -70,24 +90,38 @@ function Wipers() {
     // easing: una escobilla arranca y frena, no se mueve a velocidad constante
     const e = barrido * barrido * (3 - 2 * barrido)
     const tiembla = Math.sin(t * 12.1) * 0.0015
-    if (izq.current) izq.current.rotation.z = -e * 1.25 + tiembla
-    if (der.current) der.current.rotation.z = -e * 1.2 + tiembla
+    // El barrido baja de 1.25 rad a 0.62: el parabrisas nuevo mide 21 cm de alto,
+    // no 42, asi que una escobilla que gira 70 grados se sale del vidrio por arriba
+    // y por abajo en vez de barrerlo.
+    if (izq.current) izq.current.rotation.z = -e * 0.62 + tiembla
+    if (der.current) der.current.rotation.z = -e * 0.6 + tiembla
   })
 
   return (
-    <group position={[0, 0.6, -0.62]} rotation={[WINDSHIELD.tilt, 0, 0]}>
+    /*
+      Al pie del parabrisas NUEVO. El grupo se apoya en el borde de abajo del vidrio,
+      calculado desde su centro: bajar media altura a lo largo del plano inclinado.
+    */
+    <group
+      position={[
+        0,
+        WINDSHIELD.pos[1] - (WINDSHIELD.height / 2) * Math.cos(WINDSHIELD.tilt),
+        WINDSHIELD.pos[2] - (WINDSHIELD.height / 2) * Math.sin(WINDSHIELD.tilt),
+      ]}
+      rotation={[WINDSHIELD.tilt, 0, 0]}
+    >
       {([
-        [-0.46, izq],
-        [0.1, der],
+        [-0.5, izq],
+        [0.06, der],
       ] as const).map(([x, ref], i) => (
         <group key={i} ref={ref} position={[x, 0.02, 0.012]}>
           {/* el brazo nace en el pivote: por eso la pala va corrida media longitud */}
-          <mesh position={[0.26, 0, 0]}>
-            <boxGeometry args={[0.52, 0.009, 0.006]} />
+          <mesh position={[0.21, 0, 0]}>
+            <boxGeometry args={[0.42, 0.008, 0.005]} />
             <meshStandardMaterial color="#070708" roughness={0.9} />
           </mesh>
-          <mesh position={[0.1, 0, -0.004]}>
-            <boxGeometry args={[0.2, 0.006, 0.006]} />
+          <mesh position={[0.08, 0, -0.004]}>
+            <boxGeometry args={[0.16, 0.005, 0.005]} />
             <meshStandardMaterial color="#0a0a0c" roughness={0.7} metalness={0.3} />
           </mesh>
         </group>
@@ -110,16 +144,22 @@ export function Glass() {
         <GlassMaterial />
       </mesh>
 
-      {/* ventanillas laterales */}
+      {/*
+        Ventanillas laterales.
+
+        Estaban de 0.61 a 0.91 de alto, o sea que medio vidrio caia POR DEBAJO del
+        alfeizar, encima del panel de la puerta: por eso aparecian gotas sobre el
+        tapizado. Ahora arrancan en el alfeizar.
+      */}
       {[-1, 1].map((s) => (
         <mesh
           key={s}
           ref={markAsGlass}
-          position={[s * 0.76, 0.76, 0.1]}
+          position={[s * VENTANILLA.x, VENTANILLA.y, VENTANILLA.z]}
           rotation={[0, s * Math.PI * 0.5, 0]}
           renderOrder={10}
         >
-          <planeGeometry args={[0.8, 0.3]} />
+          <planeGeometry args={[VENTANILLA.largo, VENTANILLA.alto]} />
           <GlassMaterial opacity={0.065} />
         </mesh>
       ))}
