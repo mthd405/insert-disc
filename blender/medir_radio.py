@@ -49,6 +49,20 @@ ZONA = {'x': (-0.12, 0.45), 'y': (0.38, 0.64), 'z': (-0.80, -0.26)}
 
 # El rectangulo de la radio, leido sobre docs/capturas/R0-cycles-cabina.png (1280x800)
 CAJA_PX = (947, 444, 1120, 490)
+
+#
+# EL RESULTADO DE LA MEDICION, para que lo use quien lo necesite.
+#
+# Esta escrito aca y no copiado a mano en cada lado porque ya paso una vez que la
+# posicion de la radio viviera en dos archivos y se desincronizara. Lo devolvio
+# por_la_imagen() tirando nueve rayos por el rectangulo de pixeles de arriba.
+#
+# (minimo, maximo) por eje, en metros y en coordenadas de la escena web.
+VOLUMEN = {
+    'x': (-0.0093, 0.1922),
+    'y': (0.4404, 0.4946),
+    'z': (-0.4354, -0.4278),
+}
 RES = (1280, 800)
 
 

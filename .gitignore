@@ -9,6 +9,11 @@ car_interior.zip
 # salidas intermedias del pipeline de Blender
 blender/**/*.blend
 blender/**/*.blend1
+
+# ...pero el arte que modela Santi a mano SI se versiona: no se puede regenerar con
+# un script. blender/radio_base.blend queda afuera a proposito, ese sale de
+# `blender -b -P blender/radio_base.py` en diez segundos.
+!blender/assets/*.blend
 *.log
 
 .DS_Store
