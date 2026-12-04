@@ -388,30 +388,42 @@ canvas {
 /*
   LO QUE YA CARGO, subiendo desde abajo.
 
-  `bottom: 0` con el alto variable: el relleno crece hacia arriba, que es lo que pidio
-  Santi y lo que hace que se lea como un vaso que se llena y no como una barra. El
-  degrade en los ultimos pixeles es lo que evita que el borde superior sea una linea
-  recta perfecta: el agua no tiene borde duro.
+  UN COLOR PLANO, sin degrade. Antes los ultimos pixeles del borde superior se
+  desvanecian, con la idea de que el agua no tiene borde duro. Pero esto no es agua:
+  es un vector llenandose, y un degrade ahi no lo ablanda, lo ensucia. Color solido y
+  canto limpio.
+
+  Y el movimiento es `transform: scaleY` con el origen abajo, NO alto variable: una
+  transicion o animacion de `height` obliga al navegador a recalcular el layout en cada
+  cuadro, y eso vive en el hilo principal — el mismo que la compilacion de shaders
+  bloquea. `transform` lo corre el COMPOSITOR, que es otro hilo.
+
+  ACA NO HAY NI TRANSICION NI ANIMACION DECLARADA. La animacion la crea
+  `src/ui/Cargando.tsx` con la Web Animations API y vive alla entera, por una razon
+  concreta: hace falta poder ADELANTARLE EL RELOJ cuando llega progreso real, y eso una
+  regla de CSS no lo permite. Lo unico que queda aca es el estado de reposo.
+
+  La historia de por que no es una transicion esta en ese archivo; resumida: una
+  transicion anima hacia un objetivo que escribe JavaScript, asi que cuando JavaScript
+  se bloquea el relleno llega al objetivo viejo y SE ESTACIONA. Medido: dos capturas
+  seguidas identicas al pixel.
 */
 .cargando-lleno {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(
-    to top,
-    rgba(240, 237, 230, 0.96) 0%,
-    rgba(240, 237, 230, 0.96) calc(100% - 6px),
-    rgba(240, 237, 230, 0.55) 100%
-  );
-  transition: height 0.12s linear;
-}
-
-/* quien prefiere no ver cosas moviendose ve el logo entero y quieto */
-@media (prefers-reduced-motion: reduce) {
-  .cargando-lleno {
-    transition: none;
-  }
+  height: 100%;
+  transform-origin: bottom center;
+  /*
+    El estado de reposo es el primer cuadro de la animacion, no cero: si fuera cero
+    habria un parpadeo de un cuadro entre que el nodo existe y que la animacion
+    arranca. Y un relleno de altura cero no se ve, y el primer cuadro tiene que mostrar
+    que la cosa empezo.
+  */
+  transform: scaleY(0.015);
+  background: #f0ede6;
+  will-change: transform;
 }
 
 /*

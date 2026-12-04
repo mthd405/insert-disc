@@ -1,5 +1,104 @@
 # LOG de la sesión larga
 
+## Ronda 10 — docs/05-correcciones.md
+
+En curso. Va punto por punto, con la captura y la medicion de cada uno.
+
+### D1 — `blender/radio_base.blend`
+
+**La ruta: `blender/radio_base.blend`.** Lo genera `blender -b -P blender/radio_base.py`
+en unos diez segundos, asi que lo que se versiona es el script y no el archivo.
+
+Lo que tiene adentro:
+
+- El interior completo separado por zonas, con la misma escala, los mismos ejes y las
+  normales del techo ya corregidas que usa el navegador.
+- `radio_original`: las 202 caras de la radio que trae dibujada el tablero, separadas
+  del resto y apagadas. Separadas y no borradas a proposito, por si sirven de guia.
+- `REF_radio_volumen`: la caja del hueco medido. Centro (0,0915 / 0,4675 / -0,4316),
+  tamano 0,2015 x 0,0542 x 0,0076 m.
+- `CAMARA_cabina`: la camara del conductor, mismo lente y mismo encuadre que la escena.
+- Un texto `LEEME` con las convenciones. La primera en mayusculas, porque no es
+  evidente y se paga caro: **esta escena tiene la Y para arriba, no la Z.**
+
+El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la chapa del
+tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
+carcasa puede ser tan profunda como haga falta.
+
+### A — pantalla de carga
+
+**El criterio del documento es "grabar la carga y que no haya un solo frame congelado",
+asi que se midio, no se miro.** Se captura la carga cuadro a cuadro con el navegador
+(que saca la foto desde su propio proceso, no desde el hilo de la pagina) y se cuentan
+los pixeles encendidos del logo en cada captura con PIL.
+
+**Antes (transicion CSS sobre `transform`, la version que ya habia):**
+
+```
+cuadro  px_encendidos  borde_sup  delta_px
+   1           10       None
+   2           25        103       +15
+   3         1766         68     +1741
+   4         1766         68        +0     <-- congelado
+   5         1947         64      +181
+   ...
+```
+
+Los cuadros 3 y 4 son identicos al pixel. Y los dos primeros estan practicamente en
+cero: el relleno no arrancaba hasta que llegaba el primer progreso real.
+
+**Por que pasaba, que es lo interesante.** La version anterior ya habia sacado la
+animacion del hilo principal —transicion CSS sobre `transform`, que corre en el
+compositor— y aun asi se congelaba. La razon es que **una transicion anima HACIA UN
+OBJETIVO, y el objetivo lo escribe JavaScript.** El compositor movia el relleno hasta
+ese objetivo, eso andaba bien, y al llegar SE ESTACIONABA, porque el objetivo siguiente
+no llegaba nunca: el hilo que tenia que escribirlo estaba compilando shaders. Sacar la
+animacion del hilo principal no sirve de nada si la META sigue viniendo de ahi.
+
+**Lo que hay ahora.** Una sola animacion (Web Animations API, sobre `transform`, o sea
+compositor) que arranca al montarse el componente y **corre sola de punta a punta**.
+Nadie tiene que alimentarla: el compositor la sigue dibujando aunque el hilo principal
+este muerto diez segundos. Esa es la garantia, y no depende de que nada salga bien.
+
+El progreso real no la empuja: la **adelanta**. Cuando llega una novedad se le mueve el
+reloj a la animacion hasta donde corresponde, y solo hacia adelante. Si la carga va
+rapida el progreso real la arrastra; si se traba, la animacion sigue sola, cada vez mas
+despacio. Para poder hacer eso hay que invertir la curva —dado un nivel de relleno, en
+que milisegundo de la animacion cae— asi que la cubic-bezier esta resuelta a mano en
+`src/ui/Cargando.tsx`, en los dos sentidos: Newton para ir, biseccion para volver
+(Newton falla al final, donde la pendiente tiende a cero).
+
+**Despues, dos corridas seguidas:**
+
+```
+corrida 1                        corrida 2
+cuadro  px      delta            cuadro  px      delta
+   1   1342                         1   1342
+   2   1397     +55                 2   2616    +1274
+   3   1851    +454                 3   2883     +267
+   4   1887     +36                 4   3005     +122
+   5   2297    +410                 5   3091      +86
+   6   2558    +261
+   7   2845    +287
+   8   3086    +241
+```
+
+Todos los deltas positivos, ninguno cero. Y el primer cuadro ya esta en 1342 px: el
+relleno se mueve desde que existe. Los deltas chicos (+36, +55) son justamente la
+animacion sola tapando un bloqueo de compilacion, que es para lo que esta.
+
+Lo otro que pedia el bloque A ya estaba y queda: un solo color plano sin degrade, sin
+sombra ni brillo encima, y la compilacion partida en tandas de diez mallas con
+`compileAsync` (la extension `KHR_parallel_shader_compile` esta disponible, asi que el
+enlazado va en hilos del driver) y un cuadro libre entre tanda y tanda.
+
+**Lo que no se puede afirmar desde aca:** las capturas del navegador a veces se caen con
+"la pagina no termino de dibujar en 5 s" justo durante el bloque de compilacion mas
+pesado. Eso puede ser el panel incrustado o puede ser la GPU ocupada enlazando
+programas; no se puede distinguir desde este lado. Lo que si esta medido es que **cuando
+la captura sale, el relleno siempre avanzo.**
+
+
 ## Ronda 9 — docs/04-correcciones.md
 
 Trece commits: uno por bloque, el resumen, y dos de pulido. Antes: `capturas/R1-web-raw-antes.jpg`. Después:

@@ -288,7 +288,20 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
           if (!vivo || abortado) return
           for (const m of mallas) m.visible = false
           for (let k = i; k < Math.min(i + LOTE, mallas.length); k++) mallas[k].visible = true
-          gl.compile(scene, camera)
+          /*
+            compileAsync cuando el navegador tiene KHR_parallel_shader_compile.
+
+            La diferencia esta en el ENLAZADO, que es la mitad cara de compilar un
+            shader. Sin la extension, `linkProgram` bloquea hasta terminar; con ella,
+            el driver enlaza en sus propios hilos y uno pregunta despues si ya esta.
+            Como aca ademas se compila de a diez mallas, la espera de cada tanda es
+            corta y el hilo principal queda libre para pintar entre una y otra.
+
+            Si la extension no esta, three cae solo en una espera por temporizador y
+            el resultado es el mismo que `compile()`, nada mas que sin bloquear de
+            golpe. Por eso no hace falta preguntar: se pide siempre el asincronico.
+          */
+          await gl.compileAsync(scene, camera)
           // un cuadro libre: es lo que le permite al navegador pintar el logo
           await esperar(1)
           avisar.current?.(
