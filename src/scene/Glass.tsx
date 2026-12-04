@@ -39,7 +39,12 @@ const WINDSHIELD = {
     cabezal, el espejo— queda seco solo. Lo que no se puede es quedarse corto, porque
     entonces hay un pedazo de calle que se ve sin agua y el vidrio deja de existir.
   */
-  width: 1.55,
+  /*
+    De 1.55 a 1.46. Seguia siendo mas ancho que la cabina (1.45), asi que sus bordes
+    laterales quedaban por fuera del auto y el vidrio no terminaba en ningun lado: se
+    iba del cuadro. Un vidrio que no termina es un vidrio que no existe.
+  */
+  width: 1.46,
   height: 0.30,
   pos: [0, 0.748, -0.330] as [number, number, number],
   tilt: 0.651, // 37.3 grados respecto de la vertical
@@ -75,8 +80,10 @@ function useVidrio(w: number, h: number) {
   }, [w, h])
 }
 
-function GlassMaterial({ opacity = 0.05 }: { opacity?: number }) {
-  if (DEBUG_VIDRIO) return <meshBasicMaterial color="#ff00aa" side={THREE.DoubleSide} />
+function GlassMaterial({ opacity = 0.05, debug = '#ff00aa' }: { opacity?: number; debug?: string }) {
+  // en depuracion cada vidrio lleva SU color: pintados todos del mismo no se puede
+  // contestar la pregunta que importa, que es si se leen como tres o como uno
+  if (DEBUG_VIDRIO) return <meshBasicMaterial color={debug} side={THREE.DoubleSide} />
   return (
     <meshStandardMaterial
       color="#070a10"
@@ -100,7 +107,17 @@ function GlassMaterial({ opacity = 0.05 }: { opacity?: number }) {
  *
  * Entre pasada y pasada no quedan quietos: vibran apenas con el motor al ralentí.
  */
-export const CICLO = { periodo: 9, pasada: 0.75, remojado: 5 }
+/*
+  `?ciclo=2.5` acorta el periodo. Es para poder VER la escobilla sin esperar: con el
+  periodo real de 9 segundos y una pasada de 0.75, la escobilla esta en movimiento el
+  8 % del tiempo, asi que verificar que barre para donde tiene que barrer es cuestion
+  de suerte. El resto de la cadena lo lee de aca, asi que el agua sigue sincronizada.
+*/
+const PERIODO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('ciclo')
+    ? parseFloat(new URLSearchParams(location.search).get('ciclo')!)
+    : 9
+export const CICLO = { periodo: PERIODO, pasada: 0.75, remojado: Math.min(5, PERIODO * 0.55) }
 
 function Wipers() {
   const izq = useRef<THREE.Group>(null)
@@ -123,8 +140,20 @@ function Wipers() {
     // El barrido baja de 1.25 rad a 0.62: el parabrisas nuevo mide 21 cm de alto,
     // no 42, asi que una escobilla que gira 70 grados se sale del vidrio por arriba
     // y por abajo en vez de barrerlo.
-    if (izq.current) izq.current.rotation.z = -e * 0.62 + tiembla
-    if (der.current) der.current.rotation.z = -e * 0.6 + tiembla
+    /*
+      EL SIGNO. Era negativo y ese era el "los parabrisas se van para abajo" del
+      informe: no se hundia el vidrio, se hundian las escobillas.
+
+      En reposo la pala se apoya horizontal sobre el borde de abajo del parabrisas,
+      que es su lugar. Un giro NEGATIVO en Z lleva el +X hacia el -Y, o sea que la
+      pala bajaba: con 0.62 rad y 42 cm de largo, la punta se iba 24 cm por debajo de
+      su pivote. El parabrisas mide 30 cm de alto, asi que la escobilla desaparecia
+      entera adentro del tablero en vez de barrer el vidrio.
+
+      Una escobilla sube desde su descanso. El signo va positivo.
+    */
+    if (izq.current) izq.current.rotation.z = e * 0.62 + tiembla
+    if (der.current) der.current.rotation.z = e * 0.6 + tiembla
   })
 
   return (
@@ -160,21 +189,133 @@ function Wipers() {
   )
 }
 
+/**
+ * La serigrafía del perímetro.
+ *
+ * Es la banda negra impresa que lleva todo parabrisas pegado: una franja sólida en el
+ * borde y después una trama de puntos que se va abriendo hacia adentro. Está para
+ * proteger el adhesivo del sol, pero acá hace otra cosa, que es la que pide el punto
+ * C1 del documento: DELIMITA EL VIDRIO.
+ *
+ * Sin ella los tres vidrios se leen como uno solo, y no porque estén mal puestos
+ * —están cada uno en su abertura, con el pilar A entre medio— sino porque de noche el
+ * pilar es negro y el vidrio también, así que no hay nada que marque dónde termina
+ * uno y empieza el otro. La serigrafía sí lo marca, porque es negro OPACO contra la
+ * calle encendida: un marco oscuro alrededor de cada abertura.
+ *
+ * La trama de puntos no es decoración. Un borde que pasa de opaco a transparente de
+ * golpe se lee a recorte; con los puntos abriéndose, el ojo lee una transición
+ * impresa, que es lo que es.
+ */
+function serigrafia(w: number, h: number, anchoBanda: number, anchoTrama: number) {
+  const K = 700
+  const W = Math.max(8, Math.round(w * K))
+  const H = Math.max(8, Math.round(h * K))
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  // negro = transparente en el alphaMap; blanco = opaco
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, W, H)
+
+  const banda = Math.round(anchoBanda * K)
+  const trama = Math.round(anchoTrama * K)
+
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, W, banda)
+  ctx.fillRect(0, H - banda, W, banda)
+  ctx.fillRect(0, 0, banda, H)
+  ctx.fillRect(W - banda, 0, banda, H)
+
+  /*
+    Celdas de 6 mm, no de 3.
+
+    Un punto de serigrafía de verdad mide dos o tres milímetros. A 6 mm esto está
+    exagerado al doble, y es a propósito, por la misma razón por la que las gotas de
+    la ronda pasada se agrandaron: el vidrio lateral ocupa unos 250 píxeles en
+    pantalla, así que un punto de 3 mm cae en UN píxel. Una trama de un píxel no se
+    ve como una trama: se ve como ruido, y al mover la cabeza hace muaré, que es lo
+    peor que puede pasarle a un borde que está justamente para delimitar. A 6 mm cada
+    punto tiene dos o tres píxeles y se lee como lo que es.
+  */
+  const paso = Math.round(0.006 * K)
+  const puntos = (x0: number, y0: number, x1: number, y1: number, eje: 'x' | 'y') => {
+    for (let y = y0; y < y1; y += paso) {
+      for (let x = x0; x < x1; x += paso) {
+        const d = eje === 'y'
+          ? Math.min(Math.abs(y - y0), Math.abs(y - y1)) / trama
+          : Math.min(Math.abs(x - x0), Math.abs(x - x1)) / trama
+        // el radio cae con el cuadrado: así la trama se abre rápido y no se lee a
+        // degradé gris, que es como se ve una serigrafía mal hecha
+        const r = (paso / 2) * Math.max(0, 1 - d) ** 2
+        if (r < 0.25) continue
+        ctx.beginPath()
+        ctx.arc(x + paso / 2, y + paso / 2, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+  puntos(0, banda, W, banda + trama, 'y')
+  puntos(0, H - banda - trama, W, H - banda, 'y')
+  puntos(banda, 0, banda + trama, H, 'x')
+  puntos(W - banda - trama, 0, W - banda, H, 'x')
+
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.NoColorSpace
+  t.anisotropy = 8
+  return t
+}
+
+function useSerigrafia(w: number, h: number, banda: number, trama: number) {
+  return useMemo(
+    () => ({ mapa: serigrafia(w, h, banda, trama), geo: new THREE.PlaneGeometry(w, h) }),
+    [w, h, banda, trama],
+  )
+}
+
+/**
+ * El marco serigrafiado de un vidrio, 4 mm por delante, del lado de adentro.
+ *
+ * La banda va proporcionada al vidrio y no fija: 2 cm de negro pleno sobre un
+ * parabrisas de 30 cm de alto es una franja; los mismos 2 cm sobre una ventanilla de
+ * 19 cm se comen un quinto del vidrio y la ventanilla deja de ser una ventanilla.
+ */
+function Serigrafia({ w, h, banda = 0.02, trama = 0.026 }: {
+  w: number; h: number; banda?: number; trama?: number
+}) {
+  const { mapa, geo } = useSerigrafia(w, h, banda, trama)
+  if (DEBUG_VIDRIO) return null
+  return (
+    <mesh geometry={geo} position={[0, 0, 0.004]} renderOrder={11}>
+      <meshStandardMaterial
+        color="#030304"
+        alphaMap={mapa}
+        transparent
+        depthWrite={false}
+        // no es negro mate de pintura: es tinta cerámica horneada sobre vidrio, que
+        // tiene su propio brillo bajo y devuelve la franja de la calle como una línea
+        roughness={0.42}
+        metalness={0}
+        envMapIntensity={1.1}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  )
+}
+
 export function Glass() {
   const geoParabrisas = useVidrio(WINDSHIELD.width, WINDSHIELD.height)
   const geoVentanilla = useVidrio(VENTANILLA.largo, VENTANILLA.alto)
   return (
     <group>
       {/* parabrisas */}
-      <mesh
-        ref={markAsGlass}
-        geometry={geoParabrisas}
-        position={WINDSHIELD.pos}
-        rotation={[WINDSHIELD.tilt, 0, 0]}
-        renderOrder={10}
-      >
-        <GlassMaterial />
-      </mesh>
+      <group position={WINDSHIELD.pos} rotation={[WINDSHIELD.tilt, 0, 0]}>
+        <mesh ref={markAsGlass} geometry={geoParabrisas} renderOrder={10}>
+          <GlassMaterial />
+        </mesh>
+        <Serigrafia w={WINDSHIELD.width} h={WINDSHIELD.height} />
+      </group>
 
       {/*
         Ventanillas laterales.
@@ -184,16 +325,16 @@ export function Glass() {
         tapizado. Ahora arrancan en el alfeizar.
       */}
       {[-1, 1].map((s) => (
-        <mesh
+        <group
           key={s}
-          ref={markAsGlass}
-          geometry={geoVentanilla}
           position={[s * VENTANILLA.x, VENTANILLA.y, VENTANILLA.z]}
           rotation={[0, s * Math.PI * 0.5, 0]}
-          renderOrder={10}
         >
-          <GlassMaterial opacity={0.065} />
-        </mesh>
+          <mesh ref={markAsGlass} geometry={geoVentanilla} renderOrder={10}>
+            <GlassMaterial opacity={0.065} debug={s < 0 ? '#00d5ff' : '#ffd400'} />
+          </mesh>
+          <Serigrafia w={VENTANILLA.largo} h={VENTANILLA.alto} banda={0.012} trama={0.016} />
+        </group>
       ))}
 
       {/*

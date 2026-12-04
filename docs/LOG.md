@@ -4,6 +4,93 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque C · vidrios
+
+`src/scene/Glass.tsx`, `src/shaders/RainGlassEffect.ts`.
+Captura: `capturas/R6-C-vidrios.jpg`.
+
+**C4 primero, porque era un bug y se resolvio solo al mirarlo.** "Los parabrisas se
+van para abajo" no era el vidrio: eran las escobillas, y era un signo. En reposo la
+pala se apoya horizontal sobre el borde de abajo del parabrisas. El barrido estaba en
+`rotation.z = -e * 0.62`, y un giro negativo en Z lleva el +X hacia el -Y: la pala
+BAJABA. Con 42 cm de pala y 0,62 rad, la punta se iba 24 cm por debajo del pivote, y
+el parabrisas mide 30 cm de alto, asi que la escobilla desaparecia entera adentro del
+tablero en vez de barrer el vidrio. Signo positivo y listo.
+
+**C1 · que se lean como tres y no como uno.** Lo primero fue pintar cada vidrio de un
+color distinto con `?vidrio=1` —estaban los tres del mismo fucsia, asi que no se podia
+contestar la pregunta— y ahi se vio que NO estaban mal puestos: cada uno esta en su
+abertura y el pilar A esta entre medio. Lo que pasa es que de noche el pilar es negro
+y el vidrio tambien, asi que no hay nada que marque donde termina uno y empieza el
+otro.
+
+La solucion es la que pide el documento y es la que usa un auto de verdad: la
+SERIGRAFIA del perimetro, la banda negra impresa que lleva todo vidrio pegado. Negro
+opaco contra la calle encendida, o sea un marco oscuro alrededor de cada abertura. Va
+con su trama de puntos abriendose hacia adentro, porque un borde que pasa de opaco a
+transparente de golpe se lee a recorte.
+
+Dos decisiones de escala que importan:
+
+- **Los puntos van a 6 mm y no a 2 o 3**, que es lo que miden de verdad. El vidrio
+  lateral ocupa unos 250 px en pantalla, asi que un punto de 3 mm cae en UN pixel: una
+  trama de un pixel no se ve como trama, se ve como ruido, y al mover la cabeza hace
+  muare. Es la misma decision que se tomo con el tamano de las gotas en la ronda 8.
+- **La banda va proporcionada al vidrio.** 2 cm sobre un parabrisas de 30 cm de alto
+  es una franja; los mismos 2 cm sobre una ventanilla de 19 cm se comen un quinto del
+  vidrio.
+
+Y el parabrisas baja de 1,55 a 1,46 de ancho: seguia siendo mas ancho que la cabina
+(1,45), asi que sus bordes laterales quedaban por fuera del auto y el vidrio no
+terminaba en ningun lado.
+
+**C3 · las gotas feas.** El diagnostico no era el tamano, era la COBERTURA. Habia
+siete capas de gotas y las dos finas iban con 0,96 y 0,94 de relleno: practicamente
+todas sus celdas tenian gota. Con 88 celdas por metro eso es una alfombra de gotas de
+menos de un pixel cubriendo el vidrio entero, y como el compositor se queda con la
+gota de ARRIBA, las grandes —las unicas que se leen como gotas— quedaban picoteadas
+por encima por la alfombra. De ahi el ruido.
+
+Ahora son cinco capas, la fina con la mitad de relleno, y el peso repartido para que
+haya muchas medianas y pocas gordas. Ademas cada gota se defiende mejor sola:
+
+- **Dos lobulos especulares.** El punto duro (exponente 46) es el reflejo de la
+  fuente, el alfiler de luz que hace que una gota se lea como gota. El segundo,
+  ancho y debil (exponente 7), es el cielo entero que la gota tambien devuelve, y es
+  lo que la mantiene visible cuando no hay ningun farol en la direccion justa. Con un
+  solo lobulo duro el vidrio quedaba a manchones.
+- **Mas refraccion** (3,5 a 4,4 veces el radio). Cuanto mas grande el desplazamiento
+  frente al radio, mas invertida queda la miniatura de adentro, que es lo que hace que
+  la gota se lea como LENTE y no como un agujero borroso.
+
+**C2 · fisica distinta por vidrio.** Ya habia una diferencia (los hilos) pero era
+timida. Ahora las tres cosas se reparten segun cuan vertical es el vidrio, que el pase
+saca de la normal de cada uno:
+
+| | parabrisas (37 grados) | ventanilla (90 grados) |
+|---|---|---|
+| gotas que se quedan | 100 % | 50 % |
+| hilos que escurren | 35 %, 6 columnas, lentos | 100 %, 28 columnas, 4 veces mas rapido |
+| impactos | 100 % | 20 % |
+
+La razon es fisica y esta escrita en el shader: contra un vidrio inclinado 37 grados
+la componente del peso que aprieta la gota contra el vidrio es grande, asi que la
+gota se queda; contra uno vertical no hay nada que la sostenga. Y la lluvia cae con
+una componente vertical grande con el auto parado, asi que el parabrisas la recibe
+casi de frente —cada gota estalla— y la ventanilla la recibe de canto.
+
+**Una cosa que aparecio midiendo y conviene saber:** la cabina late con el ciclo del
+limpiaparabrisas, aun con `?quieto=1`. Es correcto y no es un error: con el vidrio
+cargado de agua la dispersion lo vuelve lo mas brillante del cuadro, el florecido
+reparte eso sobre el tablero, y despues de cada pasada el vidrio queda limpio y la
+cabina se oscurece. Son nueve segundos de ciclo y la diferencia entre el punto mas
+claro y el mas oscuro es grande, asi que para comparar capturas hay que mirar en que
+momento del ciclo esta cada una.
+
+**Herramienta nueva: `?ciclo=2`** acorta el periodo del limpiaparabrisas. Con el
+periodo real de 9 segundos la escobilla esta en movimiento el 8 % del tiempo, asi que
+verificar para donde barre era cuestion de suerte.
+
 ### Bloque B · iluminacion, rim lights y forma
 
 `src/scene/entornoCabina.ts` (nuevo), `src/scene/Lighting.tsx`, `src/scene/Effects.tsx`,

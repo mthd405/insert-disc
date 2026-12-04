@@ -121,12 +121,26 @@ vec4 dropLayer(vec2 p, float cells, float seed, float rMin, float rMax, float fi
     suficiente fuerza la miniatura de adentro queda invertida, que es lo que pasa
     de verdad. El desplazamiento se divide por cells para volver a espacio UV.
   */
-  float power = r * 3.5;
+  // de 3.5 a 4.4: cuanto mas grande el desplazamiento frente al radio, mas invertida
+  // queda la miniatura de adentro, que es lo que hace que la gota se lea como LENTE
+  // y no como un agujero borroso
+  float power = r * 4.4;
   vec2 off = -(rot(-ang) * n) * power / cells;
 
   // reflejo especular del casquete. Luz desde arriba a la izquierda, como el farol.
+  /*
+    Dos lobulos, no uno.
+
+    El punto duro (exponente 46) es el reflejo de la fuente: un alfiler de luz que es
+    lo que hace que una gota se lea como una gota y no como una mancha. Pero una gota
+    real tambien devuelve, mucho mas debil y mucho mas ancho, todo el cielo que tiene
+    encima — y eso es lo que la mantiene visible cuando no hay ningun farol en la
+    direccion justa. Con un solo lobulo duro, las gotas que no apuntan a una luz
+    desaparecen, y el vidrio queda a manchones.
+  */
   vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
-  float spec = pow(max(0.0, dot(normalize(vec3(n * 0.8, nz)), L)), 46.0);
+  float ndl = max(0.0, dot(normalize(vec3(n * 0.8, nz)), L));
+  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.16;
 
   return vec4(off, mask, spec);
 }
@@ -383,14 +397,35 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     las que se leen, y son las que mas relleno llevan, porque es lo que pide la
     referencia: muchas, chicas y nitidas.
   */
+  /*
+    RONDA 9: MENOS CAPAS Y MENOS RELLENO. Esto es el "las gotas se ven feas" del
+    informe, y el diagnostico no era el tamano sino la COBERTURA.
+
+    Las dos capas finas iban con 0.96 y 0.94 de relleno, o sea que practicamente
+    todas sus celdas tenian gota. Con 88 celdas por metro eso es una alfombra de
+    gotas de menos de un pixel cubriendo el vidrio entero, y topmost se queda con
+    la de arriba: las gotas grandes, que son las unicas que se leen como gotas,
+    quedaban picoteadas por encima por la alfombra. El resultado es exactamente lo
+    que decia el informe, ruido.
+
+    Ahora la capa fina existe —hace falta, un vidrio mojado nunca esta liso— pero con
+    la mitad de relleno, y las que se leen son las medianas y las gordas, con el
+    relleno repartido para que haya muchas medianas y pocas gordas.
+
+    retencion es el punto C2: cuanta agua se QUEDA pegada. Un parabrisas inclinado
+    37 grados sostiene la gota (la componente del peso contra el vidrio es grande);
+    una ventanilla vertical no la sostiene y el agua escurre enseguida. Asi que el
+    mismo campo de gotas lleva casi el doble de relleno en el parabrisas que en la
+    ventanilla, y la diferencia se ve sola al girar la cabeza.
+  */
+  float retencion = mix(1.0, 0.5, vert);
+
   vec4 d = vec4(0.0);
-  d = topmost(d, dropLayer(p,  88.0,  3.3, 0.07, 0.16, 0.96, 0.9));
-  d = topmost(d, dropLayer(p,  72.0,  7.1, 0.08, 0.18, 0.94, 0.35));
-  d = topmost(d, dropLayer(p,  60.0, 11.3, 0.09, 0.20, 0.90, 0.0));
-  d = topmost(d, dropLayer(p,  50.0, 27.9, 0.10, 0.22, 0.80, 0.7));
-  d = topmost(d, dropLayer(p,  43.0, 43.1, 0.11, 0.24, 0.62, 1.9));
-  d = topmost(d, dropLayer(p,  37.0, 61.7, 0.12, 0.26, 0.44, 2.8));
-  d = topmost(d, dropLayer(p,  31.0, 83.3, 0.13, 0.28, 0.26, 4.1));
+  d = topmost(d, dropLayer(p, 110.0,  3.3, 0.05, 0.13, 0.42 * retencion, 0.9));
+  d = topmost(d, dropLayer(p,  62.0,  7.1, 0.07, 0.17, 0.50 * retencion, 0.35));
+  d = topmost(d, dropLayer(p,  46.0, 11.3, 0.10, 0.26, 0.55 * retencion, 0.0));
+  d = topmost(d, dropLayer(p,  38.0, 27.9, 0.11, 0.28, 0.40 * retencion, 0.7));
+  d = topmost(d, dropLayer(p,  30.0, 43.1, 0.12, 0.30, 0.22 * retencion, 1.9));
 
   /*
     El agua que corre, distinta en cada vidrio.
@@ -404,21 +439,33 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     en vez de dejarlos caer derecho. Eso ultimo se consigue inclinando la coordenada
     antes de calcular las columnas: un corte oblicuo de la misma grilla.
   */
-  float sesgo = 0.33 * vert;                      // cuanto los cruza el viento
+  float sesgo = 0.38 * vert;                      // cuanto los cruza el viento
   vec2 pv = vec2(p.x + p.y * sesgo, p.y);
-  float columnas = mix(9.0, 26.0, vert);
-  float apuro = mix(1.0, 2.6, vert);              // la vertical escurre mas rapido
+  float columnas = mix(6.0, 28.0, vert);
+  float apuro = mix(0.7, 2.8, vert);              // la vertical escurre mas rapido
 
-  d = topmost(d, runLayer(pv, columnas,        t * apuro, 3.0,  alto));
-  d = topmost(d, runLayer(pv, columnas * 1.55, t * apuro, 71.0, alto));
+  vec4 hilo = topmost(runLayer(pv, columnas,        t * apuro, 3.0,  alto),
+                      runLayer(pv, columnas * 1.55, t * apuro, 71.0, alto));
   // y en la ventanilla, un tercer juego de hilos todavia mas finos y seguidos
   if (vert > 0.5) {
-    d = topmost(d, runLayer(pv, columnas * 2.3, t * apuro * 1.3, 211.0, alto));
+    hilo = topmost(hilo, runLayer(pv, columnas * 2.3, t * apuro * 1.3, 211.0, alto));
   }
+  // el parabrisas casi no escurre: la gota se queda y cada tanto una arranca
+  hilo.zw *= mix(0.35, 1.0, vert);
+  d = topmost(d, hilo);
 
-  // los impactos, en dos densidades: unos pocos grandes y mas chicos seguidos
-  d = topmost(d, splashLayer(p, 70.0, t, 5.0));
-  d = topmost(d, splashLayer(p, 115.0, t, 131.0));
+  /*
+    Los impactos, al reves que los hilos: casi todos en el parabrisas.
+
+    La lluvia cae con una componente vertical grande y el auto esta quieto, asi que
+    el parabrisas —inclinado 37 grados— la recibe casi de frente y cada gota ESTALLA.
+    Una ventanilla vertical recibe las mismas gotas de canto: ahi casi no hay impacto,
+    hay agua que llega de costado y se va para abajo.
+  */
+  float golpes = mix(1.0, 0.2, vert);
+  vec4 sp = topmost(splashLayer(p, 70.0, t, 5.0), splashLayer(p, 115.0, t, 131.0));
+  sp.zw *= golpes;
+  d = topmost(d, sp);
 
   /*
     El limpiaparabrisas.
