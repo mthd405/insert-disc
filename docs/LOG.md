@@ -1,5 +1,134 @@
 # LOG de la sesión larga
 
+## Ronda 13 — los discos de verdad, y la noche
+
+Dos pedidos en el mismo turno: el de la escena (afuera más oscuro, que se note la
+lluvia, mirar antes de tocar, los artifacts, los tirones) y el de
+`docs/06-discos-y-musica.md` (los diecinueve discos con su arte y su música).
+
+### QUÉ ANDA
+
+**Los 19 discos están, todos.** Tapa escaneada del Cover Art Archive y playlist
+oficial de YouTube: 19 de 19, 210 temas. No quedaron discos pendientes.
+
+**La música suena por el reproductor embebido oficial**, manejado desde la radio del
+auto con la API: play, pausa, siguiente, anterior, volumen con la perilla y expulsar.
+El display muestra el tema y el tiempo que informa el reproductor, no un número que
+sube solo. Probado de punta a punta: poner el disco, READING, que arranque solo, pasar
+dos temas, volver uno, pausar, seguir desde donde iba (2,2 → 4,1 s), bajar el volumen
+y expulsar.
+
+**Primero mirar, después tocar.** Un clic en el frente del equipo te acerca; recién
+ahí responden los botones, la perilla y la ranura. Lo mismo con el apoyabrazos: un
+clic te inclina sobre él, el segundo levanta la tapa. Escape deshace un paso.
+
+**Afuera es de noche.** La calle bajó entre 1,3 y 2,1 pasos de diafragma y la cabina
+se quedó donde estaba (entre +0,02 y +0,08 pasos). Se fue el recorte: el p99 del
+parabrisas pasó de 1,000 —blanco puro— a 0,825.
+
+**Se nota que llueve.** Cuatro veces más impactos en el parabrisas, el doble de hilos
+corriendo, y la lluvia de afuera diez veces más junta sin una gota más.
+
+**El tirón al abrir el apoyabrazos se fue.** Era un cuadro de 115 ms la primera vez;
+ahora el peor es de 7 a 11 ms en tres cargas limpias.
+
+Capturas: `capturas/R7-calle-de-noche.jpg` (la calle dos pasos más abajo),
+`capturas/R7-19-discos.jpg` (la fila entera, con los lomos de verdad),
+`capturas/R7-disco-en-la-mano.jpg` y `capturas/R7-radio.jpg`.
+
+### Lo que se probó, y cómo
+
+**Los 19 discos, uno por uno**: sacarlo de la fila, abrir la caja, ponerlo en la radio
+y comprobar que el reloj del reproductor avanza. Diecinueve de diecinueve: el disco
+queda en la mano, la caja abre, termina el READING, suena, y el tiempo corre 1,8
+segundos en 1,8 segundos. Cero fallas.
+
+**Pasar temas y cambiar de disco**: cuatro temas seguidos (1 → 2 → 3 → 4, cada uno
+arrancando de cero) y dos cambios de disco sin expulsar a mano, los dos arrancando en
+el tema 1 y sonando.
+
+**Las transiciones, en milisegundos del peor cuadro de cada una.** Nada por encima de
+33 ms, así que no hay un solo cuadro congelado:
+
+| transición | peor cuadro |
+|---|---|
+| inclinarse al apoyabrazos | 4,8 ms |
+| abrir la tapa | 11,7 ms |
+| agarrar un disco | 12,5 ms |
+| abrir la caja | 13,1 ms |
+| dar vuelta la caja | 11,3 ms |
+| ponerlo en la radio | 8,9 ms |
+| mirar la radio | 6,6 ms |
+| volver a la cabina | 5,7 ms |
+
+La prueba va en mudo a propósito: el navegador no deja arrancar audio sin un gesto de
+verdad del usuario, y un evento sintetizado desde un script no cuenta como gesto. En
+mudo sí deja, y lo que se mide —que el reproductor avance— es exactamente lo mismo.
+
+### Disco por disco
+
+La edicion exacta esta en `albums.json` como `mbid`: con ese identificador se
+llega al mismo juego de escaneos. "Escaneos" es lo que esa edicion tenia y entro;
+lo que falta lo dibuja el generador con los colores de la tapa de verdad.
+
+| disco | artista | edicion | sello | tapa | escaneos | faltaron | canal de YouTube | temas |
+|---|---|---|---|---|---|---|---|---|
+| The Dark Side of the Moon | Pink Floyd | `12fb801c` | EMI | 1024 px | front, back, disc | spine, tray | Pink Floyd | 10 |
+| In Rainbows | Radiohead | `2ea2402a` | Beat Records | 1023 px | front, back, disc, tray | spine | Radiohead | 10 |
+| Oktubre | Patricio Rey y sus Redonditos de Ricota | `2afdb85c` | Del Cielito | 593 px | front, back, spine | disc, tray | Patricio Rey y sus Redonditos de Ricota | 9 |
+| Clics Modernos | Charly García | `f6571e61` | Universal Music Group | 1024 px | front, back, spine, disc | tray | Charly Garcia | 9 |
+| Canción Animal | Soda Stereo | `43500162` | CBS | 600 px | front, back, spine, disc | tray | Soda Stereo | 10 |
+| Amor Amarillo | Gustavo Cerati | `931e4737` | Ariola | 953 px | front, back, spine, disc, tray | — | Gustavo Cerati | 11 |
+| Ten | Pearl Jam | `8d0bc6d4` | Epic | 1024 px | front, back, spine, disc | tray | Pearl Jam | 11 |
+| Currents | Tame Impala | `26cb60e1` | Caroline International | 1000 px | front, disc | back, spine, tray | Tame Impala | 13 |
+| Off the Wall | Michael Jackson | `8db58db2` | Epic | 1024 px | front, back, spine, disc, tray | — | Michael Jackson | 10 |
+| Sticky Fingers | The Rolling Stones | `9081951b` | Rolling Stones Records | 1024 px | front, back, spine, disc | tray | The Rolling Stones | 10 |
+| Dire Straits | Dire Straits | `04062249` | Warner Bros. Records | 1024 px | front, back, spine, disc | tray | Dire Straits | 9 |
+| Led Zeppelin IV | Led Zeppelin | `f9212b00` | Atlantic | 1024 px | front, back, spine, disc | tray | Led Zeppelin | 8 |
+| Rumours | Fleetwood Mac | `1f44d1cf` | Warner Bros. Records | 1024 px | front, back, spine, disc | tray | Fleetwood Mac | 11 |
+| Nevermind | Nirvana | `5421ee03` | DGC Records | 1024 px | front, back, spine, disc | tray | Nirvana | 13 |
+| Where the Light Is: Live in Los Angeles | John Mayer | `72f14d5a` | Columbia | 1024 px | front, back, disc | spine, tray | John Mayer | 22 |
+| Paranoid | Black Sabbath | `b3b30172` | Essential! Records | 1024 px | front, back, spine, disc, tray | — | Black Sabbath | 8 |
+| Tercer Arco | Los Piojos | `c242c2ac` | El Farolito Discos | 1024 px | front, disc, tray | back, spine | Los Piojos | 13 |
+| Comfort y Música Para Volar | Soda Stereo | `41c24948` | BMG Ariola Argentina S.A. | 953 px | front, back, spine, disc | tray | Soda Stereo | 11 |
+| Favourite Worst Nightmare | Arctic Monkeys | `0f370d8c` | Domino | 1024 px | front, back, spine, disc | tray | Domino Recording Co. | 12 |
+
+**Temas que no se dejan insertar:** uno de 210, *Jeremy* (Ten, Pearl Jam). Es el
+video oficial en 4K y tiene la insercion desactivada; la radio lo saltea sola. Se
+probo cargando los 210 videos en un reproductor de verdad, uno por uno, y
+mirando el error que contesta la API (101 y 150 son "no se permite insercion").
+
+**Discos pendientes:** ninguno. Los diecinueve tienen tapa y musica.
+
+### QUÉ NO ANDA, O NO LO PUDE CERRAR
+
+**Un tema de los 210 no se deja insertar**: *Jeremy*, de Ten (Pearl Jam). Es el video
+oficial en 4K y tiene la inserción desactivada; la radio lo saltea sola y sigue. No hay
+forma de saberlo sin intentarlo, así que esto se probó cargando los 210 videos en un
+reproductor de verdad, uno por uno.
+
+**Cuatro tapas quedaron chicas**: Oktubre a 593 px, Canción Animal a 600, Amor Amarillo
+y Comfort a 953. Son las argentinas, y en el archivo no hay nada más grande. Las otras
+quince están en 1024.
+
+**Dos contratapas se descartaron** (Currents y Tercer Arco): el escaneo tiene
+proporción 2,3, o sea que es un desplegable o las dos caras juntas en una pasada del
+escáner, no una contratapa. Las dibuja el generador con los colores de la tapa de
+verdad.
+
+**Las rayas claras de la periferia.** Las localicé —están en la zona `puerta` del
+modelo— pero NO son polígonos rotos: medí los 7.497 triángulos de esa zona buscando
+agujas (muy largas y de área ridícula) y hay cero. Lo más probable es que sean brillos
+especulares sobre una arista larga y fina del panel. Queda abierto.
+
+**El bloque C1 de `docs/05-correcciones.md`** sigue sin hacerse: el tile de gotas con
+Geometry Nodes en Blender. El criterio medible del bloque (la mayoría de las gotas
+entre 2 y 6 px) se cumple por otro camino desde la ronda 10, así que no es urgente.
+
+**El `dpr` quedó en 1,5 y la decisión de subirlo a 2 es tuya**, porque no la puedo
+medir desde acá (el panel del navegador dibuja a un cuadro por segundo). A 2 se ve
+claramente mejor y cuesta 2,56 veces los píxeles de antes. Se prueba con `?dpr=2`.
+
 ## Ronda 11 — lo que aparecio al probarlo
 
 Cuatro cosas del informe: texturas en triangulos, el auto demasiado iluminado, los CDs
