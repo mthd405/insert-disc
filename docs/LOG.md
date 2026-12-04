@@ -2,6 +2,34 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque D · materiales del interior
+
+Captura: `capturas/D1-materiales.jpg`.
+
+**D1. El lightmap sube de 512 a 2048 por zona**, con denoise de OpenImageDenoise y el
+margen de horneado de 6 px a 16. El margen era la mitad del problema del "AO
+manchado": es cuánto se desborda el horneado por fuera del borde de cada isla, y con
+4.660 islas chicas y el filtro bilineal del navegador, 6 px dejaban entrar el fondo
+negro justo en los bordes.
+
+**D2. El relieve baja a menos de un tercio y el grano se hace más fino.** El tablero
+pasa de relieve 1,7 con 42 repeticiones a 0,55 con 76. El motivo de que se viera
+plasticoso: relieve fuerte con grano grueso es exactamente la firma del plástico
+barato inyectado, piel de naranja. Un tablero de los 90 de gama alta es soft-touch:
+tiene poro, pero es un poro fino que solo se insinúa cuando la luz entra rasante.
+
+Vale la pena dejar anotado que esto va en contra de una corrección anterior tuya
+—"el nivel de detalle tiene que ser mucho más superior"— y no es una contradicción:
+en aquel momento el grano era invisible porque estaba a escala equivocada y porque
+el desenfoque se lo comía. Ahora se ve, y lo que sobraba era la ALTURA del relieve,
+no su presencia. El detalle que se lee a esta distancia no sale del mapa de normales
+sino del especular: una franja larga corriendo por la curvatura dice más de la
+superficie que mil bultitos.
+
+El volante y las butacas van con poro de cuero fino (90 repeticiones, relieve 0,4);
+el panel de puerta conserva grano más grueso porque es su textura, pero con relieve
+0,45.
+
 ### Bloque C · lluvia (y el techo, que era otra cosa)
 
 Capturas: `capturas/C0-cabina-raw.jpg` (sin post, para ver la geometría) y

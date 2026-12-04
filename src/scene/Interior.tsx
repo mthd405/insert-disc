@@ -78,9 +78,23 @@ function useMaterials() {
         el tamano real de un grano de vinilo visto desde el asiento, y el relieve sube
         porque la luz le entra casi rasante y es asi como un grano se delata.
       */
-      normalMap: tile(s.vinyl.normal, 42),
-      normalScale: new THREE.Vector2(1.7, 1.7),
-      roughnessMap: tile(s.vinyl.roughness, 42),
+      /*
+        El relieve baja de 1.7 a 0.55 y el grano se hace mas fino (42 a 76).
+
+        A 1.7 el tablero se veia plasticoso, y el motivo es que un relieve fuerte con
+        grano grueso es exactamente la firma del plastico barato inyectado: piel de
+        naranja. Un tablero de los 90 de gama alta es soft-touch, que es casi liso al
+        tacto y a la vista: tiene poro, pero es un poro fino que solo se insinua
+        cuando la luz entra rasante. Eso es grano chico y relieve bajo.
+
+        Bajar el relieve no es perder detalle. El detalle que se ve a esta distancia
+        no sale del mapa de normales sino del especular que agrega la luz de area:
+        una franja larga corriendo por la curvatura dice mas de la superficie que
+        mil bultitos.
+      */
+      normalMap: tile(s.vinyl.normal, 76),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tile(s.vinyl.roughness, 76),
     })
 
     /** tela jaspeada: techo */
@@ -91,9 +105,9 @@ function useMaterials() {
       roughness: 0.9,
       metalness: 0,
       envMapIntensity: 0.5,
-      normalMap: tile(s.cloth.normal, 95),
-      normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: tile(s.cloth.roughness, 95),
+      normalMap: tile(s.cloth.normal, 120),
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughnessMap: tile(s.cloth.roughness, 120),
     })
 
     const alfombra = new THREE.MeshStandardMaterial({
@@ -101,9 +115,9 @@ function useMaterials() {
       roughness: 0.95,
       metalness: 0,
       envMapIntensity: 0.35,
-      normalMap: tile(s.carpet.normal, 80),
-      normalScale: new THREE.Vector2(1.2, 1.2),
-      roughnessMap: tile(s.carpet.roughness, 80),
+      normalMap: tile(s.carpet.normal, 100),
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughnessMap: tile(s.carpet.roughness, 100),
     })
 
     /**
@@ -122,9 +136,15 @@ function useMaterials() {
       roughness: 0.38,
       metalness: 0,
       envMapIntensity: 2.0,
-      normalMap: tile(s.leather.normal, 55),
-      normalScale: new THREE.Vector2(0.9, 0.9),
-      roughnessMap: tile(s.leather.roughness, 55),
+      /*
+        Cuero con poro fino, no cuero de bolso. El aro del volante es lo que esta mas
+        cerca de los ojos y lo que uno conoce de memoria al tacto: cualquier
+        exageracion del grano ahi se lee enseguida. Poro chico (90 repeticiones) y
+        relieve a menos de la mitad.
+      */
+      normalMap: tile(s.leather.normal, 90),
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughnessMap: tile(s.leather.roughness, 90),
     })
 
     /**
@@ -147,9 +167,11 @@ function useMaterials() {
       roughness: 0.74,
       metalness: 0,
       envMapIntensity: 0.55,
-      normalMap: tile(s.vinyl.normal, 30),
-      normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: tile(s.vinyl.roughness, 30),
+      // el panel de puerta si lleva grano mas grueso que el tablero, es su textura,
+      // pero el relieve igual baja
+      normalMap: tile(s.vinyl.normal, 44),
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: tile(s.vinyl.roughness, 44),
     })
 
     /**
