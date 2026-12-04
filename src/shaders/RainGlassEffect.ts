@@ -291,6 +291,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     Promediar solo emborrona; sumar es lo que agrega luz donde no habia.
   */
   vec3 disperso = haze(uv, 19.0 * uBlur);
+  /*
+    La dispersion se sesga hacia el calido. El agua dispersa mas las longitudes de
+    onda largas cuando el camino optico es largo, que es por que el sol se pone rojo
+    y por que la niebla de noche bajo luz de sodio se ve ambar y no gris. Sin este
+    sesgo el parabrisas se pone brillante pero lechoso, y queda a niebla de
+    videojuego en vez de a vidrio mojado bajo un farol naranja.
+  */
+  disperso *= vec3(1.18, 0.92, 0.72);
   // con el vidrio recien limpio dispersa menos: hay menos agua que disperse
   col += disperso * uScatter * (0.45 + agua * 0.55);
 

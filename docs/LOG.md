@@ -187,3 +187,48 @@ que el agua desaparezca justo debajo de ella.
 3. **El piso de negros borró el volante.** Estaba hecho con `max(col, piso)`, que
    aplasta todo lo que está por debajo. La película no recorta, comprime: el negro
    sube a un mínimo y el resto se reacomoda manteniendo las proporciones.
+
+---
+
+## Fase 5 — pulido de la interacción
+
+El equipo pasa al hueco DIN del centro del tablero, medido sobre el modelo. Estaba en
+Y 0.765, que era la altura del tablero del proxy; el tablero del Jaguar termina en
+0.632, así que flotaba.
+
+**Decisión que me tomé solo, y conviene que la revises:** la guantera y la visera
+quedaron afuera. El modelo del Jaguar no tiene hueco de guantera ni visera, y
+fabricarlos a ojo encima de geometría maciza se veía peor que no tenerlos — era
+exactamente el blockout que querías dejar atrás. La colección entera vive ahora en la
+consola, que además es donde de verdad la llevabas. Quedaron 19 discos porque son los
+que entran: el hueco mide 198 mm y cada caja tiene 10 mm de lomo.
+
+Créditos del modelo (CC BY 4.0, Gerhald) en el HUD, abajo a la izquierda. La
+atribución es condición de la licencia, no una cortesía.
+
+**El verde, tres veces.** El LCD del equipo, el resplandor del display y el de los
+relojes pintaron la cabina de verde una vez cada uno. El LCD iba con
+`toneMapped={false}`, o sea salteándose el ACES, y quedaba en verde puro saturado: a
+30 cm del tablero manchaba media consola. Es el error más fácil de cometer con fuentes
+chicas en un espacio chico, y lo cometí tres veces.
+
+---
+
+## Fase 6 — ronda de pulido
+`90-final-cabina.jpg` · `91-final-consola-hover.jpg` · `92-final-cd-en-la-mano.jpg` · `93-final-sonando.jpg`
+
+Las tres diferencias más grandes contra la referencia, al empezar la ronda:
+1. El parabrisas no era una pared de luz.
+2. El rojo no sangraba sobre media toma.
+3. El tablero tenía una banda ámbar que se leía a franja pintada.
+
+Arreglé la primera, que arrastraba a la segunda. La dispersión del agua subió de 0.6 a
+1.15 y se sesgó hacia el cálido: el agua dispersa más las longitudes de onda largas
+cuando el camino óptico es largo —por eso el sol se pone rojo y la niebla bajo luz de
+sodio se ve ámbar y no gris—. Sin ese sesgo el parabrisas se pone brillante pero
+lechoso y queda a niebla de videojuego.
+
+Lo bueno de que la dispersión viva adentro del pase de lluvia es que está recortada por
+la máscara de vidrio: sube el brillo del parabrisas **sin tocar el tablero**. Eso
+permitió bajar el farol de sodio de 72 a 54 y matar la banda ámbar del punto 3 en la
+misma pasada.

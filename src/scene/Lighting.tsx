@@ -161,7 +161,7 @@ export function Lighting() {
         position={[-1.6, 6.4, -9]}
         angle={0.95}
         penumbra={0.9}
-        intensity={72}
+        intensity={54}
         distance={30}
         decay={2}
         color="#ff9640"

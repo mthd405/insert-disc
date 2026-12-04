@@ -162,7 +162,7 @@ export function Effects() {
       <RainGlass
         intensity={view === 'inspect' ? 0.45 : 1}
         blur={view === 'inspect' ? 0.5 : 1}
-        scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 0.6 : 0.12}
+        scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 1.15 : 0.12}
       />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <ChromaticAberration
