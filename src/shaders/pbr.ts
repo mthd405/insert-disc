@@ -314,3 +314,61 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
   MATERIALES_PBR.push(mat)
   return mat
 }
+
+/**
+ * Antialias especular por varianza de la normal.
+ *
+ * Esto es el punto E3 del documento: los CDs parpadean al mover la cámara. No es un
+ * problema de muestreo de la imagen —subir el antialias del cuadro no lo arregla— es
+ * un problema de muestreo de la NORMAL.
+ *
+ * Qué pasa. Un bisel de 0,35 mm en el borde de una caja de CD ocupa menos de un píxel
+ * en pantalla, pero gira la normal treinta o cuarenta grados. Con rugosidad baja, el
+ * lóbulo especular es angosto: la luz se refleja hacia la cámara solo en una franja
+ * finísima de orientaciones. Entonces, de un cuadro al siguiente, ese píxel pasa de
+ * "la normal cae dentro del lóbulo" a "no cae" con cualquier movimiento mínimo de la
+ * cabeza, y el resultado es un destello que prende y apaga. Es la misma razón por la
+ * que un techo de chapa a lo lejos titila cuando uno maneja.
+ *
+ * El arreglo, que es el estándar (Kaplanyan / Tokuyoshi): si en un píxel la normal
+ * varía mucho, ese píxel no representa UNA orientación sino un abanico de
+ * orientaciones, así que el material ahí es efectivamente más rugoso de lo que dice
+ * el material. Se mide cuánto varía la normal entre píxeles vecinos con las derivadas
+ * de pantalla y esa varianza se suma a la rugosidad al cuadrado.
+ *
+ * Lo bueno es que se apaga solo donde no hace falta: en una superficie plana las
+ * derivadas valen cero y la rugosidad queda tal cual. Solo actúa en los bordes, que
+ * es exactamente donde está el problema.
+ */
+const GSAA = /* glsl */ `
+#include <roughnessmap_fragment>
+{
+  /*
+    Se usa vNormal y no la variable normal: en el shader de three, roughnessmap_fragment va
+    ANTES que normal_fragment_begin, asi que a esta altura esa variable todavia no
+    existe. vNormal es la normal interpolada del vertice, que es justo la que
+    cuenta la curvatura de la geometria — y el bisel de la caja es geometria, no
+    mapa de normales.
+  */
+  vec3 dnx = dFdx( vNormal );
+  vec3 dny = dFdy( vNormal );
+  // varianza de la normal en el pixel, acotada para que un borde muy filoso no
+  // convierta el material en papel secante
+  float varianza = min( 0.5 * ( dot( dnx, dnx ) + dot( dny, dny ) ), 0.16 );
+  roughnessFactor = sqrt( roughnessFactor * roughnessFactor + varianza );
+}
+`
+
+export function antiAliasEspecular<T extends THREE.Material>(mat: T): T {
+  const previo = mat.onBeforeCompile
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo?.call(mat, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      GSAA,
+    )
+  }
+  const clavePrevia = mat.customProgramCacheKey
+  mat.customProgramCacheKey = () => (clavePrevia ? clavePrevia.call(mat) : '') + '|gsaa'
+  return mat
+}

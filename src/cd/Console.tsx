@@ -22,11 +22,16 @@ import { JewelCase } from './JewelCase'
  * es lo único que permite abrirla con una sola rotación.
  */
 
+/*
+  Las mismas cotas que `CONSOLE` en blender/car_interior.py. Si se mueve una hay que
+  mover la otra: el hueco y la tapa vienen del glb, pero los discos, el interruptor y
+  la luz se dibujan acá y se ubican con estos números.
+*/
 const K = {
   cx: -0.022,
   top: 0.378,
-  z0: -0.012,
-  z1: 0.186,
+  z0: 0.128,
+  z1: 0.326,
 }
 
 /** cuánto asoma cada caja por encima de la boca del hueco */
@@ -127,7 +132,7 @@ export function Console() {
               }}
               onPointerOver={(e) => {
                 e.stopPropagation()
-                useStore.getState().setHover(open ? 'Cerrar el apoyabrazos' : 'Abrir el apoyabrazos')
+                useStore.getState().setHover(open ? 'Close the armrest' : 'Open the armrest')
               }}
               onPointerOut={() => useStore.getState().setHover(null)}
             />
@@ -188,7 +193,10 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
       onPointerOver={(e) => {
         e.stopPropagation()
         setOver(true)
-        setHover(`${album.artist} — ${album.title}`)
+        // Dos lineas: la de arriba es la ACCION y la de abajo que disco es. El documento
+        // pide "Pick up a CD"; sin el nombre, la fila de lomos deja de servir para elegir.
+        setHover(`Pick up a CD
+${album.artist} — ${album.title}`)
         // el golpecito de la caja al despegarse de las vecinas
         audio.clickPlastic(0.35)
       }}
@@ -250,7 +258,7 @@ function Interruptor({ visible }: { visible: boolean }) {
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
-          setHover(encendida ? 'Apagar la luz' : 'Prender la luz')
+          setHover(encendida ? 'Turn the light off' : 'Turn the light on')
         }}
         onPointerOut={() => setHover(null)}
       >

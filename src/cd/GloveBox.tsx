@@ -83,7 +83,8 @@ export function GloveBox() {
               z={DOOR_Z - 0.115 + off * Math.cos(FAN)}
               album={a}
               onPick={() => inspect(a.id)}
-              onHover={(h) => setHover(h ? `${a.artist} — ${a.title}` : null)}
+              onHover={(h) => setHover(h ? `Pick up a CD
+${a.artist} — ${a.title}` : null)}
             />
           )
         })}
@@ -102,7 +103,7 @@ export function GloveBox() {
             onPointerOver={(e) => {
               e.stopPropagation()
               setHoverDoor(true)
-              setHover(isOpen ? 'Cerrar la guantera' : 'Abrir la guantera')
+              setHover(isOpen ? 'Close the glovebox' : 'Open the glovebox')
             }}
             onPointerOut={() => {
               setHoverDoor(false)

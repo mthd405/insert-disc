@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
 import { audio } from '../audio/AudioEngine'
 
@@ -17,7 +17,6 @@ function fmt(s: number) {
 export function Hud() {
   const started = useStore((s) => s.started)
   const start = useStore((s) => s.start)
-  const hover = useStore((s) => s.hover)
   const view = useStore((s) => s.view)
 
   // en desarrollo, el store queda a mano en la consola del navegador para poder
@@ -93,19 +92,19 @@ export function Hud() {
     return (
       <div className="gate">
         <div className="gate-inner">
-          <p className="gate-kicker">Buenos Aires · algún martes de 1998</p>
+          <p className="gate-kicker">Buenos Aires · some Tuesday in 1998</p>
           <h1 className="gate-title">
-            Está lloviendo
-            <br />y no tenés apuro
+            It is raining
+            <br />and you are in no hurry
           </h1>
           <p className="gate-copy">
-            Estacionaste contra el cordón. El motor sigue al ralentí. Hay discos en la guantera
-            y en la visera, y el equipo está esperando.
+            You parked against the kerb. The engine is still idling. There are discs in the
+            glovebox and in the visor, and the stereo is waiting.
           </p>
           <button className="gate-btn" onClick={start}>
-            Subir al auto
+            Get in the car
           </button>
-          <p className="gate-foot">Con sonido. Usá auriculares si podés.</p>
+          <p className="gate-foot">With sound. Use headphones if you can.</p>
         </div>
       </div>
     )
@@ -126,10 +125,7 @@ export function Hud() {
         </div>
       )}
 
-      {/* el cartelito de lo que estás por tocar */}
-      <div className="hint" data-show={!!hover}>
-        {hover}
-      </div>
+      <CartelDelCursor />
 
       {/*
         El disco en la mano no tiene botones.
@@ -157,11 +153,69 @@ export function Hud() {
 
       {view === 'cabin' && (
         <div className="tip">
-          mové el mouse para mirar · <b>C</b> discos · <b>espacio</b> play
+          move the mouse to look around · <b>C</b> discs · <b>space</b> play
         </div>
       )}
 
       <Creditos />
+    </div>
+  )
+}
+
+/**
+ * El cartel que sigue al cursor.
+ *
+ * Es el punto E2 del documento, al estilo de basement.studio: una etiqueta chica al
+ * lado del puntero, entre corchetes, que aparece solo sobre lo que se puede tocar.
+ *
+ * Por qué reemplaza al cartel fijo que estaba abajo del todo. El problema que tenía
+ * no era el texto sino el LUGAR: estaba a cuarenta centímetros de donde uno está
+ * mirando. Para leerlo había que soltar el objeto con la vista, bajar al borde de la
+ * pantalla y volver, y eso es justo lo contrario de lo que el cartel viene a hacer.
+ * Pegado al cursor se lee sin mover la vista, porque ya está donde uno mira.
+ *
+ * El retraso tampoco es decoración. Un cartel clavado al cursor se mueve EXACTO con
+ * él y el ojo lo lee como parte del puntero, o sea como algo del sistema operativo.
+ * Siguiéndolo con medio pelo de retraso se lee como un objeto aparte que viene
+ * atrás, y eso es lo que hace que parezca de la escena.
+ *
+ * Va con posición absoluta escrita a mano en cada cuadro y no con estado de React:
+ * son sesenta cambios por segundo, y hacer que React vuelva a dibujar sesenta veces
+ * por segundo para mover un div es pagar carísimo por nada.
+ */
+function CartelDelCursor() {
+  const hover = useStore((s) => s.hover)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const p = { x: window.innerWidth / 2, y: window.innerHeight / 2, tx: 0, ty: 0 }
+    p.tx = p.x
+    p.ty = p.y
+    const mover = (e: PointerEvent) => {
+      p.tx = e.clientX
+      p.ty = e.clientY
+    }
+    window.addEventListener('pointermove', mover)
+    let raf = 0
+    const paso = () => {
+      p.x += (p.tx - p.x) * 0.2
+      p.y += (p.ty - p.y) * 0.2
+      if (ref.current) ref.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
+      raf = requestAnimationFrame(paso)
+    }
+    raf = requestAnimationFrame(paso)
+    return () => {
+      window.removeEventListener('pointermove', mover)
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  // la primera línea es la acción, la segunda —si hay— qué objeto es
+  const lineas = (hover ?? '').split('\n')
+  return (
+    <div ref={ref} className="cursor-label" data-show={!!hover}>
+      <span className="cursor-label-act">[{lineas[0]}]</span>
+      {lineas[1] && <span className="cursor-label-sub">{lineas[1]}</span>}
     </div>
   )
 }
@@ -178,17 +232,17 @@ function Creditos() {
   return (
     <div className="creditos">
       <button className="creditos-link" onClick={() => setAbierto((v) => !v)}>
-        créditos
+        credits
       </button>
       {abierto && (
         <div className="creditos-panel">
           <p>
             <b>Noche de lluvia — 1994</b>
             <br />
-            Escena interactiva. Buenos Aires, algún martes a la madrugada.
+            An interactive scene. Buenos Aires, some Tuesday in the small hours.
           </p>
           <p>
-            Interior del auto: <b>&ldquo;Car interior&rdquo;</b> de{' '}
+            Car interior: <b>&ldquo;Car interior&rdquo;</b> by{' '}
             <a href="https://sketchfab.com/Gerhald" target="_blank" rel="noreferrer noopener">
               Gerhald
             </a>
@@ -200,12 +254,13 @@ function Creditos() {
             >
               CC BY 4.0
             </a>
-            . Reescalado, reorientado, separado por zonas y con la luz horneada para
-            esta escena.
+            . Rescaled, reoriented, split into zones and with the light baked for this
+            scene.
           </p>
           <p>
-            Todo lo demás —cajas de CD, tapas, lomos, lluvia, sonido— está generado por
-            código. No se descarga una sola textura ni un solo sample.
+            Everything else — jewel cases, covers, spines, rain, sound — is generated in
+            code. The only files that load are the car and five CC0 PBR texture sets
+            (ambientCG).
           </p>
         </div>
       )}

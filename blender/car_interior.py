@@ -467,11 +467,22 @@ def main():
 # largo: 125 mm en horizontal y 142 mm en vertical, hundidos. Hacen falta 125 mm de
 # luz mas tolerancia. Con 9.9 cm no entraba una caja a escala real, y una caja de CD
 # mas chica que una caja de CD se nota al instante cuando la tenes en la mano.
+#
+# RONDA 9: se corre 14 cm HACIA ATRAS, sobre el mismo eje del auto.
+#
+# Estaba de Z -0.012 a 0.186, o sea con el borde trasero 70 cm por delante del ojo del
+# conductor. Un apoyabrazos no va ahi: va al lado del CODO, y el codo de alguien
+# sentado queda bastante mas atras que eso. Con la consola adelantada, mirar los discos
+# obligaba a estirar el brazo y la camara tenia que bajar MUCHO el angulo, que es lo
+# que hacia que la pose de consola se sintiera a menu en vez de a gesto.
+#
+# En X no se mueve: -0.022 es practicamente el eje del auto (la cabina va de -0.725 a
+# 0.725) y es la posicion que dejo marcada el cliente.
 CONSOLE = {
-    'cx': -0.022,          # centro en X, el del cliente
+    'cx': -0.022,          # centro en X, el eje del auto
     'top': 0.378,          # altura de la boca del hueco
-    'z0': -0.012,          # extremo delantero
-    'z1': 0.186,           # extremo trasero (ahi va la bisagra)
+    'z0': 0.128,           # extremo delantero
+    'z1': 0.326,           # extremo trasero (ahi va la bisagra)
     'inner_w': 0.150,      # 15 cm de ancho, lo que pide el documento
     'depth': 0.128,        # hondo: la caja asoma solo 18 mm
     'wall': 0.009,

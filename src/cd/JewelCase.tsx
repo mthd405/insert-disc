@@ -2,6 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { antiAliasEspecular } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { surfaces, tile } from '../shaders/surfaces'
 import { albumBack, albumCover, albumSpine, discLabel, scratches } from '../shaders/textures'
@@ -131,6 +132,10 @@ export interface JewelCaseProps {
   onCaseDoubleClick?: () => void
   /** doble clic sobre el disco, con la caja abierta: lo agarras */
   onDiscDoubleClick?: () => void
+  /** el cursor entra o sale de la caja (la tapa, la base, el papel) */
+  onHoverCase?: (dentro: boolean) => void
+  /** el cursor entra o sale del disco */
+  onHoverDisc?: (dentro: boolean) => void
 }
 
 export function JewelCase({
@@ -140,6 +145,8 @@ export function JewelCase({
   showDisc = true,
   onCaseDoubleClick,
   onDiscDoubleClick,
+  onHoverCase,
+  onHoverDisc,
 }: JewelCaseProps) {
   const { nodes } = useGLTF(MODEL) as unknown as {
     nodes: Record<string, THREE.Mesh>
@@ -234,7 +241,8 @@ export function JewelCase({
       m.envMapIntensity = 0.45
       m.depthWrite = false
     }
-    return m
+    // el bisel de 0.35 mm es lo que mas parpadea: ver antiAliasEspecular
+    return antiAliasEspecular(m)
   }, [quality])
 
   /**
@@ -251,7 +259,7 @@ export function JewelCase({
    */
   const trayMat = useMemo(() => {
     const s = surfaces()
-    return new THREE.MeshPhysicalMaterial({
+    return antiAliasEspecular(new THREE.MeshPhysicalMaterial({
       color: album.burned ? '#121219' : '#0b0b10',
       transparent: quality === 'high',
       opacity: quality === 'high' ? 0.82 : 1,
@@ -264,7 +272,7 @@ export function JewelCase({
       normalMap: tile(s.caseNormal, 2),
       normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: tile(s.caseRough, 2),
-    })
+    }))
   }, [album.burned, quality])
 
   const paper = (map: THREE.Texture) =>
@@ -288,6 +296,8 @@ export function JewelCase({
             }
           : undefined
       }
+      onPointerOver={onHoverCase ? (e) => (e.stopPropagation(), onHoverCase(true)) : undefined}
+      onPointerOut={onHoverCase ? () => onHoverCase(false) : undefined}
     >
       {/* ---------------- base, bandeja y disco ---------------- */}
       <mesh geometry={nodes.case_base.geometry} material={clearMat} />
@@ -302,6 +312,10 @@ export function JewelCase({
                 }
               : undefined
           }
+          onPointerOver={
+            onHoverDisc ? (e) => (e.stopPropagation(), onHoverDisc(true)) : undefined
+          }
+          onPointerOut={onHoverDisc ? () => onHoverDisc(false) : undefined}
         >
           <Disc album={album} />
         </group>

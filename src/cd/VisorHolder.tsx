@@ -54,7 +54,7 @@ export function VisorHolder() {
           onPointerOver={(e) => {
             e.stopPropagation()
             setHoverVisor(true)
-            setHover(isDown ? 'Subir la visera' : 'Bajar la visera')
+            setHover(isDown ? 'Put the visor up' : 'Pull the visor down')
           }}
           onPointerOut={() => {
             setHoverVisor(false)
@@ -153,7 +153,8 @@ function VisorCase({ album, index }: { album: Album; index: number }) {
       onPointerOver={(e) => {
         e.stopPropagation()
         setHovered(true)
-        setHover(`${album.artist} — ${album.title}`)
+        setHover(`Pick up a CD
+${album.artist} — ${album.title}`)
       }}
       onPointerOut={() => {
         setHovered(false)

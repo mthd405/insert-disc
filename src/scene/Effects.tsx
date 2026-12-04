@@ -128,7 +128,7 @@ const AT_VISOR = new THREE.Vector3(-0.33, 1.26, -0.43)
   interior oscuro. La ciudad, a veinte metros, se deshace igual.
 */
 const AT_STREET = new THREE.Vector3(-0.1, 0.60, -0.42)
-const AT_CONSOLE = new THREE.Vector3(-0.022, 0.39, 0.09)
+const AT_CONSOLE = new THREE.Vector3(-0.022, 0.39, 0.23)
 
 export function Effects() {
   const view = useStore((s) => s.view)

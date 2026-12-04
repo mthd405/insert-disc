@@ -131,6 +131,9 @@ export function InspectView() {
         enPlano(e, disco.current.pos)
         disco.current.cerca = cercaDeLaRanura()
         el.style.cursor = disco.current.cerca ? 'copy' : 'grabbing'
+        // el ultimo paso de la secuencia del documento: con el disco en la mano,
+        // sobre la radio, "Drop it in"
+        setHover(disco.current.cerca ? 'Drop it in' : 'Take it to the stereo')
         return
       }
       if (!dragging.current) return
@@ -198,11 +201,13 @@ export function InspectView() {
       setHover(null)
       return
     }
-    setHover(
-      caseOpen
-        ? 'Doble clic en el disco para sacarlo · rueda atrás para guardarlo'
-        : 'Arrastrá para girarla · doble clic para abrirla',
-    )
+    /*
+      Los textos salen del documento, punto E2, y son la secuencia completa de lo que
+      hay que entender. Lo que decia antes era una lista de todo lo posible a la vez
+      —girar, abrir, sacar, guardar— y eso no se lee: se saltea. Una sola accion por
+      momento, la que corresponde ahora.
+    */
+    setHover(caseOpen ? 'Double click the disc to play' : 'Double click to open')
   }, [active, caseOpen, setHover])
 
   useFrame((state, dt) => {
@@ -343,6 +348,19 @@ export function InspectView() {
           */
           onCaseDoubleClick={caseOpen ? agarrarDisco : toggleCase}
           onDiscDoubleClick={caseOpen ? agarrarDisco : undefined}
+          /*
+            El cartel del cursor cambia segun QUE PARTE de la caja estas tocando, que
+            es lo que pide la secuencia del documento: cerrada dice como abrirla,
+            abierta dice que el disco se saca con doble clic y que la tapa la cierra.
+            Sin esto el cartel era uno solo para toda la caja y habia que adivinar
+            cual de las dos cosas estabas por hacer.
+          */
+          onHoverCase={(dentro) =>
+            setHover(dentro ? (caseOpen ? 'Double click to close' : 'Double click to open') : null)
+          }
+          onHoverDisc={(dentro) =>
+            setHover(dentro ? (caseOpen ? 'Double click to play' : 'Double click to open') : null)
+          }
         />
       </group>
       {/* el disco suelto, mientras lo llevas al equipo */}

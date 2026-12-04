@@ -164,23 +164,54 @@ canvas {
 
 /* La ficha del disco vive en 2.2rem, asi que la pista sube: sin esto las dos se
    superponen y se lee un renglon encima del otro. */
-.hint {
-  position: absolute;
-  bottom: 4.6rem;
-  left: 50%;
-  transform: translateX(-50%) translateY(6px);
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  color: rgba(232, 228, 220, 0.72);
+/*
+  El cartel que sigue al cursor (ver CartelDelCursor en ui/Hud.tsx).
+
+  `position: fixed` con `left/top` en cero y todo el movimiento por `transform`: es lo
+  unico que no obliga al navegador a recalcular el layout en cada cuadro. Moverlo con
+  `left`/`top` dispara un reflow sesenta veces por segundo para un div de dos palabras.
+
+  El desplazamiento va en el margen y no en el transform porque el transform lo
+  escribe el JS entero en cada cuadro: cualquier cosa que se quiera sumar ahi se
+  perderia. 14 px abajo y 18 px a la derecha es donde no tapa lo que estas señalando.
+*/
+.cursor-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  pointer-events: none;
+  margin: 14px 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.32rem 0.46rem;
+  background: rgba(8, 8, 10, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 2px;
+  backdrop-filter: blur(3px);
   opacity: 0;
-  transition: opacity 0.3s, transform 0.3s;
+  transition: opacity 0.14s ease;
   white-space: nowrap;
 }
 
-.hint[data-show="true"] {
+.cursor-label[data-show="true"] {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+}
+
+.cursor-label-act {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.07em;
+  color: rgba(238, 235, 229, 0.95);
+}
+
+/* que disco es, cuando el cartel lo dice: mas chico y mas apagado que la accion */
+.cursor-label-sub {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  color: rgba(238, 235, 229, 0.46);
 }
 
 .tip {

@@ -328,7 +328,7 @@ export function HeadUnit() {
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
-          setHover(inspectId ? 'Meter el disco' : loadedId ? 'Hay un disco adentro' : 'Ranura del CD')
+          setHover(inspectId ? 'Drop it in' : loadedId ? 'There is a disc in' : 'CD slot')
         }}
         onPointerOut={() => setHover(null)}
       >
@@ -363,7 +363,7 @@ export function HeadUnit() {
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
-          setHover(power ? 'Apagar · rueda para el volumen' : 'Encender')
+          setHover(power ? 'Turn it off\nscroll for volume' : 'Turn it on')
         }}
         onPointerOut={() => setHover(null)}
       >

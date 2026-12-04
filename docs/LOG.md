@@ -4,6 +4,66 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque E · consola, cursor y glitter
+
+`src/cd/Console.tsx`, `src/ui/Hud.tsx`, `src/styles.css`, `src/shaders/pbr.ts`,
+`blender/car_interior.py`, y los textos de todos los objetos.
+Capturas: `capturas/R8-E-cursor.jpg`, `capturas/R9-E-inspect.jpg`.
+
+**E1 · el apoyabrazos 14 cm mas atras.** Estaba de Z -0.012 a 0.186, o sea con el
+borde trasero 70 cm por delante del ojo. Un apoyabrazos va al lado del CODO, y el codo
+de alguien sentado queda bastante mas atras que eso. Con la consola adelantada, mirar
+los discos obligaba a estirar el brazo y la camara tenia que bajar mucho el angulo,
+que es lo que hacia que la pose de consola se sintiera a menu en vez de a gesto. En X
+no se movio: -0.022 es practicamente el eje del auto.
+
+Se movio en Blender y se rehorneo, no se desplazo en el navegador: el lightmap guarda
+la luz que recibe cada punto, asi que una pieza movida del lado web se lleva puesta la
+luz de donde estaba antes.
+
+**E2 · el cartel que sigue al cursor.** Mire basement.studio antes de hacerlo, como
+pedia el documento: es una etiqueta chica entre corchetes, monoespaciada, que aparece
+sobre lo interactivo. Dos cosas que no son decoracion:
+
+- **Reemplaza al cartel fijo de abajo del todo.** El problema de aquel no era el texto
+  sino el LUGAR: estaba a cuarenta centimetros de donde uno esta mirando, asi que para
+  leerlo habia que soltar el objeto con la vista, bajar al borde de la pantalla y
+  volver. Eso es lo contrario de lo que el cartel viene a hacer.
+- **El retraso.** Un cartel clavado al cursor se mueve exacto con el y el ojo lo lee
+  como parte del puntero, o sea como algo del sistema operativo. Con medio pelo de
+  retraso se lee como un objeto aparte que viene atras, y ahi pasa a ser de la escena.
+
+Va con posicion escrita a mano en cada cuadro y no con estado de React: son sesenta
+cambios por segundo, y hacer que React redibuje sesenta veces por segundo para mover
+un div es pagar carisimo por nada.
+
+La secuencia es la del documento, en ingles, y todo el texto de la interfaz paso a
+ingles: Open the armrest / Pick up a CD / Double click to open / Double click to play
+/ Double click to close / Drop it in. Sobre un disco de la fila el cartel lleva DOS
+lineas —la accion arriba y que disco es abajo, mas chico— porque sin el nombre la fila
+de lomos deja de servir para elegir, que es para lo que esta.
+
+**E3 · el glitter.** Los CDs parpadean al mover la camara y no es un problema de
+muestreo de la IMAGEN —subir el antialias del cuadro no lo arregla— es de muestreo de
+la NORMAL. Un bisel de 0,35 mm ocupa menos de un pixel pero gira la normal treinta o
+cuarenta grados; con rugosidad baja el lobulo especular es angosto, asi que ese pixel
+pasa de "la normal cae dentro del lobulo" a "no cae" con cualquier movimiento minimo,
+y el resultado es un destello que prende y apaga. Es lo mismo que le pasa a un techo
+de chapa a lo lejos cuando uno maneja.
+
+El arreglo es el estandar (Kaplanyan / Tokuyoshi) y entra como
+`antiAliasEspecular()`: se mide cuanto varia la normal entre pixeles vecinos con las
+derivadas de pantalla y esa varianza se suma a la rugosidad al cuadrado. Lo bueno es
+que se apaga solo donde no hace falta — en una superficie plana las derivadas valen
+cero y la rugosidad queda tal cual, asi que solo actua en los bordes, que es donde
+esta el problema. Va en el acrilico de la caja, la bandeja y la cara de datos del
+disco.
+
+Un detalle del shader de three que hay que saber para esto: `roughnessmap_fragment` va
+ANTES que `normal_fragment_begin`, asi que a esa altura la variable `normal` todavia
+no existe y hay que usar `vNormal`. Da igual para el caso: el bisel es geometria, no
+mapa de normales.
+
 ### Bloque D · la radio
 
 `blender/medir_radio.py` (nuevo), `src/cd/HeadUnit.tsx`, `src/cd/InspectView.tsx`,

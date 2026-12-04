@@ -73,8 +73,9 @@ const POSES: Record<string, Pose> = {
       discos desde atras, con el brazo estirado, y no es asi como uno busca un disco:
       uno se inclina sobre el apoyabrazos.
     */
-    pos: new THREE.Vector3(-0.23, 0.655, 0.425),
-    look: new THREE.Vector3(-0.035, 0.375, 0.09),
+    /* +14 cm en Z, los mismos que se corrio la consola */
+    pos: new THREE.Vector3(-0.23, 0.655, 0.565),
+    look: new THREE.Vector3(-0.035, 0.375, 0.23),
     yaw: [d(11), d(11)],
     pitch: [d(8), d(8)],
     fov: lens(42),
