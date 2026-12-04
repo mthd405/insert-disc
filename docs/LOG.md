@@ -79,6 +79,45 @@ tenue aunque este apagado —como cualquier equipo de auto a oscuras, el mismo c
 que ya usaba el interruptor del compartimento— y el bisel aclara un poco para devolver
 la calle. Captura: `capturas/R5-estereo-visible.jpg`.
 
+## El enchufe de la radio, probado con un archivo de verdad
+
+Santi modela la radio el. Antes de que lo haga, el enchufe del punto D3 se probo con
+una radio de MENTIRA —`blender/radio_prueba.py`, ocho cajas con los nombres del
+contrato— porque un cargador que nunca cargo nada no es codigo que anda: es codigo que
+todavia no fallo. Fallo en dos cosas, y las dos valen.
+
+### Los eventos no llegaban
+
+Con el modelo entero adentro de un `<primitive>`, con los manejadores encima o en un
+grupo que lo envolviera, no llegaba ni un hover. Y no era por falta de pruebas: el rayo
+pegaba en la perilla a 1,02 m (comprobado con `__bajoElPuntero`), el objeto figuraba en
+el arbol con sus cuatro manejadores y su `eventCount` en 4, y los eventos de R3F
+andaban perfecto en el resto de la escena —el hover de un CD contestaba "Pick up a CD /
+Vera Mandel — Agua Pesada"—.
+
+Lo que anda es el patron de la casa, el mismo que usa `scene/Interior.tsx` con el auto:
+cada pieza es un `<mesh geometry material>` de React con sus propios manejadores. Con
+eso, hover y clic contestan a la primera: `power` pasa a true al apretar la perilla y
+la perilla gira con el volumen.
+
+### Y el contrato que le di a Santi pedia algo imposible
+
+La nota de `radio_base.blend` decia "cada pieza con su origen en su pivote: la perilla
+en su eje de giro, cada boton en el centro de su cara trasera". **El exportador borra
+los origenes**: `common.export_gltf` hace `transform_apply(location=True)` sobre cada
+objeto, asi que hornea la geometria en su lugar y manda todos los origenes a cero antes
+de que el archivo salga de Blender. O sea que le estaba pidiendo trabajo que el
+pipeline tira a la basura, y encima trabajo que no se nota que se perdio hasta que algo
+gira alrededor del lugar equivocado.
+
+Dado vuelta: el navegador calcula lo que necesita. Hundir un boton es una TRASLACION y
+no precisa pivote; la perilla se re-centra sola sobre el medio de su propia caja. El
+contrato queda mas corto y mas dificil de errar: **alcanza con los nombres**.
+
+La nota tambien lleva ahora el numero exacto de la cara del frente (Z = -0.4296, dos
+milimetros hacia el conductor desde la chapa que esta en -0.4316) en vez de decir "un
+par de milimetros por delante", que es justo la frase ambigua que ya costo una ronda.
+
 ## Ronda 10 — docs/05-correcciones.md
 
 Diez commits, uno por punto. **Antes: `capturas/R4-antes-cabina.jpg`. Despues:

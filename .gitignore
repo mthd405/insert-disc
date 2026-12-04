@@ -32,3 +32,6 @@ public/textures/_dl/
 # Ojo: la carpeta tiene que existir al hornear porque el exportador de glTF empaqueta
 # el ARCHIVO del disco, no el buffer en memoria. El script la crea.
 public/models/lightmaps/
+
+# Blender deja los .pyc de sus modulos aca y no son del proyecto.
+blender/__pycache__/

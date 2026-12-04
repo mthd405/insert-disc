@@ -75,9 +75,17 @@ EL HUECO (REF_radio_volumen)
 
 Todo en metros. Ese fondo de 7,6 mm NO es el espacio disponible: es el espesor de la
 chapa del tablero, que es lo unico que se pudo medir. Hacia adentro (Z mas negativo)
-no hay nada modelado, asi que la carcasa puede ser tan profunda como quieras. Lo que
-tiene que respetar es la CARA: el frente va en Z = -0.4316 o un par de milimetros por
-delante, como un equipo atornillado en el hueco.
+no hay nada modelado, asi que la carcasa puede ser tan profunda como quieras.
+
+LO QUE SI TIENE QUE RESPETAR ES LA CARA, y va el numero en vez de la palabra:
+
+    la cara del frente va en Z = -0.4296
+
+o sea DOS MILIMETROS HACIA EL CONDUCTOR desde la chapa, que esta en -0.4316. Hacia el
+conductor es Z MAYOR, menos negativa. No es un detalle de redaccion: el equipo que
+habia en la escena tenia esos dos milimetros restados en vez de sumados, quedaba cuatro
+milimetros adentro del tablero y el tablero lo tapaba entero. Nadie lo vio durante
+rondas, porque algo tapado se ve exactamente igual que algo que no existe.
 
 El frente actual del navegador es un poco mas grande que el hueco (20,6 x 5,8) para
 taparle el borde a la radio dibujada en el modelo. Si la tuya va justa al hueco, se va
@@ -89,19 +97,32 @@ QUE DEVOLVER
 
   blender/assets/radio.blend  y su export  public/models/radio.glb
 
-con estas piezas separadas, cada una con su origen en su pivote:
+con estas piezas separadas. LO UNICO QUE IMPORTA SON LOS NOMBRES:
 
   radio_body        carcasa y frente, con el hueco de la ranura modelado.
   radio_display     plano de la pantalla, UV de 0 a 1 llenando el display.
   radio_slot        plano negro dentro de la ranura (es el destino del disco).
-  radio_knob_vol    perilla de volumen, origen en su EJE DE GIRO.
-  radio_btn_prev    \\
-  radio_btn_next     |  un objeto por boton, origen en el centro de su cara
-  radio_btn_play     |  TRASERA, para poder animar el pulsado hacia adentro.
+  radio_knob_vol    perilla de volumen.
+  radio_btn_prev    \
+  radio_btn_next     |  un objeto por boton.
+  radio_btn_play     |
   radio_btn_eject   /
+
+NO HACE FALTA QUE PONGAS LOS ORIGENES EN NINGUN LADO. La version anterior de esta nota
+pedia el origen de cada boton en su cara trasera y el de la perilla en su eje de giro,
+y era pedir algo imposible: el exportador hace transform_apply(location=True) sobre
+cada objeto, asi que hornea la geometria en su lugar y manda todos los origenes a cero
+antes de que el archivo salga de Blender.
+
+El navegador calcula lo que necesita: hundir un boton es una traslacion, que no precisa
+pivote, y la perilla se re-centra sola sobre el medio de su propia caja.
 
 Los materiales van solo nombrados: body, display, button, knob. Los reemplazo yo del
 lado del navegador.
+
+Si queres probar que tu archivo encastra antes de terminarlo, blender/radio_prueba.py
+arma una radio de mentira con estos mismos nombres y la escribe en
+public/models/radio.glb. Es una carta de ajuste: si la tuya se comporta como esa, entra.
 """
 
 

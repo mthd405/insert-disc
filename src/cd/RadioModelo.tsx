@@ -141,140 +141,171 @@ function materiales() {
 
 /**
  * Monta la radio modelada. Sólo se renderiza cuando `useRadioDisponible()` dijo que sí.
+ *
+ * ===========================================================================
+ * CADA PIEZA ES UN `<mesh>` DE REACT, NO UN `<primitive>` CON TODO ADENTRO
+ * ===========================================================================
+ *
+ * Es el mismo patrón que usa `scene/Interior.tsx` con el auto, y acá además hace falta
+ * por dos razones que sólo aparecieron al probarlo con un archivo de verdad
+ * (`blender/radio_prueba.py`, que arma una radio de mentira con los nombres del
+ * contrato).
+ *
+ * LA PRIMERA: los eventos no llegaban. Con el modelo entero metido en un
+ * `<primitive>` —con los manejadores encima o en un grupo que lo envolviera— el rayo
+ * pegaba en la perilla (comprobado a mano: 1,02 m), el objeto figuraba en el árbol con
+ * sus cuatro manejadores y su `eventCount` en 4, y aun así no llegaba ni un hover. Lo
+ * que sí anda es lo de siempre: que cada cosa clickeable sea un objeto de React con
+ * sus propios manejadores.
+ *
+ * LA SEGUNDA, y es la importante para quien modela: **el exportador borra los
+ * orígenes**. `common.export_gltf` hace `transform_apply(location=True)` sobre cada
+ * objeto, así que la geometría se hornea en su lugar y el origen de todos termina en
+ * cero. O sea que pedirle a alguien "poné el origen en el eje de giro" es pedirle algo
+ * que el pipeline tira a la basura antes de que llegue.
+ *
+ * Así que el pivote se CALCULA acá, de la caja de la propia pieza:
+ *
+ *   - Los botones no necesitan pivote: hundirlos es una traslación, no un giro.
+ *   - La perilla se re-centra sobre su propio medio y gira ahí.
+ *
+ * El contrato queda más corto y más difícil de errar: alcanza con los NOMBRES.
  */
 export function RadioModelada(props: AccionesRadio) {
-  const { scene } = useGLTF(RUTA)
+  const { nodes } = useGLTF(RUTA) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMemo(materiales, [])
-  const raiz = useRef<THREE.Group>(null)
-  const perilla = useRef<THREE.Object3D | null>(null)
-  /** el estado de pulsado de cada botón: el tiempo en que se lo apretó */
+  const perilla = useRef<THREE.Object3D>(null)
+  /** el estado de pulsado de cada botón: el momento en que se lo apretó */
   const pulsado = useRef<Record<string, number>>({})
-
-  /*
-    El glTF se clona antes de tocarlo. `useGLTF` cachea la escena por URL, así que
-    pisarle los materiales al original ensucia cualquier otro uso del mismo archivo y,
-    peor, sobrevive a los re-montajes en desarrollo.
-  */
-  const modelo = useMemo(() => scene.clone(true), [scene])
+  const botones = useRef<Record<string, THREE.Object3D | null>>({})
 
   const piezas = useMemo(() => {
-    const out: Partial<Record<NombrePieza, THREE.Object3D>> = {}
-    modelo.traverse((o) => {
-      if ((PIEZAS as readonly string[]).includes(o.name)) {
-        out[o.name as NombrePieza] = o
-      }
-    })
-    const faltan = PIEZAS.filter((n) => !out[n])
+    const faltan = PIEZAS.filter((n) => !nodes[n])
     if (faltan.length) {
-      // no es un error fatal: se dibuja lo que haya y se dice qué falta
+      // no es fatal: se dibuja lo que haya y se dice qué falta
       console.warn('radio.glb: faltan piezas ->', faltan.join(', '))
     }
-    return out
-  }, [modelo])
+    /*
+      La perilla se re-centra: se le corre la geometría hasta que su medio quede en el
+      origen de la malla, y la malla se pone donde estaba ese medio. Visualmente no
+      cambia nada; lo que cambia es que ahora girarla la gira sobre sí misma en vez de
+      hacerla orbitar alrededor del origen de la radio.
+    */
+    const knob = nodes.radio_knob_vol
+    let centroPerilla: THREE.Vector3 | null = null
+    if (knob && !knob.geometry.userData.recentrada) {
+      knob.geometry.computeBoundingBox()
+      const c = new THREE.Vector3()
+      knob.geometry.boundingBox!.getCenter(c)
+      knob.geometry.translate(-c.x, -c.y, -c.z)
+      knob.geometry.userData.recentrada = true
+      knob.geometry.userData.centro = c.clone()
+    }
+    if (knob) centroPerilla = (knob.geometry.userData.centro as THREE.Vector3) ?? null
 
-  // los materiales, por nombre
-  useEffect(() => {
-    modelo.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | undefined
-      if (!m || Array.isArray(m)) return
-      const reemplazo = (mats as Record<string, THREE.Material>)[m.name]
-      if (reemplazo) (o as THREE.Mesh).material = reemplazo
-    })
-  }, [modelo, mats])
+    return { faltan, centroPerilla }
+  }, [nodes])
 
-  // la pantalla
+  // la pantalla usa la textura del LCD, que es la misma que la radio dibujada
   useEffect(() => {
-    const d = mats.display
-    d.map = props.lcd
-    d.needsUpdate = true
+    mats.display.map = props.lcd
+    mats.display.needsUpdate = true
   }, [mats, props.lcd])
 
   // la ranura, para que el disco sepa adónde va
   useEffect(() => {
-    const r = piezas.radio_slot
+    const r = nodes.radio_slot
     if (r && props.onRanura) props.onRanura(r)
-  }, [piezas, props])
-
-  useEffect(() => {
-    perilla.current = piezas.radio_knob_vol ?? null
-  }, [piezas])
+  }, [nodes, props])
 
   useFrame((state) => {
-    // la perilla sigue al volumen
     if (perilla.current) {
       const objetivo = (props.volumen - 0.5) * GIRO
       perilla.current.rotation.z += (objetivo - perilla.current.rotation.z) * 0.2
     }
     /*
-      El pulsado. El origen de cada botón está en el centro de su cara TRASERA, así
-      que hundirlo es moverlo sobre su propio +Z, hacia adentro de la carcasa. Dura
-      ciento veinte milisegundos y vuelve solo: un botón que se queda hundido se lee
-      a botón trabado.
+      El pulsado dura ciento veinte milisegundos y vuelve solo: un botón que se queda
+      hundido se lee a botón trabado. Y es una traslación sobre -Z, hacia adentro del
+      tablero, así que no depende de dónde esté el origen de la pieza.
     */
     const t = state.clock.elapsedTime
     for (const nombre of PIEZAS) {
       if (!nombre.startsWith('radio_btn_')) continue
-      const o = piezas[nombre]
+      const o = botones.current[nombre]
       if (!o) continue
       const desde = pulsado.current[nombre] ?? -9
       const e = Math.max(0, 1 - (t - desde) / 0.12)
-      o.position.z = (o.userData.z0 ?? (o.userData.z0 = o.position.z)) - HUNDIDO * e
+      o.position.z = -HUNDIDO * e
     }
   })
-
-  const apretar = (nombre: string, accion: () => void) => (e: { stopPropagation: () => void }) => {
-    e.stopPropagation()
-    pulsado.current[nombre] = performance.now() / 1000
-    accion()
-  }
-
-  /*
-    Los manejadores van sobre el grupo y se deciden por el nombre de lo que se tocó,
-    en vez de poner un `<primitive>` por pieza. Es lo que permite que el archivo pueda
-    cambiar —un botón partido en dos mallas, una tapa nueva— sin tocar este código.
-  */
-  const quien = (e: { object: THREE.Object3D }) => {
-    let o: THREE.Object3D | null = e.object
-    while (o && !(PIEZAS as readonly string[]).includes(o.name)) o = o.parent
-    return o?.name ?? null
-  }
 
   const PISTAS: Record<string, string> = {
     radio_btn_prev: 'Previous track',
     radio_btn_next: 'Next track',
     radio_btn_play: props.sonando ? 'Pause' : 'Play',
     radio_btn_eject: 'Eject',
-    radio_knob_vol: props.encendido ? 'Turn it off\nscroll for volume' : 'Turn it on',
+    radio_knob_vol: props.encendido
+      ? 'Turn it off' + String.fromCharCode(10) + 'scroll for volume'
+      : 'Turn it on',
+    radio_slot: 'CD slot',
   }
 
+  const ACCIONES: Record<string, () => void> = {
+    radio_btn_prev: props.onPrev,
+    radio_btn_next: props.onNext,
+    radio_btn_play: props.onPlay,
+    radio_btn_eject: props.onEject,
+    radio_knob_vol: props.onPower,
+  }
+
+  const material = (n: NombrePieza) =>
+    n === 'radio_display'
+      ? mats.display
+      : n === 'radio_knob_vol'
+        ? mats.knob
+        : n.startsWith('radio_btn_')
+          ? mats.button
+          : mats.body
+
   return (
-    <group
-      ref={raiz}
-      onPointerOver={(e) => {
-        e.stopPropagation()
-        const n = quien(e)
-        props.onHover(n ? (PISTAS[n] ?? null) : null)
-      }}
-      onPointerOut={() => props.onHover(null)}
-      onWheel={(e) => {
-        if (quien(e) !== 'radio_knob_vol') return
-        props.onVolumen(props.volumen - Math.sign(e.deltaY) * 0.06)
-      }}
-      onClick={(e) => {
-        const n = quien(e)
-        if (!n) return
-        const acciones: Record<string, () => void> = {
-          radio_btn_prev: props.onPrev,
-          radio_btn_next: props.onNext,
-          radio_btn_play: props.onPlay,
-          radio_btn_eject: props.onEject,
-          radio_knob_vol: props.onPower,
-        }
-        const a = acciones[n]
-        if (a) apretar(n, a)(e)
-      }}
-    >
-      <primitive object={modelo} />
+    <group>
+      {PIEZAS.filter((n) => nodes[n]).map((n) => {
+        const esPerilla = n === 'radio_knob_vol'
+        const esBoton = n.startsWith('radio_btn_')
+        return (
+          <mesh
+            key={n}
+            name={n}
+            ref={(o) => {
+              if (esBoton) botones.current[n] = o
+              if (esPerilla) (perilla as React.MutableRefObject<THREE.Object3D | null>).current = o
+            }}
+            geometry={nodes[n].geometry}
+            material={material(n)}
+            position={
+              esPerilla && piezas.centroPerilla
+                ? [piezas.centroPerilla.x, piezas.centroPerilla.y, piezas.centroPerilla.z]
+                : [0, 0, 0]
+            }
+            onPointerOver={(e) => {
+              e.stopPropagation()
+              props.onHover(PISTAS[n] ?? null)
+            }}
+            onPointerOut={() => props.onHover(null)}
+            onWheel={(e) => {
+              if (!esPerilla) return
+              props.onVolumen(props.volumen - Math.sign(e.deltaY) * 0.06)
+            }}
+            onClick={(e) => {
+              const a = ACCIONES[n]
+              if (!a) return
+              e.stopPropagation()
+              pulsado.current[n] = performance.now() / 1000
+              a()
+            }}
+          />
+        )
+      })}
     </group>
   )
 }
