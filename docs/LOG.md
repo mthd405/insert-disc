@@ -4,6 +4,60 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque D · la radio
+
+`blender/medir_radio.py` (nuevo), `src/cd/HeadUnit.tsx`, `src/cd/InspectView.tsx`,
+`src/scene/Lighting.tsx`. Captura: `capturas/R7-D-radio.jpg`.
+
+**Como se encontro.** La radio del modelo no es un objeto con nombre: es un punado de
+las 4.660 islas de geometria sueltas, y las 811 islas de la zona central del tablero
+estan todas pegadas entre si, asi que ningun criterio de distancia las separa — probe
+agruparlas por cercania en X y devolvio dos bloques de 744 y 67 islas, que no dice
+nada.
+
+El camino que si funciona va al reves: PARTE DE LA IMAGEN. En el render de Cycles la
+radio se ve, y la camara de ese render esta definida exactamente (misma posicion,
+mismo lente, misma resolucion que la escena web). Entonces se lee el rectangulo de
+pixeles donde esta la radio, se tiran nueve rayos por el, y se pregunta que geometria
+hay detras. Eso es `blender/medir_radio.py`.
+
+Resultado, en coordenadas de la escena:
+
+    X  -0.0093 ..  0.1922     ancho  0.2015
+    Y   0.4404 ..  0.4946     alto   0.0542
+    Z  -0.4354 .. -0.4278     una cara plana en -0.4316
+
+**Lo que estaba mal no era que estuviera corrida.** El equipo estaba en
+(0.15, 0.502, -0.341): 6 cm a la derecha y 3,5 cm alto, si, pero sobre todo NUEVE
+CENTIMETROS por delante de la cara del tablero. No estaba mal puesto: estaba flotando
+en el aire delante del tablero. Eso explica que se viera corrido desde cualquier
+angulo, porque lo que se veia era paralaje.
+
+Ahora el frente va 2 mm por delante de la cara del tablero, como un equipo
+atornillado en el hueco, y un poco MAS GRANDE que el hueco original (20,6 x 5,8 contra
+20,15 x 5,42). Esa diferencia es a proposito: la radio dibujada en el modelo no se
+puede ocultar por separado —es parte de la misma malla que el tablero entero— asi que
+el frente nuevo se le come el borde, que es exactamente lo que hace un frente
+aftermarket.
+
+Dos cosas que vinieron de arrastre:
+
+- **Todo lo de adentro del equipo estaba escrito para un frente de 17,8 cm.** Al
+  agrandarlo quedaban el display, los botones y la ranura corridos al centro. Se
+  escala el grupo en X e Y, y en Z no: el relieve de los botones y la profundidad de
+  la ranura miden lo que miden, no cambian porque el frente sea mas ancho. Escalar X
+  e Y por igual ademas mantiene redondas la perilla y las teclas.
+- **La ranura estaba escrita a mano en dos lados.** `InspectView` tenia su propia
+  copia de donde esta la boca para saber cuando soltar el disco; moviendo el equipo,
+  el blanco del arrastre se quedaba donde estaba y el disco no entraba en ningun
+  lado. Ahora `RANURA` sale de `HeadUnit`, calculada desde la posicion del equipo.
+
+**Que queda de D2.** El frente se lee y esta en su lugar, pero la legibilidad del
+display y los botones todavia no llega a la referencia, y buena parte de eso es que
+el equipo esta APAGADO: en `01-referencia-nitidez.png` la radio esta encendida y el
+display es lo segundo mas brillante del cuadro. El bloque H es el que la enciende de
+verdad (READING, track, tiempo), asi que la legibilidad se termina de juzgar ahi.
+
 ### Bloque C · vidrios
 
 `src/scene/Glass.tsx`, `src/shaders/RainGlassEffect.ts`.

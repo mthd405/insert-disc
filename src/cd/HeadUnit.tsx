@@ -14,16 +14,53 @@ import { useStore } from '../state/store'
  */
 
 /*
-  El hueco DIN en el centro del tablero del Jaguar, medido sobre el modelo: la zona
-  central va de X -0.069 a 0.365 con la cara mirando al conductor en Z -0.344. Antes
-  estaba en Y 0.765, que era la altura del tablero del proxy; acá el tablero entero
-  termina en 0.632.
+  DONDE VA EL EQUIPO. Medido, no estimado.
+
+  El modelo trae SU radio dibujada en el tablero —la que Santi marcó en celeste en
+  docs/capturas/03-radio-a-reemplazar.png— y el equipo tiene que encastrar ahí. El
+  problema es que esa radio no es un objeto con nombre: es un puñado de las 4.660
+  islas de geometría sueltas del modelo, y todas las islas de la zona central están
+  pegadas entre sí, así que ningún criterio de distancia las separa.
+
+  El camino que sí funciona va al revés: parte de la IMAGEN. `blender/medir_radio.py`
+  tira rayos por el rectángulo de píxeles donde se ve la radio en el render de Cycles
+  —cuya cámara está definida exactamente, es la misma que la de la escena— y pregunta
+  qué geometría hay detrás. Lo que devolvió:
+
+      X  -0.0093 ..  0.1922     ancho  0.2015
+      Y   0.4404 ..  0.4946     alto   0.0542
+      Z  -0.4354 .. -0.4278     una cara plana en -0.4316
+
+  Contra eso, el equipo estaba en (0.15, 0.502, -0.341): 6 cm corrido a la derecha,
+  3,5 cm alto y —lo importante— NUEVE CENTÍMETROS por delante de la cara del tablero.
+  O sea que no estaba mal puesto: estaba flotando en el aire delante del tablero. Eso
+  explica por qué se veía corrido desde cualquier ángulo.
+
+  El frente va 2 mm por delante de la cara del tablero, como un equipo de verdad
+  atornillado en el hueco, y un poco MÁS GRANDE que el hueco original (20,6 x 5,8
+  contra 20,15 x 5,42) para que tape por completo la radio dibujada en el modelo, que
+  no se puede ocultar por separado. Es lo que hace un frente aftermarket: se come el
+  borde del hueco.
 */
-const UNIT_X = 0.15
-const UNIT_Y = 0.502
-const UNIT_Z = -0.341
-const W = 0.178
-const H = 0.05
+const UNIT_X = 0.0915
+const UNIT_Y = 0.4675
+/* la cara del tablero está en -0.4316; el bisel del equipo sale 14,3 mm del origen
+   del grupo, así que el origen va 2 mm más atrás de eso */
+const UNIT_Z = -0.4316 - 0.0143 - 0.002
+const W = 0.206
+const H = 0.058
+
+/*
+  Todo lo que va ADENTRO del frente (display, botones, ranura, perilla) está escrito
+  en medidas pensadas para un frente de 17,8 cm. Al agrandarlo a 20,6 para que tape el
+  hueco del modelo, esas piezas quedaban todas corridas hacia el centro y con el
+  frente sobrándoles por los costados.
+
+  Se escala el grupo entero en X e Y, y en Z no: el relieve de los botones y la
+  profundidad de la ranura miden lo que miden, no cambian porque el frente sea más
+  ancho. Escalar X e Y por igual además mantiene redondas la perilla y las teclas.
+*/
+const K = W / 0.178
 
 function fmt(s: number) {
   const m = Math.floor(s / 60)
@@ -198,6 +235,20 @@ function Button({
   )
 }
 
+/**
+ * La boca de la ranura, EN COORDENADAS DE MUNDO.
+ *
+ * Se exporta desde acá y no se escribe a mano del otro lado porque es un punto que
+ * depende de dónde esté el equipo: la ranura está a (-0.028, -0.015) del centro del
+ * frente. Teniéndola escrita en dos lados, mover el equipo dejaba el blanco del
+ * arrastre donde estaba antes, y el disco no entraba en ningún lado.
+ */
+export const RANURA = new THREE.Vector3(
+  UNIT_X - 0.028 * K,
+  UNIT_Y - 0.015 * K,
+  UNIT_Z + 0.0146,
+)
+
 export function HeadUnit() {
   const lcd = useLcdTexture()
 
@@ -230,14 +281,19 @@ export function HeadUnit() {
   }, [loadedId])
 
   return (
-    <group position={[UNIT_X, UNIT_Y, UNIT_Z]}>
+    <group position={[UNIT_X, UNIT_Y, UNIT_Z]} scale={[K, K, 1]}>
       {/* carcasa */}
-      <RoundedBox args={[W, H, 0.016]} radius={0.003} smoothness={3} position={[0, 0, 0.004]}>
+      <RoundedBox args={[W / K, H / K, 0.016]} radius={0.003} smoothness={3} position={[0, 0, 0.004]}>
         <meshStandardMaterial color="#0c0c10" roughness={0.45} metalness={0.3} />
       </RoundedBox>
 
       {/* el bisel plateado del frente, muy de equipo aftermarket */}
-      <RoundedBox args={[W - 0.004, H - 0.004, 0.003]} radius={0.002} smoothness={3} position={[0, 0, 0.0128]}>
+      <RoundedBox
+        args={[W / K - 0.004, H / K - 0.004, 0.003]}
+        radius={0.002}
+        smoothness={3}
+        position={[0, 0, 0.0128]}
+      >
         <meshStandardMaterial color="#2a2a30" roughness={0.34} metalness={0.75} />
       </RoundedBox>
 

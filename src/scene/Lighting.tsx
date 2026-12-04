@@ -250,10 +250,13 @@ function HeadUnitGlow() {
     light.current.intensity += (target * flick - light.current.intensity) * 0.08
   })
 
+  // La posicion sigue al equipo, que se mudo al hueco de verdad del tablero. Un
+  // comentario JSX no puede ir entre atributos: ahi adentro lo que se espera es un
+  // atributo, y `{/* ... */}` se lee como uno mal escrito.
   return (
     <pointLight
       ref={light}
-      position={[0.15, 0.52, -0.28]}
+      position={[0.09, 0.48, -0.41]}
       color="#4fe39a"
       intensity={0}
       distance={0.22}

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { RANURA } from './HeadUnit'
 import { INSPECT_ANCHOR, INSPECT_TILT } from '../scene/DriverCamera'
 import { ENTORNO_FUERZA, ENTORNOS } from '../scene/Lighting'
 import { FOCUS_POINT } from '../scene/focus'
@@ -9,7 +10,7 @@ import { JewelCase } from './JewelCase'
 import { Disco } from './Disco'
 
 /** donde esta la ranura del equipo, para soltar el disco ahi */
-export const RANURA = new THREE.Vector3(0.15, 0.502, -0.33)
+// La ranura la exporta HeadUnit: es un punto que depende de donde este el equipo.
 
 /**
  * El CD en la mano.
