@@ -528,8 +528,24 @@ export function JewelCase({
             />
             <meshStandardMaterial {...paper(cover)} />
           </mesh>
-          <mesh position={[0, 0, HALF - WALL - 0.0006]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[W - 0.004, H - 0.004]} />
+          {/*
+            La ultima pagina del librito, o sea el DORSO de la portada. Tiene que
+            medir y estar exactamente donde esta la portada: si la portada es cuadrada
+            —como lo es con arte escaneada— y el dorso sigue siendo el rectangulo
+            ancho de antes, el papel crudo asoma por los costados de la tapa y se ve
+            una moldura color crema alrededor del disco que no existe en ninguna caja.
+          */}
+          <mesh
+            position={[
+              libritoCuadrado ? (W - 0.004 - (H - 0.004)) / 2 : 0,
+              0,
+              HALF - WALL - 0.0006,
+            ]}
+            rotation={[0, Math.PI, 0]}
+          >
+            <planeGeometry
+              args={libritoCuadrado ? [H - 0.004, H - 0.004] : [W - 0.004, H - 0.004]}
+            />
             <meshStandardMaterial color="#c4bdaf" roughness={0.93} metalness={0} />
           </mesh>
         </group>
