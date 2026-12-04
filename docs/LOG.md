@@ -1,5 +1,56 @@
 # LOG de la sesión larga
 
+## Resumen
+
+El proxy se fue. Ahora la escena corre sobre el modelo del Jaguar, escalado a 145 cm
+de cabina, con tu cámara, la colección de CDs en la consola y luz horneada en Cycles.
+Siete commits, uno por fase, todos verificados en el navegador antes de cerrar.
+
+**Las cuatro capturas que mejor lo cuentan**
+
+| | |
+|---|---|
+| `capturas/90-final-cabina.jpg` | la toma principal: interior en silueta, parabrisas dominando, rojo sangrando a la derecha |
+| `capturas/91-final-consola-hover.jpg` | los 19 discos parados con el lomo arriba, uno levantado por el cursor |
+| `capturas/92-final-cd-en-la-mano.jpg` | la caja de Blender con la línea de luz en el bisel de 0,35 mm |
+| `capturas/93-final-sonando.jpg` | disco puesto, equipo encendido, el reloj corriendo |
+
+**Lo que se hizo, en una línea cada uno**
+
+- El interior del Jaguar entra a la escena: 21.378 tris en 7 zonas, con tu cámara.
+- Consola central con los 19 discos, tapa con bisagra, hover táctil y sonidos sintetizados.
+- Materiales con relieve a escala correcta y relojes impresos por código.
+- Luz horneada: lightmap de las luces fijas, sin luz ambiente.
+- Parabrisas con dispersión hacia adelante, halation, revelado de película y limpiaparabrisas.
+- Equipo en el centro del tablero y créditos del modelo en el HUD.
+
+## Lo que falta o no resolví
+
+1. **El parabrisas todavía no llega al brillo de la foto.** En la referencia hay una
+   fuente grande y cercana —un farol o un cartel a pocos metros— que llena el vidrio
+   de luz. Mi calle tiene luces chicas y lejanas, y la regla de la sesión era no
+   tocar la ciudad. Lo empujé todo lo que pude desde el agua y el post. Si querés
+   cerrar esa brecha, hay que meter una fuente grande cerca del auto, y eso es
+   tocar la ciudad: decisión tuya.
+2. **La guantera y la visera quedaron afuera.** El modelo no tiene esos huecos.
+   Está explicado en la fase 5; si las querés, hay que modelarlas en Blender como se
+   modeló el compartimento de la consola.
+3. **El lightmap es de grano grueso.** Las 4.660 islas de geometría sueltas empaquetadas
+   en 512 px dejan muy pocos píxeles por triángulo. A esta oscuridad no se nota, pero
+   si el interior se aclara alguna vez, va a aparecer moteado. Se arregla subiendo a
+   1024 o 2048 por zona.
+4. **Falta el sonido de los autos al pasar** con doppler, y el easter egg de la calle.
+5. **Los discos siguen siendo los ficticios.** Toda la mecánica está lista para
+   recibir los reales: `src/data/albums.ts` tiene las instrucciones arriba.
+
+## Cómo probarlo
+
+`npm run dev`, y adentro: **C** abre los discos, clic en un lomo lo saca, **espacio**
+play. `?raw=1` apaga el post-procesado, que es como se ve lo que de verdad hay en la
+escena.
+
+---
+
 La vara es `docs/capturas/00-referencia-mood.png`. En cada paso: captura, comparar,
 anotar qué delata que es 3D, corregir.
 
