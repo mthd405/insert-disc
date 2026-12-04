@@ -60,7 +60,15 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
       // la luz solo existe cuando el auto está cerca: no gastamos una luz en algo a 50 m
       const d = Math.abs(z)
       const close = THREE.MathUtils.clamp(1 - d / 22, 0, 1)
-      light.current.intensity = close * close * 110
+      /*
+        De 110 a 26. Un faro con 26 m de alcance apuntando a la cabina es, de lejos,
+        la luz más fuerte que le llega: a tres metros daba 12 W/m², seis veces el
+        presupuesto entero del interior. Con el albedo viejo no se notaba porque el
+        tablero no devolvía nada; con el albedo real, cada auto que pasa lavaba la
+        cabina entera. El barrido sigue estando, que es lo que vale: ahora pasa por
+        encima del tablero en vez de encenderlo.
+      */
+      light.current.intensity = close * close * 26
     }
   })
 

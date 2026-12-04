@@ -1,0 +1,273 @@
+import { useTexture } from '@react-three/drei'
+import { useMemo } from 'react'
+import * as THREE from 'three'
+
+/**
+ * Materiales PBR de verdad, mapeados en metros.
+ *
+ * Reemplaza a los procedurales de `surfaces.ts` para el interior del auto. El motivo
+ * está en docs/04-correcciones.md y es el diagnóstico correcto: un grano dibujado con
+ * ruido más un color plano se lee a videojuego de 2005, por buena que sea la luz. Un
+ * material real no es "ruido con color". Son tres cosas que el ruido no da:
+ *
+ *   1. un albedo con manchas que no se repiten,
+ *   2. una rugosidad que cambia POR DÓNDE SE TOCA la pieza, no al azar,
+ *   3. un relieve con una escala física, la misma en todas las piezas.
+ *
+ * Los sets son CC0 de ambientCG (ver CREDITS.md y scripts/bajar_texturas.py).
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUÉ PROYECCIÓN TRIPLANAR Y NO LAS UV DEL MODELO
+ *
+ * Las UV que trae este modelo son de un Sketchfab de 2009, hechas para una textura
+ * pintada a mano. Estiran distinto en cada una de las 4.660 islas de geometría: el
+ * mismo grano sale fino en el tablero, grueso en la puerta y chorreado en el túnel.
+ * Un grano que cambia de tamaño de una pieza a la de al lado es de las cosas que más
+ * delatan un render, y no hay número de repeticiones que lo arregle, porque el
+ * problema no es la escala sino que no hay UNA escala.
+ *
+ * La triplanar resuelve eso proyectando la textura desde los tres ejes del mundo y
+ * mezclando según hacia dónde mira cada punto. La coordenada es la posición en
+ * metros, así que el poro mide medio milímetro en toda la cabina, y encima es lo
+ * mismo que hace el render de Cycles (blender/cycles_cabina.py), así que los dos
+ * lados de la comparación miran la misma textura a la misma escala.
+ *
+ * Cuesta tres muestras por mapa en vez de una. A cambio no hay que tocar las UV del
+ * modelo, que es trabajo manual sobre 4.660 islas.
+ */
+
+export type Juego = 'cuero' | 'plastico' | 'tela' | 'alfombra'
+
+const RUTAS: Record<string, string> = {
+  cuero_color: '/textures/cuero/color.jpg',
+  cuero_normal: '/textures/cuero/normal.jpg',
+  cuero_rough: '/textures/cuero/rough.jpg',
+  plastico_color: '/textures/plastico/color.jpg',
+  plastico_normal: '/textures/plastico/normal.jpg',
+  plastico_rough: '/textures/plastico/rough.jpg',
+  tela_color: '/textures/tela/color.jpg',
+  tela_normal: '/textures/tela/normal.jpg',
+  tela_rough: '/textures/tela/rough.jpg',
+  alfombra_color: '/textures/alfombra/color.jpg',
+  alfombra_normal: '/textures/alfombra/normal.jpg',
+  alfombra_rough: '/textures/alfombra/rough.jpg',
+  desgaste_rough: '/textures/desgaste/rough.jpg',
+}
+
+/**
+ * El albedo medio REAL de cada mapa de color, en lineal, medido sobre el archivo.
+ *
+ * Hace falta porque el albedo de llegada no se elige en abstracto: se elige en
+ * reflectancia. El plástico negro de un tablero refleja entre el 4 y el 6 % de la luz
+ * que le llega — es gris muy oscuro, no negro. Pintarlo de negro absoluto, que es lo
+ * que estaba, es exactamente lo que hace que un interior no se entienda: una
+ * superficie que no devuelve nada solo existe donde le pega una luz rasante.
+ *
+ * Con la medición de cada textura, el tinte sale de una división y no de probar
+ * valores hasta que "se vea bien".
+ */
+const MEDIDO: Record<Juego, [number, number, number]> = {
+  cuero: [0.0103, 0.0091, 0.0096],
+  plastico: [0.0256, 0.0246, 0.0226],
+  tela: [0.359, 0.3449, 0.3792],
+  alfombra: [0.0354, 0.0441, 0.0662],
+}
+
+/**
+ * El rango real que ocupa cada mapa de rugosidad, medido sobre el archivo.
+ *
+ * Los mapas de ambientCG vienen con poquísimo recorrido —el del cuero va de 0,35 a
+ * 0,40— porque describen UNA superficie fotografiada, no un rango de uso. Multiplicar
+ * por ese mapa, que es lo único que sabe hacer three, deja la rugosidad plana. Hay
+ * que normalizar el rango de entrada y después estirarlo al que le toca a cada pieza:
+ * eso es lo que pide el punto A2 del documento.
+ */
+const RUG_SRC: Record<string, [number, number]> = {
+  cuero: [0.349, 0.404],
+  plastico: [0.38, 0.573],
+  tela: [0.757, 0.957],
+  alfombra: [0.855, 0.898],
+  desgaste: [0.38, 0.557],
+}
+
+export interface SetsPBR {
+  tex: Record<string, THREE.Texture>
+}
+
+/** Carga los sets. Suspende, así que el loader los espera junto con todo lo demás. */
+export function usePBR(): SetsPBR {
+  const tex = useTexture(RUTAS) as unknown as Record<string, THREE.Texture>
+  return useMemo(() => {
+    for (const [clave, t] of Object.entries(tex)) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping
+      // La repetición se hace en el shader, en metros. Dejarla en 1 acá es importante:
+      // si además la hiciera la Texture, se multiplicarían las dos.
+      t.repeat.set(1, 1)
+      t.anisotropy = 8
+      t.colorSpace = clave.endsWith('_color') ? THREE.SRGBColorSpace : THREE.NoColorSpace
+      t.needsUpdate = true
+    }
+    return { tex }
+  }, [tex])
+}
+
+export interface OpcionesPBR {
+  juego: Juego
+  /** reflectancia de llegada, en lineal: 0,04 a 0,06 para un negro de auto */
+  albedo: [number, number, number]
+  /** repeticiones por metro */
+  escala: number
+  /** rugosidad de llegada: [lo más pulido, lo más mate] */
+  rugosidad: [number, number]
+  relieve: number
+  /** cuánto pesa el mapa de uso sobre la rugosidad: 0 pieza de museo, 1 veinte años */
+  desgaste?: number
+  envMapIntensity?: number
+  side?: THREE.Side
+  nombre?: string
+}
+
+/* -------------------------------------------------------------------- GLSL */
+
+const COMUN = /* glsl */ `
+varying vec3 vTriPos;
+varying vec3 vTriNrm;
+`
+
+const VERT = /* glsl */ `
+vTriPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+vTriNrm = normalize( mat3( modelMatrix ) * objectNormal );
+`
+
+const FRAG_HEAD = /* glsl */ `
+uniform float uEscala;
+uniform vec2 uRug;
+uniform vec2 uRugSrc;
+uniform float uRelieve;
+uniform float uDesgaste;
+uniform sampler2D tDesgaste;
+uniform vec2 uDesgSrc;
+
+// Los pesos de la mezcla. El exponente alto es lo que mantiene las caras planas
+// limpias: con 1.0 un plano horizontal mezclaria las tres proyecciones y el grano
+// saldria lavado. Con 6.0 solo las esquinas ven mas de una.
+vec3 triPesos( vec3 n ) {
+  vec3 w = pow( abs( n ), vec3( 6.0 ) );
+  return w / max( 0.0001, w.x + w.y + w.z );
+}
+
+vec4 triMuestra( sampler2D t, vec3 p, vec3 w, float s ) {
+  return texture2D( t, p.zy * s ) * w.x
+       + texture2D( t, p.xz * s ) * w.y
+       + texture2D( t, p.xy * s ) * w.z;
+}
+
+// Mezcla "whiteout" de Ben Golus. Mezclar tres mapas de normales promediandolos
+// aplana el relieve justo en las esquinas, que es donde mas se nota; esto en cambio
+// suma las pendientes y deja el eje de cada proyeccion mirando a donde tiene que
+// mirar, asi que el relieve sobrevive a la mezcla.
+vec3 triNormal( sampler2D t, vec3 p, vec3 n, vec3 w, float s, float k ) {
+  vec3 nx = texture2D( t, p.zy * s ).xyz * 2.0 - 1.0;
+  vec3 ny = texture2D( t, p.xz * s ).xyz * 2.0 - 1.0;
+  vec3 nz = texture2D( t, p.xy * s ).xyz * 2.0 - 1.0;
+  nx.xy *= k;
+  ny.xy *= k;
+  nz.xy *= k;
+  nx = vec3( nx.xy + n.zy, abs( nx.z ) * n.x );
+  ny = vec3( ny.xy + n.xz, abs( ny.z ) * n.y );
+  nz = vec3( nz.xy + n.xy, abs( nz.z ) * n.z );
+  return normalize( nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z );
+}
+
+float normaliza( float v, vec2 r ) {
+  return clamp( ( v - r.x ) / max( 0.001, r.y - r.x ), 0.0, 1.0 );
+}
+`
+
+/* los pesos se calculan una vez, al principio de main() */
+const FRAG_INICIO = /* glsl */ `
+vec3 triN = normalize( vTriNrm ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+vec3 triW = triPesos( triN );
+`
+
+const FRAG_MAP = /* glsl */ `
+diffuseColor *= triMuestra( map, vTriPos, triW, uEscala );
+`
+
+const FRAG_ROUGH = /* glsl */ `
+float rs = normaliza( triMuestra( roughnessMap, vTriPos, triW, uEscala ).g, uRugSrc );
+float roughnessFactor = mix( uRug.x, uRug.y, rs );
+if ( uDesgaste > 0.0 ) {
+  // El mapa de uso va a una escala MUCHO mas grande que el grano: el desgaste son
+  // manchones de diez centimetros, no textura. Es lo que hace que el aro del volante
+  // brille donde se agarra y no en el resto, que es el punto A2 del documento.
+  float dg = normaliza( triMuestra( tDesgaste, vTriPos, triW, uEscala * 0.09 ).g, uDesgSrc );
+  roughnessFactor *= mix( 1.0 - uDesgaste * 0.75, 1.0 + uDesgaste * 0.3, dg );
+}
+roughnessFactor = clamp( roughnessFactor, 0.015, 1.0 );
+`
+
+const FRAG_NORMAL = /* glsl */ `
+normal = normalize( ( viewMatrix * vec4(
+  triNormal( normalMap, vTriPos, triN, triW, uEscala, uRelieve ), 0.0 ) ).xyz );
+`
+
+/**
+ * Arma el material. Es un MeshStandardMaterial de three con el muestreo cambiado:
+ * así sigue recibiendo lightMap, envMap, niebla y todo lo demás sin reimplementar
+ * nada, que es lo que pasaría con un ShaderMaterial a mano.
+ */
+export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
+  const t = sets.tex
+  const medido = MEDIDO[o.juego]
+  const mat = new THREE.MeshStandardMaterial({
+    name: o.nombre ?? o.juego,
+    map: t[o.juego + '_color'],
+    normalMap: t[o.juego + '_normal'],
+    roughnessMap: t[o.juego + '_rough'],
+    metalness: 0,
+    roughness: 1,
+    side: o.side ?? THREE.FrontSide,
+    envMapIntensity: o.envMapIntensity ?? 1,
+  })
+  // El tinte es una división, no un gusto: albedo que quiero sobre albedo que tiene
+  // la textura. Se escribe en lineal directo para que no lo toque la conversión sRGB.
+  mat.color.setRGB(
+    o.albedo[0] / medido[0],
+    o.albedo[1] / medido[1],
+    o.albedo[2] / medido[2],
+    THREE.LinearSRGBColorSpace,
+  )
+
+  const uniforms = {
+    uEscala: { value: o.escala },
+    uRug: { value: new THREE.Vector2(o.rugosidad[0], o.rugosidad[1]) },
+    uRugSrc: { value: new THREE.Vector2(...RUG_SRC[o.juego]) },
+    uRelieve: { value: o.relieve },
+    uDesgaste: { value: o.desgaste ?? 0 },
+    tDesgaste: { value: t.desgaste_rough },
+    uDesgSrc: { value: new THREE.Vector2(...RUG_SRC.desgaste) },
+  }
+  // queda a mano para poder tocarlo desde la consola del navegador sin recompilar
+  ;(mat as unknown as Record<string, unknown>).uniforms = uniforms
+
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + COMUN)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + COMUN + FRAG_HEAD)
+      .replace(
+        '#include <clipping_planes_fragment>',
+        '#include <clipping_planes_fragment>\n' + FRAG_INICIO,
+      )
+      .replace('#include <map_fragment>', FRAG_MAP)
+      .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+      .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
+  }
+  // Sin esto, three reusa el programa compilado de otro material que tenga las mismas
+  // opciones y el parche no se aplica: la clave de caché no mira onBeforeCompile.
+  mat.customProgramCacheKey = () => 'pbr-triplanar'
+  return mat
+}

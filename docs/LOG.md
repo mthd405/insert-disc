@@ -4,6 +4,72 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque A · materiales
+
+`src/shaders/pbr.ts` (nuevo) + `src/scene/Interior.tsx`. Captura: `capturas/R2-A-materiales.jpg`
+(contra `R1-web-raw-antes.jpg`).
+
+**Lo que se hizo**
+
+1. Sets PBR reales CC0 en lugar de los procedurales de `surfaces.ts` para el interior.
+   El resto del proyecto los sigue usando: las cajas de CD, el polvo y los rayones
+   siguen siendo procedurales, que ahí sí tiene sentido porque son objetos chicos que
+   necesitan variación por unidad.
+2. **Proyección triplanar en metros**, no las UV del modelo. Las UV son de un
+   Sketchfab de 2009 y estiran distinto en cada una de las 4.660 islas: el mismo grano
+   sale fino en el tablero, grueso en la puerta y chorreado en el túnel. No hay número
+   de repeticiones que arregle eso, porque el problema no es la escala sino que no hay
+   UNA escala. Con la posición de mundo como coordenada, el poro mide medio milímetro
+   en toda la cabina — y encima es lo mismo que hace el render de Cycles, así que los
+   dos lados de la comparación miran la misma textura al mismo tamaño.
+3. **Rango de rugosidad, no multiplicación.** Los mapas de ambientCG tienen poquísimo
+   recorrido (el del cuero va de 0,349 a 0,404) porque describen UNA superficie
+   fotografiada. Multiplicar por eso, que es lo único que sabe hacer three, deja la
+   rugosidad plana. El shader normaliza el rango de entrada y lo estira al que le toca
+   a cada pieza.
+4. **Mapa de uso** (`desgaste`) a una escala diez veces más grande que el grano,
+   multiplicando la rugosidad: el aro del volante brilla donde se agarra y queda mate
+   por detrás.
+
+**Lo que resultó ser el problema de fondo, que no era el material**
+
+Al poner los albedos reales la cabina salió BEIGE: un tablero claro y parejo, peor que
+antes. La causa no estaba en el material nuevo sino en que *todas las luces estaban
+calibradas contra un albedo treinta y tres veces más bajo*.
+
+Lo que se ve de una superficie difusa es albedo / pi por irradiancia. El tablero tenía
+`#050507`, que en lineal es 0,0015. El plástico negro de un auto refleja entre el 4 y
+el 6 %: 0,05. Treinta y tres veces más. Con las mismas luces, treinta y tres veces más
+claro — y como nadie había medido el albedo, las luces se habían ido subiendo ronda a
+ronda hasta compensarlo.
+
+El presupuesto correcto, ahora que el albedo lo es: la suma de todas las fuentes sobre
+el tablero ronda los 2 W/m² y los picos no pasan de 10. De ahí salen las bajadas:
+
+| fuente | antes | ahora | por qué |
+|---|---|---|---|
+| farol de sodio (spot) | 54 | 16 | a 11 m daba 0,43 W/m² |
+| rebote frío del asfalto | 26 | 8 | a 3,5 m daba 2,1: el presupuesto entero |
+| área del parabrisas | 3,4 | 0,85 | abarca 6 estereorradianes del tablero |
+| área de la ventanilla | 1,5 | 0,4 | ídem |
+| faros del tráfico que pasa | 110 | 26 | a 3 m daba 12 W/m², seis veces el total |
+| entorno (sonda de ciudad) | 1,5 | 0,7 | baja menos: es la que mejor cuenta la forma |
+| luz horneada | 0,55 | 0,03 | es el factor 33 casi exacto |
+
+El faro del tráfico merece un párrafo: tenía 26 m de alcance y apuntaba a la cabina.
+Con el albedo viejo no se notaba porque el tablero no devolvía nada; con el real, cada
+auto que pasaba lavaba el interior entero. El barrido sigue —que es lo que vale—, pero
+ahora pasa por encima del tablero en vez de encenderlo.
+
+Las luces de la ciudad (`City.tsx`) no se tocaron, como pide el documento. Lo que las
+contiene sigue siendo físico: su `distance`.
+
+**Qué sigue mal después de este bloque** (es el bloque B, y el render de Cycles lo
+muestra claro): la cara del tablero, la que tiene las rejillas, sigue plana y sin
+sombras de contacto, y falta la franja especular larga sobre la curva de arriba. El
+material ya puede devolverla; lo que falta es que haya algo alargado y brillante que
+devolver.
+
 ### Bloque 0 · la vara objetiva
 
 `blender/cycles_cabina.py` → `capturas/R0-cycles-cabina.png`.

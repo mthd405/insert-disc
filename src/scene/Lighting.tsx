@@ -142,11 +142,18 @@ function EnvironmentProbe() {
       se lavaba. Ahora las luces se quedan afuera y el entorno es la fuente principal
       del interior, que es como funciona de verdad un auto de noche: lo que ves del
       tablero es el reflejo de la calle, no la calle iluminandolo.
+
+      Ronda 9: de 1.5 a 0.7, por lo mismo que bajaron todas las demas potencias. El
+      albedo del interior subio treinta y tres veces al pasar a valores reales, asi
+      que todo lo que lo ilumina tiene que bajar en la misma proporcion o la cabina
+      sale beige. El entorno baja menos que las luces directas a proposito: es la
+      fuente que mejor cuenta la forma, porque llega de todos lados y deja que cada
+      curva devuelva la parte de calle que le toca.
     */
     scene.environmentIntensity =
       typeof window !== 'undefined' && new URLSearchParams(location.search).has('env')
         ? parseFloat(new URLSearchParams(location.search).get('env')!)
-        : 1.5
+        : 0.7
     // la escena queda a mano desde la consola del navegador: sirve para medir cosas
     // sin tener que agregar codigo cada vez
     if (import.meta.env.DEV && typeof window !== 'undefined') {
@@ -243,6 +250,21 @@ function DomeLight() {
   )
 }
 
+/*
+  TODAS LAS POTENCIAS BAJAN ENTRE TRES Y CUATRO VECES EN LA RONDA 9, Y NO ES GUSTO.
+
+  Es la consecuencia aritmética de haber corregido el albedo del interior. Lo que se
+  ve de una superficie difusa es albedo / pi por la irradiancia que le llega. El
+  tablero pasó de un albedo de 0,0015 —"#050507", negro absoluto— a 0,05, que es el
+  5 % de reflectancia que mide de verdad un plástico negro de auto: treinta y tres
+  veces más. Con las mismas luces, la cabina salía treinta y tres veces más clara, y
+  en la captura se veía exactamente así: un tablero beige parejo.
+
+  El presupuesto, ahora que el albedo es correcto: la suma de todas las fuentes sobre
+  el tablero tiene que rondar los 2 W/m², y los picos no pasar de 10. Con 0,05 de
+  albedo eso deja el tablero en 0,03 de radiancia, que después del mapeo de tonos es
+  el gris oscuro apenas legible de la referencia.
+*/
 export function Lighting() {
   return (
     <>
@@ -278,7 +300,7 @@ export function Lighting() {
         position={[-1.6, 6.4, -9]}
         angle={0.95}
         penumbra={0.9}
-        intensity={54}
+        intensity={16}
         distance={30}
         decay={2}
         color="#ff9640"
@@ -286,7 +308,7 @@ export function Lighting() {
       />
 
       {/* rebote frío desde la calle mojada hacia el interior */}
-      <pointLight position={[-2.2, 0.4, -3]} color="#2e5a86" intensity={26} distance={11} decay={2} />
+      <pointLight position={[-2.2, 0.4, -3]} color="#2e5a86" intensity={8} distance={11} decay={2} />
 
       {/*
         La luz que entra por el parabrisas, como luz de AREA.
@@ -310,7 +332,7 @@ export function Lighting() {
         width={1.45}
         height={0.4}
         color="#ffb066"
-        intensity={3.4}
+        intensity={0.85}
       />
       {/*
         La segunda, por la ventanilla del conductor: angosta, alta y mas fria. Es la
@@ -323,7 +345,7 @@ export function Lighting() {
         width={0.75}
         height={0.3}
         color="#9fc0e8"
-        intensity={1.5}
+        intensity={0.4}
       />
 
       <HeadUnitGlow />

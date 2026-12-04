@@ -1,7 +1,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { surfaces, tile } from '../shaders/surfaces'
+import { materialPBR, usePBR } from '../shaders/pbr'
 
 /**
  * El interior del auto, ya no es proxy.
@@ -23,10 +23,21 @@ useGLTF.preload(MODEL)
 const HIDDEN = new Set(['zona_asientos'])
 
 /**
- * Cuanto pesa la luz horneada. Se sube con cuidado: el lightmap trae el farol de
- * sodio, y pasado de rosca el interior deja de ser silueta y vuelve a verse naranja.
+ * Cuanto pesa la luz horneada.
+ *
+ * Baja de 0.55 a 0.03 y no es un ajuste de gusto: es la consecuencia aritmetica de
+ * haber corregido el albedo. Un lightmap guarda IRRADIANCIA, o sea cuanta luz le
+ * llega a cada punto, y lo que se ve es albedo por irradiancia. El tablero pasa de
+ * un albedo de 0.0015 (que era "#050507", negro absoluto) a 0.05, que es el 5 % de
+ * reflectancia que mide de verdad un plastico negro de auto: treinta y tres veces
+ * mas. Con el mismo lightmap, la cabina salia treinta y tres veces mas clara.
+ *
+ * Se puede pisar con `?lm=0.05` para buscar el valor sin recompilar.
  */
-const LIGHTMAP_INTENSITY = 0.55
+const LIGHTMAP_INTENSITY =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('lm')
+    ? parseFloat(new URLSearchParams(location.search).get('lm')!)
+    : 0.03
 
 /*
   El TECHO va a doble cara. Los demas, no.
@@ -45,147 +56,121 @@ const LIGHTMAP_INTENSITY = 0.55
 */
 const DOBLE = THREE.DoubleSide
 
+/**
+ * Un material por zona, todos sobre los mismos sets PBR.
+ *
+ * Lo que cambia entre ellos no es el color: es CÓMO RESPONDEN A LA LUZ, que es lo
+ * que pide el punto A3 del documento. Los albedos están todos en la misma franja
+ * —entre 3 y 7,5 % de reflectancia, que es lo que mide de verdad el negro de un
+ * auto— y lo que separa el cuero del plástico y de la tela es la rugosidad, cuánto
+ * entorno devuelven y el tamaño del poro.
+ *
+ * Los números de albedo van en LINEAL, que es donde la física tiene sentido. Un
+ * plástico negro de tablero refleja entre el 4 y el 6 %; eso en sRGB es más o menos
+ * #3d3d3f, un gris de pantalla que parece clarísimo y en la escena es casi negro.
+ * Escribirlo como "#050507", que es lo que estaba, es pedirle a la superficie que no
+ * devuelva nada: entonces solo se ve donde le pega una luz rasante, y eso es un
+ * dibujo con contorno, no un objeto.
+ */
 function useMaterials() {
+  const sets = usePBR()
   return useMemo(() => {
-    const s = surfaces()
-
-    /** plastico gris muy oscuro granulado: tablero, consola, paneles */
-    /*
-      La rugosidad baja de 0.80 a 0.52 y el entorno sube a 1.6.
-
-      Es el cambio que hace que el interior deje de verse a blockout. A 0.80 el
-      tablero no devolvia NADA: lo unico que se veia de el era donde le pegaba una
-      luz rasante, o sea un canto encendido y el resto plano. Asi se ve un dibujo con
-      contorno, no un objeto.
-
-      Un tablero de los 90 no es mate: es plastico soft-touch, y de noche se le ve
-      correr el farol por encima en una franja larga y difusa. Esa franja es la que
-      cuenta la curvatura. En 01-referencia-nitidez.png no hay una sola superficie del
-      interior que no tenga su reflejo: el tablero, el canto de la consola, el aro del
-      volante, hasta el plastico del equipo.
-    */
-    const plastico = new THREE.MeshStandardMaterial({
-      color: '#050507',
-      roughness: 0.52,
-      metalness: 0,
+    /** tablero, consola y lo que no es puerta: plástico soft-touch, casi liso */
+    const plastico = materialPBR(sets, {
+      nombre: 'tablero',
+      juego: 'plastico',
+      albedo: [0.052, 0.05, 0.05],
+      // 5 repeticiones por metro: la textura cubre 20 cm, que es el tamaño al que el
+      // poro de un soft-touch se insinúa sin leerse como piel de naranja
+      escala: 5,
+      // El recorrido de rugosidad es lo que dibuja la franja especular larga que
+      // cruza la curva del tablero. Un valor fijo da una franja de ancho constante,
+      // que se lee a plástico de juego; con recorrido, la franja se abre y se cierra
+      // siguiendo el uso de la pieza.
+      rugosidad: [0.36, 0.66],
+      relieve: 0.35,
+      desgaste: 0.35,
       envMapIntensity: 1.6,
-      /*
-        El granulado del tablero tiene que VERSE, no solo estar.
-
-        A 85 repeticiones quedaba tan fino que a esta distancia se promediaba y el
-        tablero salia como un degrade liso. En la referencia el granulado se lee: es
-        de los cues mas fuertes de que hay un material y no un poligono. 42 lo deja en
-        el tamano real de un grano de vinilo visto desde el asiento, y el relieve sube
-        porque la luz le entra casi rasante y es asi como un grano se delata.
-      */
-      /*
-        El relieve baja de 1.7 a 0.55 y el grano se hace mas fino (42 a 76).
-
-        A 1.7 el tablero se veia plasticoso, y el motivo es que un relieve fuerte con
-        grano grueso es exactamente la firma del plastico barato inyectado: piel de
-        naranja. Un tablero de los 90 de gama alta es soft-touch, que es casi liso al
-        tacto y a la vista: tiene poro, pero es un poro fino que solo se insinua
-        cuando la luz entra rasante. Eso es grano chico y relieve bajo.
-
-        Bajar el relieve no es perder detalle. El detalle que se ve a esta distancia
-        no sale del mapa de normales sino del especular que agrega la luz de area:
-        una franja larga corriendo por la curvatura dice mas de la superficie que
-        mil bultitos.
-      */
-      normalMap: tile(s.vinyl.normal, 76),
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: tile(s.vinyl.roughness, 76),
-    })
-
-    /** tela jaspeada: techo */
-    const tela = new THREE.MeshStandardMaterial({
-      side: DOBLE,
-      color: '#0b0b0f',
-      // el techo si es mate: es tela. Pero no 0.98, que es papel secante
-      roughness: 0.9,
-      metalness: 0,
-      envMapIntensity: 0.5,
-      normalMap: tile(s.cloth.normal, 120),
-      normalScale: new THREE.Vector2(0.4, 0.4),
-      roughnessMap: tile(s.cloth.roughness, 120),
-    })
-
-    const alfombra = new THREE.MeshStandardMaterial({
-      color: '#060608',
-      roughness: 0.95,
-      metalness: 0,
-      envMapIntensity: 0.35,
-      normalMap: tile(s.carpet.normal, 100),
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      roughnessMap: tile(s.carpet.roughness, 100),
     })
 
     /**
-     * El volante. Goma negra mate, pero con un brillo de uso donde van las manos:
-     * es lo que separa un volante de un toroide negro. El mapa de rugosidad del
-     * cuero tiene zonas pulidas y zonas con poro, y eso alcanza para insinuarlo.
+     * El panel de puerta. Más mate y con el grano más grande que el tablero: es
+     * vinilo sobre cartón, no soft-touch. Y le sigue haciendo falta rugosidad alta
+     * por el canto donde se junta con el tablero: ahí hay una tira de geometría de
+     * un polígono de ancho, casi de canto a la cámara, que con rugosidad baja
+     * devuelve la vidriera de enfrente como una raya celeste entrecortada.
      */
-    /*
-      El volante. Goma con brillo de uso: la rugosidad baja a 0.38 porque el aro es
-      lo que esta MAS CERCA de los ojos y es donde un reflejo cuenta mas forma. En la
-      referencia el aro del volante se lee entero como una linea de luz curva que
-      sigue su seccion; eso es especular, no difusa.
-    */
-    const volante = new THREE.MeshStandardMaterial({
-      color: '#040405',
-      roughness: 0.38,
-      metalness: 0,
-      envMapIntensity: 2.0,
-      /*
-        Cuero con poro fino, no cuero de bolso. El aro del volante es lo que esta mas
-        cerca de los ojos y lo que uno conoce de memoria al tacto: cualquier
-        exageracion del grano ahi se lee enseguida. Poro chico (90 repeticiones) y
-        relieve a menos de la mitad.
-      */
-      normalMap: tile(s.leather.normal, 90),
-      normalScale: new THREE.Vector2(0.4, 0.4),
-      roughnessMap: tile(s.leather.roughness, 90),
+    const puerta = materialPBR(sets, {
+      nombre: 'puerta',
+      juego: 'plastico',
+      albedo: [0.045, 0.043, 0.044],
+      escala: 4,
+      rugosidad: [0.46, 0.8],
+      relieve: 0.4,
+      desgaste: 0.5,
+      envMapIntensity: 0.9,
     })
 
-    /**
-     * El panel de puerta.
-     *
-     * Tiene material propio y no el del tablero por dos razones. La de forma: un
-     * panel de puerta no es la misma pieza que el tablero —es vinilo texturado sobre
-     * carton, mas mate y con grano mas grueso—, y darle el mismo material era una
-     * simplificacion que se notaba.
-     *
-     * La de fondo: en el canto donde el panel se junta con el tablero hay una tira de
-     * geometria de un poligono de ancho, casi de canto a la camara. Con rugosidad
-     * baja esa tira devolvia la vidriera de enfrente como una raya celeste
-     * entrecortada que cruzaba en diagonal, y no se leia a reflejo sino a error. Es
-     * la "estela blanca del vidrio lateral" del informe: no estaba en el vidrio,
-     * estaba ahi. Subiendole la rugosidad el reflejo se abre y deja de ser una raya.
-     */
-    const puerta = new THREE.MeshStandardMaterial({
-      color: '#060609',
-      roughness: 0.74,
-      metalness: 0,
+    /** el techo: fieltro de fibra fina, lo más claro de la cabina y lo más mate */
+    const tela = materialPBR(sets, {
+      nombre: 'techo',
+      juego: 'tela',
+      albedo: [0.075, 0.073, 0.078],
+      escala: 9,
+      rugosidad: [0.74, 0.96],
+      relieve: 0.6,
       envMapIntensity: 0.55,
-      // el panel de puerta si lleva grano mas grueso que el tablero, es su textura,
-      // pero el relieve igual baja
-      normalMap: tile(s.vinyl.normal, 44),
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: tile(s.vinyl.roughness, 44),
+      side: DOBLE,
+    })
+
+    /** el piso: pelo denso, lo más oscuro, no devuelve nada */
+    const alfombra = materialPBR(sets, {
+      nombre: 'alfombra',
+      juego: 'alfombra',
+      albedo: [0.03, 0.029, 0.031],
+      escala: 10,
+      rugosidad: [0.82, 0.98],
+      relieve: 0.7,
+      envMapIntensity: 0.35,
+    })
+
+    /**
+     * El aro del volante. Es lo que está MÁS CERCA de los ojos y lo que uno conoce
+     * de memoria al tacto, así que es donde más cuenta el acierto y donde más se
+     * nota la exageración. Poro fino, rugosidad baja, y el desgaste casi al máximo:
+     * las manos pulen el aro por donde se agarra y lo dejan mate por detrás. Esa
+     * diferencia es lo único que separa un volante de un toroide negro.
+     */
+    const volante = materialPBR(sets, {
+      nombre: 'volante',
+      juego: 'cuero',
+      albedo: [0.036, 0.034, 0.034],
+      escala: 11,
+      rugosidad: [0.22, 0.52],
+      relieve: 0.4,
+      desgaste: 0.85,
+      envMapIntensity: 2.0,
+    })
+
+    /** la tapa del apoyabrazos, donde va el codo: cuero, poro un poco más grande */
+    const cuero = materialPBR(sets, {
+      nombre: 'cuero',
+      juego: 'cuero',
+      albedo: [0.044, 0.041, 0.04],
+      escala: 7,
+      rugosidad: [0.3, 0.62],
+      relieve: 0.45,
+      desgaste: 0.6,
+      envMapIntensity: 1.2,
     })
 
     /**
      * El retrovisor.
      *
-     * Es la unica superficie de la cabina que no es plastico negro, y hace mas de lo
-     * que parece: cuelga en el medio del parabrisas, contra la zona mas brillante
-     * del cuadro, asi que es lo primero que el ojo encuentra. En la referencia el
-     * espejo tiene la calle adentro y eso solo ya cuenta que hay un mundo detras.
-     *
-     * Metal pulido con rugosidad muy baja: devuelve la sonda de entorno, que captura
-     * la ciudad entera, asi que lo que se ve adentro ES la calle. Tintado oscuro
-     * porque un espejo de noche no es un espejo de dia: devuelve poco, y lo que
-     * devuelve son las luces.
+     * Es la única superficie de la cabina que no es plástico negro, y hace más de lo
+     * que parece: cuelga en el medio del parabrisas, contra la zona más brillante
+     * del cuadro, así que es lo primero que el ojo encuentra. En la referencia el
+     * espejo tiene la calle adentro y eso solo ya cuenta que hay un mundo detrás.
      */
     const espejo = new THREE.MeshStandardMaterial({
       color: '#6a7078',
@@ -194,13 +179,13 @@ function useMaterials() {
       envMapIntensity: 1.1,
     })
 
-    return { plastico, tela, alfombra, volante, puerta, espejo }
-  }, [])
+    return { plastico, tela, alfombra, volante, puerta, cuero, espejo }
+  }, [sets])
 }
 
 const MATERIAL_BY_ZONE: Record<
   string,
-  'plastico' | 'tela' | 'alfombra' | 'volante' | 'puerta' | 'espejo'
+  'plastico' | 'tela' | 'alfombra' | 'volante' | 'puerta' | 'cuero' | 'espejo'
 > = {
   zona_techo: 'tela',
   zona_espejo: 'espejo',
@@ -211,7 +196,7 @@ const MATERIAL_BY_ZONE: Record<
   zona_resto: 'plastico',
   weel_default_0: 'volante',
   consola_hueco: 'plastico',
-  consola_tapa: 'plastico',
+  consola_tapa: 'cuero',
 }
 
 export function Interior() {
@@ -288,5 +273,5 @@ const DEBUG_OFF = new THREE.MeshBasicMaterial({ color: '#1a1a20' })
 export function useConsoleParts() {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMaterials()
-  return { tapa: nodes.consola_tapa, material: mats.plastico }
+  return { tapa: nodes.consola_tapa, material: mats.cuero }
 }
