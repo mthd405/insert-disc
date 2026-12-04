@@ -25,6 +25,31 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### D3 — el enchufe para radio.glb
+
+`src/cd/RadioModelo.tsx`. No modela nada: es donde va a encastrar el archivo cuando
+llegue. Mientras `public/models/radio.glb` no exista, la escena dibuja la radio
+procedural de siempre y nadie se entera; cuando aparezca, se monta sola y la
+procedural deja de dibujarse. No hay que tocar codigo.
+
+Dos cosas que no son obvias y costaron:
+
+- **No se puede usar `useGLTF` a secas.** Tira el error adentro de Suspense, y un
+  archivo que no existe no es un error recuperable: deja la escena colgada en el
+  fallback para siempre. Como la ausencia es el estado NORMAL hasta que el archivo
+  llegue, primero se pregunta con un HEAD y recien si esta se monta el componente.
+- **Un 200 no alcanza.** Vite contesta el index.html con 200 para cualquier ruta
+  desconocida; comprobado: `HEAD /models/radio.glb` devuelve 200 con content-type
+  `text/html`. Sin mirar el tipo, la sonda diria que si siempre y el parser reventaria.
+
+Las piezas se buscan POR NOMBRE, nunca por orden ni por posicion, y si falta alguna se
+dice cual por consola y se sigue con lo que haya. Los materiales se reemplazan por
+nombre (body, display, button, knob), que es la misma regla del resto del pipeline:
+Blender aporta la forma, el navegador pone el look. Ya esta resuelto el pulsado de los
+botones (se hunden 1,2 mm sobre su propio +Z y vuelven en 120 ms, que es para lo que el
+documento pide el origen en la cara trasera), el giro de la perilla con el volumen, y
+el aviso de donde quedo `radio_slot` para que el disco sepa adonde va.
+
 ### C — las gotas (criterio cumplido; el azulejo de Blender, no)
 
 **Lo primero fue poder medir, porque el criterio C3 esta escrito en pixeles de una

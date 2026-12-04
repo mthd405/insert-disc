@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { albumById } from '../data/albums'
 import { useStore } from '../state/store'
+import { RadioModelada, useRadioDisponible } from './RadioModelo'
 
 /**
  * El equipo de CD. Un frente DIN de 178 x 50 mm metido en el hueco del tablero:
@@ -319,6 +320,43 @@ export function HeadUnit() {
     const t = setTimeout(() => setInserting(0), 1100)
     return () => clearTimeout(t)
   }, [loadedId])
+
+  /*
+    EL ENCHUFE PARA LA RADIO MODELADA (punto D3 de docs/05-correcciones.md).
+
+    Mientras `public/models/radio.glb` no exista, esto devuelve false y abajo se
+    dibuja la radio procedural de siempre, sin que nadie se entere. Cuando el archivo
+    aparezca, se monta sola y la procedural deja de dibujarse: no hay que tocar nada
+    mas. El contrato de nombres de pieza y de materiales esta escrito en
+    `src/cd/RadioModelo.tsx` y en el texto LEEME de `blender/radio_base.blend`.
+
+    Mientras la sonda no contesto devuelve null, y ahi no se dibuja NINGUNA de las
+    dos: si se dibujara la procedural y un instante despues se la cambiara por la
+    modelada, habria un parpadeo en cada carga. Son unos milisegundos sobre una
+    escena que tarda segundos en armarse.
+  */
+  const hayModelo = useRadioDisponible()
+  if (hayModelo === null) return null
+
+  if (hayModelo) {
+    return (
+      <group position={[UNIT_X, UNIT_Y, UNIT_Z]}>
+        <RadioModelada
+          lcd={lcd}
+          encendido={power}
+          sonando={playing}
+          volumen={volume}
+          onPower={togglePower}
+          onPlay={togglePlay}
+          onNext={next}
+          onPrev={prev}
+          onEject={eject}
+          onVolumen={setVolume}
+          onHover={setHover}
+        />
+      </group>
+    )
+  }
 
   return (
     <group position={[UNIT_X, UNIT_Y, UNIT_Z]} scale={[K, K, 1]}>
