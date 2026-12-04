@@ -47,7 +47,12 @@ const POSES: Record<string, Pose> = {
       del piso, no a 1.12 m: este auto es un deportivo con el techo a 95 cm y el
       asiento muy reclinado.
     */
-    pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
+    /*
+      7 cm hacia adelante respecto de la camara original (z 0.9569 -> 0.887). Es poco
+      a proposito: lo justo para que el volante y el tablero ganen presencia sin que
+      la toma deje de ser la que fijaste.
+    */
+    pos: new THREE.Vector3(-0.3657, 0.782, 0.887),
     look: new THREE.Vector3(-0.3657, 0.2684, -1.9987),
     // El recorrido no es simétrico: hacia la derecha hay más porque ahí están el stereo
     // y la guantera, y uno gira la cabeza para mirarlos.
@@ -63,8 +68,13 @@ const POSES: Record<string, Pose> = {
     no mira el apoyabrazos con el rabillo del ojo, baja la cabeza; esto es ese gesto.
   */
   console: {
-    pos: new THREE.Vector3(-0.30, 0.70, 0.58),
-    look: new THREE.Vector3(-0.04, 0.378, 0.09),
+    /*
+      Mas cerca: de 64 cm al compartimento a 47. Antes se sentia que mirabas los
+      discos desde atras, con el brazo estirado, y no es asi como uno busca un disco:
+      uno se inclina sobre el apoyabrazos.
+    */
+    pos: new THREE.Vector3(-0.23, 0.655, 0.425),
+    look: new THREE.Vector3(-0.035, 0.375, 0.09),
     yaw: [d(11), d(11)],
     pitch: [d(8), d(8)],
     fov: lens(42),

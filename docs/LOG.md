@@ -2,6 +2,37 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque E · cámara y transiciones
+
+**E1.** La cámara de manejo va 7 cm hacia adelante (z 0,9569 → 0,887).
+
+**E2.** La pose de consola pasa de 64 cm al compartimento a 47. Antes se sentía que
+mirabas los discos desde atrás, con el brazo estirado, y no es así como uno busca un
+disco: uno se inclina sobre el apoyabrazos.
+
+**E3. El tirón al cambiar de pose eran dos cosas, las dos de construcción en caliente.**
+
+La primera: el entorno de inspección lo montaba el propio InspectView al entrar.
+Construir un mapa de entorno significa renderizar seis caras y después filtrarlas
+para cada nivel de rugosidad, y eso caía justo en el cuadro en que la cámara
+arrancaba a moverse. Ahora los dos mapas —la ciudad y el set de producto— se arman al
+cargar y cambiar de entorno es cambiar un puntero. De paso se fue la dependencia del
+componente `<Environment>` de drei para esto.
+
+La segunda: los materiales que aparecen por primera vez en la transición. Un material
+de three no es un objeto suelto, es un programa de GPU que se arma según qué mapas
+tiene y qué luces hay, y compilarlo cuesta entre decenas y cientos de milisegundos la
+PRIMERA vez que se dibuja. El caso peor es la caja del CD en la mano, que usa
+refracción: obliga a compilar una variante aparte. `scene/Precalentar.tsx` los dibuja
+una vez durante la carga, en un rincón del mundo donde no se ven —un plano de un
+milímetro a cincuenta metros compila exactamente el mismo programa que la caja
+entera— y después llama a `renderer.compile`.
+
+Queda dicho con honestidad: **no puedo medir cuánto mejoró**. Comparo cuadros fijos,
+no fluidez, y el panel del navegador se estrangula a 30 fps cuando no está a la
+vista. Lo que sí puedo afirmar es que las dos construcciones que caían en el momento
+de la transición ya no caen ahí.
+
 ### Bloque D · materiales del interior
 
 Captura: `capturas/D1-materiales.jpg`.

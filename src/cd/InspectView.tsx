@@ -1,8 +1,8 @@
-import { Environment, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { INSPECT_ANCHOR, INSPECT_TILT } from '../scene/DriverCamera'
+import { ENTORNO_FUERZA, ENTORNOS } from '../scene/Lighting'
 import { FOCUS_POINT } from '../scene/focus'
 import { useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
@@ -147,11 +147,12 @@ export function InspectView() {
     )
   })
 
+  useEntorno(active)
+
   if (!album) return null
 
   return (
     <>
-      {active && <InspectEnvironment />}
       <InspectLight on={active} />
       <group ref={group}>
         <JewelCase album={album} open={caseOpen ? 1 : 0} quality="high" />
@@ -161,54 +162,25 @@ export function InspectView() {
 }
 
 /**
- * El entorno reflejado mientras mirás un disco.
+ * Cambiar de entorno es cambiar un puntero.
  *
- * El problema: el resto de la escena usa como environment una sonda que captura la
- * ciudad, y la ciudad de noche es casi negra. Un plástico brillante reflejando negro
- * no se ve como plástico, se ve como cartón pintado — no tiene nada que devolver.
- *
- * Acá lo reemplazamos por un set armado a mano, que es lo que haría un fotógrafo de
- * producto: tres fuentes, cada una con su excusa física adentro del auto. Lo que de
- * verdad importa es la TERCERA, la franja finita y fuerte: es la que dibuja la línea
- * de luz que recorre los biseles de 0,35 mm de la caja cuando la girás. Sin una
- * fuente chica y dura, un bisel no tiene con qué existir.
- *
- * `frames={1}` lo hornea una sola vez. Al salir de inspect el componente se
- * desmonta y drei devuelve la sonda de la ciudad.
+ * Los dos mapas —la ciudad y el set de producto— se arman al cargar la escena
+ * (ver scene/Lighting.tsx). Acá solo se elige cuál está puesto. Antes el de
+ * inspección se CONSTRUIA al entrar, y construir un mapa de entorno significa
+ * renderizar seis caras y filtrarlas para cada nivel de rugosidad: eso caía justo
+ * en el cuadro en que la cámara arrancaba a moverse y era la mitad del tirón.
  */
-function InspectEnvironment() {
-  return (
-    <Environment frames={1} resolution={256} environmentIntensity={1.0}>
-      {/* el plafón del techo: cálido, ancho y desde arriba */}
-      <Lightformer
-        form="rect"
-        intensity={2.4}
-        color="#ffcf96"
-        scale={[2.2, 0.7, 1]}
-        position={[0, 3.2, 0.6]}
-        rotation={[Math.PI / 2, 0, 0]}
-      />
-      {/* el parabrisas: una franja fría y grande que entra de frente */}
-      <Lightformer
-        form="rect"
-        intensity={0.85}
-        color="#7fa6d8"
-        scale={[4, 2.2, 1]}
-        position={[0, 0.4, -3.4]}
-        rotation={[0, 0, 0]}
-      />
-      {/* el farol de la esquina por la ventanilla: chico y duro, el que dibuja el bisel */}
-      <Lightformer
-        form="rect"
-        intensity={7}
-        color="#fff2e0"
-        scale={[0.1, 1.6, 1]}
-        position={[-2.6, 1.6, -0.6]}
-        rotation={[0, -Math.PI / 2, 0]}
-      />
-    </Environment>
-  )
+function useEntorno(active: boolean) {
+  const scene = useThree((s) => s.scene)
+  useEffect(() => {
+    const quiero = active ? ENTORNOS.estudio : ENTORNOS.ciudad
+    if (quiero) {
+      scene.environment = quiero
+      scene.environmentIntensity = active ? ENTORNO_FUERZA.estudio : ENTORNO_FUERZA.ciudad
+    }
+  }, [active, scene])
 }
+
 
 /**
  * Luz para mirar el disco.

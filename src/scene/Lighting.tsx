@@ -20,6 +20,73 @@ RectAreaLightUniformsLib.init()
  */
 
 /**
+ * Los dos entornos de la escena, armados UNA VEZ al cargar.
+ *
+ * Por que viven acá y no donde se usan: hasta ahora el entorno de inspección lo
+ * montaba el propio InspectView al entrar, y generar un mapa de entorno no es
+ * gratis —hay que renderizar seis caras y después filtrarlas para cada nivel de
+ * rugosidad—. Eso caía justo en el cuadro en que la cámara empezaba a moverse, y
+ * era la mitad del tirón al cambiar de pose.
+ *
+ * Armarlos los dos al cargar y después solo intercambiar el puntero cuesta cero.
+ */
+export const ENTORNOS: {
+  ciudad: THREE.Texture | null
+  estudio: THREE.Texture | null
+} = { ciudad: null, estudio: null }
+
+/** la intensidad que le corresponde a cada uno */
+export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 1.0 }
+
+/**
+ * El entorno para mirar un disco en la mano.
+ *
+ * La ciudad de noche es casi negra, y un plástico brillante reflejando negro no se
+ * ve como plástico: se ve como cartón pintado, porque no tiene nada que devolver.
+ * Así que para esa pose se arma un set a mano, como haría un fotógrafo de producto:
+ * tres fuentes, cada una con su excusa física adentro del auto. La que más importa
+ * es la tercera, una franja finita y dura: es la que dibuja la línea de luz que
+ * recorre los biseles de 0,35 mm de la caja cuando la girás. Sin una fuente chica y
+ * dura, un bisel no tiene con qué existir.
+ *
+ * Se arma a mano con una CubeCamera y no con el componente de drei para que exista
+ * desde el arranque y no cueste nada después.
+ */
+function armarEstudio(gl: THREE.WebGLRenderer) {
+  const sc = new THREE.Scene()
+  const panel = (
+    color: string,
+    intensidad: number,
+    escala: [number, number],
+    pos: [number, number, number],
+    rot: [number, number, number],
+  ) => {
+    const c = new THREE.Color(color).multiplyScalar(intensidad)
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(escala[0], escala[1]),
+      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
+    )
+    m.position.set(...pos)
+    m.rotation.set(...rot)
+    sc.add(m)
+  }
+  // el plafon del techo: calido, ancho y desde arriba
+  panel('#ffcf96', 2.4, [2.2, 0.7], [0, 3.2, 0.6], [Math.PI / 2, 0, 0])
+  // el parabrisas: una franja fria y grande que entra de frente
+  panel('#7fa6d8', 0.85, [4, 2.2], [0, 0.4, -3.4], [0, 0, 0])
+  // el farol de la esquina por la ventanilla: chico y duro, el que dibuja el bisel
+  panel('#fff2e0', 7, [0.1, 1.6], [-2.6, 1.6, -0.6], [0, -Math.PI / 2, 0])
+
+  const rt = new THREE.WebGLCubeRenderTarget(256, {
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  })
+  const cam = new THREE.CubeCamera(0.1, 20, rt)
+  cam.update(gl, sc)
+  return rt.texture
+}
+
+/**
  * Sonda de entorno: captura la ciudad una vez y la usa como reflejo para todos los
  * materiales. Es lo que hace que el tablero y la caja del CD devuelvan los neones de
  * verdad en vez de un gris plano. Se captura una sola vez porque la ciudad no cambia
@@ -69,7 +136,9 @@ function EnvironmentProbe() {
         ? parseFloat(new URLSearchParams(location.search).get('env')!)
         : 1.5
     if (typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__scene = scene
-    if (prev) prev.dispose?.()
+    ENTORNOS.ciudad = rt.texture
+    if (!ENTORNOS.estudio) ENTORNOS.estudio = armarEstudio(gl)
+    if (prev && prev !== ENTORNOS.estudio) prev.dispose?.()
     done.current = true
   })
 

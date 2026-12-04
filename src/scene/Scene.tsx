@@ -7,6 +7,7 @@ import { Gauges } from './Gauges'
 import { Glass } from './Glass'
 import { Lighting } from './Lighting'
 import { PassingTraffic } from './PassingTraffic'
+import { Precalentar } from './Precalentar'
 import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
 import { VisorHolder } from '../cd/VisorHolder'
@@ -42,6 +43,7 @@ export function Scene() {
       <Console />
       <InspectView />
 
+      <Precalentar />
       <Effects />
     </>
   )
