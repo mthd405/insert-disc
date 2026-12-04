@@ -35,3 +35,12 @@ public/models/lightmaps/
 
 # Blender deja los .pyc de sus modulos aca y no son del proyecto.
 blender/__pycache__/
+
+# Los escaneos CRUDOS del Cover Art Archive. Son el original de cada imagen, de
+# varios megas cada uno, y lo que entra en la escena es la version preparada que
+# escribe `scripts/discos-preparar.py`. Tener los dos duplicaria doscientos megas.
+# Se vuelven a bajar con `node scripts/discos-bajar.mjs`.
+public/albums/*/crudo-*.jpg
+
+# la cache de los pedidos a MusicBrainz, al archivo de caratulas y a YouTube
+scripts/.cache/
