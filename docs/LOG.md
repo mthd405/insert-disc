@@ -34,6 +34,7 @@ el resto plano, que es exactamente la definición de un dibujo con contorno.
 | `capturas/C0-cabina-raw.jpg` | la geometría ya limpia, sin ningún filtro |
 | `capturas/F2-consola-luz-prendida.jpg` | la fila de discos con su desorden |
 | `capturas/G1-disco-en-la-mano.jpg` | el CD a 40 cm, sin encandilar |
+| `capturas/Z1-sonando.jpg` | el disco puesto, llegado ahí arrastrándolo |
 
 **Herramientas nuevas, por si hacen falta más adelante**
 
