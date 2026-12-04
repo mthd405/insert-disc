@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { albumById } from '../data/albums'
 import { useStore } from '../state/store'
+import { marcarSenalado } from '../scene/HoverMask'
 import { RadioModelada, useRadioDisponible } from './RadioModelo'
 
 /**
@@ -229,10 +230,13 @@ function Button({
           e.stopPropagation()
           setHovered(true)
           setHover(hint)
+          // el contorno sigue el perimetro del boton. Ver scene/HoverMask.tsx
+          marcarSenalado(e.eventObject)
         }}
         onPointerOut={() => {
           setHovered(false)
           setHover(null)
+          marcarSenalado(null)
         }}
       >
         <meshStandardMaterial
@@ -407,8 +411,12 @@ export function HeadUnit() {
         onPointerOver={(e) => {
           e.stopPropagation()
           setHover(inspectId ? 'Drop it in' : loadedId ? 'There is a disc in' : 'CD slot')
+          marcarSenalado(e.eventObject)
         }}
-        onPointerOut={() => setHover(null)}
+        onPointerOut={() => {
+          setHover(null)
+          marcarSenalado(null)
+        }}
       >
         <mesh position={[-0.028, -0.015, 0.0146]}>
           <planeGeometry args={[0.112, 0.004]} />
@@ -442,8 +450,12 @@ export function HeadUnit() {
         onPointerOver={(e) => {
           e.stopPropagation()
           setHover(power ? 'Turn it off\nscroll for volume' : 'Turn it on')
+          marcarSenalado(e.eventObject)
         }}
-        onPointerOut={() => setHover(null)}
+        onPointerOut={() => {
+          setHover(null)
+          marcarSenalado(null)
+        }}
       >
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.012, 0.0125, 0.009, 24]} />

@@ -12,6 +12,8 @@ import { ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CICLO } from './Glass'
+import { ContornoEffect } from '../shaders/ContornoEffect'
+import { haySenalado, useHoverMask } from './HoverMask'
 import { FilmEffect } from '../shaders/FilmEffect'
 import { RainGlassEffect } from '../shaders/RainGlassEffect'
 import { useStore } from '../state/store'
@@ -58,6 +60,38 @@ function Film() {
   useEffect(() => {
     effect.setSize(size.width, size.height)
   }, [effect, size.width, size.height])
+  return <primitive object={effect} dispose={null} />
+}
+
+/**
+ * El contorno del hover. Ver `src/shaders/ContornoEffect.ts` y `scene/HoverMask.tsx`.
+ *
+ * El fundido se lleva ACA y no en el shader porque el shader no tiene memoria: hay que
+ * seguir un valor de un cuadro al siguiente. Sube rapido y baja un poco mas lento, que
+ * es lo que hace que aparezca "al instante" y no se vaya de golpe cuando el puntero
+ * cruza de un objeto a otro.
+ */
+function Contorno() {
+  const size = useThree((s) => s.size)
+  const mask = useHoverMask()
+  const effect = useMemo(() => new ContornoEffect(), [])
+  const fuerza = useRef(0)
+
+  useEffect(() => {
+    effect.mask = mask
+  }, [effect, mask])
+
+  useEffect(() => {
+    effect.setMaskSize(Math.floor(size.width / 4), Math.floor(size.height / 4))
+  }, [effect, size.width, size.height])
+
+  useFrame((_, dt) => {
+    const objetivo = haySenalado() ? 1 : 0
+    const k = 1 - Math.pow(objetivo > fuerza.current ? 0.0005 : 0.004, dt)
+    fuerza.current += (objetivo - fuerza.current) * k
+    effect.fuerza = fuerza.current
+  })
+
   return <primitive object={effect} dispose={null} />
 }
 
@@ -353,6 +387,16 @@ export function Effects() {
         cada luz chica el corrimiento radial se lee a arrastre, que es justo lo que
         no queremos. Si alguna vez vuelve, vuelve en los bordes y en la mitad.
       */}
+      {/*
+        El contorno va DESPUES del mapeo de tono y antes del grano.
+
+        Si fuera antes, el filo y el rayado pasarian por la curva de color junto con la
+        escena, y en una cabina tan oscura AgX los comprimiria hasta desaparecer: una
+        marca de interfaz al 20 % de opacidad sobre un negro no sobrevive a una curva
+        pensada para negros. Despues del tono se dibuja sobre la imagen ya revelada,
+        que es donde una marca de interfaz tiene que vivir.
+      */}
+      {pase('tone') && <Contorno />}
       {pase('film') && <Film />}
       {pase('vignette') && <Vignette offset={0.42} darkness={0.38} eskil={false} />}
     </EffectComposer>

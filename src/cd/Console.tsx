@@ -5,6 +5,7 @@ import { audio } from '../audio/AudioEngine'
 import { albumsIn, type Album } from '../data/albums'
 import { useConsoleParts } from '../scene/Interior'
 import { useStore } from '../state/store'
+import { marcarSenalado } from '../scene/HoverMask'
 import { JewelCase } from './JewelCase'
 
 /**
@@ -137,8 +138,13 @@ export function Console() {
                 e.stopPropagation()
                 if (useStore.getState().discoEnMano) return
                 useStore.getState().setHover(open ? 'Close the armrest' : 'Open the armrest')
+                // el contorno sigue el perimetro de ESTA tapa. Ver scene/HoverMask.tsx
+                marcarSenalado(e.eventObject)
               }}
-              onPointerOut={() => useStore.getState().setHover(null)}
+              onPointerOut={() => {
+                useStore.getState().setHover(null)
+                marcarSenalado(null)
+              }}
             />
           </group>
         </group>

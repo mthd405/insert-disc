@@ -25,6 +25,44 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### E3 — el hover de contorno, estilo basement
+
+Reimplementado, no copiado, que es lo que pedia el documento. Lo que se toma de la
+referencia es la IDEA, y vale decir por que es buena: un hover tiene que avisar sin
+tapar. Lo habitual —pintar el objeto de otro color, subirle el brillo— compite con la
+escena, y en una cabina a oscuras aclarar una tapa la saca del cuadro. La solucion de
+basement es al reves: no toca el objeto, le pone encima una marca que se lee COMO
+MARCA. Un filo finito en el borde y un rayado diagonal flojo adentro, en coordenadas de
+PANTALLA, asi que el rayado no sigue la superficie, no tiene perspectiva y no se puede
+confundir con textura del objeto.
+
+Dos piezas:
+
+- `src/scene/HoverMask.tsx` dibuja la silueta de lo señalado en un render target a un
+  cuarto de resolucion. Es la unica forma de tener el perimetro de un objeto cualquiera
+  sin que alguien dibuje un contorno a mano por pieza: se dibuja ese objeto solo y se
+  mira donde quedo. Usa el mismo mecanismo que la mascara de lluvia —capa aparte,
+  material de reemplazo— porque ya estaba probado. Si no hay nada señalado se limpia el
+  target y se sale, sin recorrer el arbol.
+- `src/shaders/ContornoEffect.ts` saca el borde del GRADIENTE de esa mascara, no de su
+  contorno literal: comparar un pixel con sus vecinos a 1,3 px da una franja encendida
+  sobre el perimetro y de ancho constante EN PIXELES, sin importar a que distancia este
+  el objeto. Un contorno sacado de la geometria engordaria y adelgazaria con la
+  distancia.
+
+Lo que cambia respecto de la referencia: el contorno sigue el perimetro del objeto y no
+un rectangulo, y el color es el de la escena. Blanco puro sobre una cabina de noche bajo
+un farol de sodio es un agujero: se lee a elemento de otro programa. Va un blanco calido
+muy tenue. Los numeros si son los de la referencia porque estan bien elegidos: borde de
+1,3 px al 20 %, rayado al 15 %, paso de las diagonales en 0,006 del ancho de pantalla.
+
+El pase va DESPUES del mapeo de tono. Si fuera antes, el filo y el rayado pasarian por
+la curva de color junto con la escena, y una marca al 20 % de opacidad sobre un negro no
+sobrevive a AgX. Despues del tono se dibuja sobre la imagen ya revelada, que es donde
+una marca de interfaz tiene que vivir.
+
+Enganchado en la tapa del apoyabrazos, los botones de la radio, la perilla y la ranura.
+
 ### E1 — con la tapa cerrada, el primer clic abre la tapa
 
 El sintoma era "a veces agarras un disco sin haber abierto el apoyabrazos", y el "a
