@@ -324,6 +324,28 @@ function DomeLight() {
   albedo eso deja el tablero en 0,03 de radiancia, que después del mapeo de tonos es
   el gris oscuro apenas legible de la referencia.
 */
+/*
+  ---------------------------------------------------------------------------
+  LAS TRES LUCES DE AREA APUNTABAN HACIA AFUERA DEL AUTO.
+
+  Encontrado en el pulido de la ronda 9, mirando por que la cara del tablero —la de
+  las rejillas— quedaba casi negra contra el render de Cycles, donde se lee entera.
+
+  Una RectAreaLight de three ilumina hacia su -Z LOCAL. Eso no esta documentado de
+  forma obvia y es facil de errar; sale de leer LTC_Evaluate, que descarta el pixel
+  cuando `dot(lightNormal, P - lightPos) < 0` con lightNormal = cross(v1, v2) = -Z.
+
+  Con eso, las rotaciones que tenian:
+
+    parabrisas  rot X -0.72   ->  emite hacia (0, -0.66, -0.75): abajo y ADELANTE
+    ventanilla izquierda (x -0.7)  rot Y  +PI/2  ->  emite hacia -X: a la calle
+    ventanilla derecha   (x +0.72) rot Y  -PI/2  ->  emite hacia +X: a la calle
+
+  O sea que las tres estaban iluminando la calle y el capo, no la cabina. Lo poco que
+  llegaba al interior era por el mapa de entorno, no por ellas. Puestas al derecho, el
+  tablero recibe la luz que le corresponde y la cara frontal deja de ser un agujero
+  negro.
+*/
 export function Lighting() {
   return (
     <>
@@ -391,19 +413,29 @@ export function Lighting() {
       */}
       <rectAreaLight
         position={[0, 0.74, -0.47]}
-        rotation={[-0.72, 0, 0]}
+        /* -2.42 y no -0.72: emite hacia abajo y HACIA ATRAS, o sea hacia el tablero
+           y el conductor. Ver la nota de arriba. */
+        rotation={[-2.42, 0, 0]}
         width={1.45}
         height={0.4}
         color="#ffb066"
         /*
-          Sube de 0.85 a 2.4 porque ahora esta luz es lo único que trae la calle: las
-          dos de área salieron del horneado. Estaban en los dos lados a la vez, y lo
-          que está horneado no se puede repetir en vivo — su parte difusa entraba dos
-          veces. Se quedan en el navegador y no en el lightmap porque son las únicas
-          que pueden dar BRILLO ESPECULAR, que es lo que dibuja la curva del tablero
-          y ningún lightmap guarda.
+          0.42, y la historia de este número es la historia de la ronda.
+
+          Primero estaba en 3.4, después bajó a 0.85 con la corrección de albedo, y
+          después subió a 2.4 cuando las luces de área salieron del horneado. Todo
+          eso se hizo con la luz APUNTANDO A LA CALLE: lo poco que llegaba al interior
+          venía rebotado, así que había que subirla mucho para que se notara algo.
+
+          Puesta al derecho ilumina el tablero de frente, que es lo que corresponde, y
+          con 2.4 la cabina se veía a mediodía. 0.42 la deja donde tiene que estar: la
+          cara del tablero se lee entera y los rincones siguen negros.
+
+          Se queda en el navegador y no en el lightmap porque es la única que puede
+          dar BRILLO ESPECULAR, que es lo que dibuja la curva del tablero y ningún
+          lightmap guarda.
         */
-        intensity={2.4}
+        intensity={0.42}
       />
       {/*
         La segunda, por la ventanilla del conductor: angosta, alta y mas fria. Es la
@@ -412,11 +444,12 @@ export function Lighting() {
       */}
       <rectAreaLight
         position={[-0.7, 0.74, 0.1]}
-        rotation={[0, Math.PI / 2, 0]}
+        /* esta esta a la IZQUIERDA del conductor, asi que tiene que emitir hacia +X */
+        rotation={[0, -Math.PI / 2, 0]}
         width={0.75}
         height={0.3}
         color="#9fc0e8"
-        intensity={1.1}
+        intensity={0.22}
       />
 
       {/*
@@ -427,11 +460,12 @@ export function Lighting() {
       */}
       <rectAreaLight
         position={[0.72, 0.74, 0.05]}
-        rotation={[0, -Math.PI / 2, 0]}
+        /* y esta a la derecha, asi que emite hacia -X */
+        rotation={[0, Math.PI / 2, 0]}
         width={0.75}
         height={0.3}
         color="#ffc2a8"
-        intensity={0.55}
+        intensity={0.11}
       />
 
       <HeadUnitGlow />

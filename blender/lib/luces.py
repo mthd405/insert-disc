@@ -52,14 +52,20 @@ PUNTUALES = [
 #
 # Y es lo que de verdad pasa adentro de un auto: por el parabrisas no entra una
 # lamparita, entra un rectángulo de calle iluminada de metro y medio por medio metro.
+#
+# OJO CON LAS ROTACIONES: una luz de área emite hacia su -Z LOCAL, tanto en three como
+# en Blender. Las tres estaban al revés —apuntando a la calle y al capó en vez de a la
+# cabina— y se descubrió recién en el pulido de la ronda 9, mirando por qué la cara
+# frontal del tablero quedaba negra. Ver la nota larga en src/scene/Lighting.tsx.
 AREAS = [
-    # la calle entrando por el parabrisas: ancha, baja y cálida
-    ((0, 0.74, -0.47), (-0.72, 0, 0), 1.45, 0.4, (1.0, 0.69, 0.4), 1.6),
+    # la calle entrando por el parabrisas: ancha, baja y cálida, hacia abajo y atrás
+    ((0, 0.74, -0.47), (-2.42, 0, 0), 1.45, 0.4, (1.0, 0.69, 0.4), 1.6),
     # la ventanilla del conductor: angosta, alta y fría. La que deja el filo de luz en
-    # el canto izquierdo del tablero y en el aro del volante.
-    ((-0.7, 0.74, 0.1), (0, math.pi / 2, 0), 0.75, 0.3, (0.62, 0.75, 0.91), 0.9),
+    # el canto izquierdo del tablero y en el aro del volante. Está a la izquierda, así
+    # que emite hacia +X.
+    ((-0.7, 0.74, 0.1), (0, -math.pi / 2, 0), 0.75, 0.3, (0.62, 0.75, 0.91), 0.9),
     # la del acompañante: más lejos y más tenue, del color del hotel
-    ((0.72, 0.74, 0.05), (0, -math.pi / 2, 0), 0.75, 0.3, (1.0, 0.76, 0.66), 0.45),
+    ((0.72, 0.74, 0.05), (0, math.pi / 2, 0), 0.75, 0.3, (1.0, 0.76, 0.66), 0.45),
 ]
 
 # ----------------------------------------------------------------- emisivos

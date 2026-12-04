@@ -32,6 +32,33 @@ lado: el tirón de las transiciones no era "está pesado", eran dos cuadros conc
 mismo modelo, la misma cámara y las mismas luces. Sin eso, con Santi afuera, todo
 juicio sobre "se ve mejor" habría sido mío contra mí mismo.
 
+### El pulido: las tres luces de área apuntaban hacia afuera del auto
+
+Lo encontré después de cerrar los diez bloques, mirando por qué la cara del tablero
+—la de las rejillas— seguía casi negra contra el render de Cycles, donde se lee
+entera.
+
+Una `RectAreaLight` de three ilumina hacia su **-Z local**. No está documentado de
+forma obvia y es fácil de errar; sale de leer `LTC_Evaluate`, que descarta el píxel
+cuando `dot(lightNormal, P - lightPos) < 0` con `lightNormal = cross(v1, v2) = -Z`.
+Con eso, las rotaciones que tenían las tres:
+
+    parabrisas            rot X -0.72    ->  emite abajo y ADELANTE, al capó
+    ventanilla izquierda  rot Y +PI/2    ->  emite hacia -X, a la calle
+    ventanilla derecha    rot Y -PI/2    ->  emite hacia +X, a la calle
+
+Las tres estaban iluminando la calle. Lo poco que llegaba al interior venía del mapa
+de entorno, no de ellas — y por eso sus intensidades se habían ido subiendo ronda a
+ronda (3.4, después 0.85, después 2.4) sin que nadie entendiera por qué había que
+subirlas tanto. Puestas al derecho, con 2.4 la cabina se veía a mediodía: quedaron en
+0.42, 0.22 y 0.11.
+
+Es la misma clase de error que el albedo y que el factor pi del lightmap, y aparece
+por la misma razón: **un número que compensa a otro número equivocado**. Mientras la
+compensación funcione a medias, nadie mira el original.
+
+El render de Cycles se rehízo con la corrección, así que la vara sigue siendo vara.
+
 ### Qué se resolvió, bloque por bloque
 
 | bloque | lo que resultó ser |
