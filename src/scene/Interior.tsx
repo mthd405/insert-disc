@@ -103,6 +103,37 @@ const DOBLE = THREE.DoubleSide
  * devuelva nada: entonces solo se ve donde le pega una luz rasante, y eso es un
  * dibujo con contorno, no un objeto.
  */
+/**
+ * Cuanto pesa el reflejo del entorno en TODO el interior, de una sola vez.
+ *
+ * Los siete numeros de `envMapIntensity` de aca abajo son relativos entre si y estan
+ * bien: dicen que el tablero refleja mas que la alfombra y que el espejo mas que los
+ * dos. Esto es el nivel general, para poder moverlo sin tocar siete numeros y romper
+ * un balance que si funciona.
+ *
+ * QUEDA EN 1 PORQUE LA MEDICION DIJO QUE SI, en contra de lo que parecia.
+ *
+ * El razonamiento era: ahora que el horneado trae las luces de area, su difusa esta
+ * contada dos veces y el entorno habia crecido ronda a ronda para tapar el agujero que
+ * dejaba el horneado viejo; o sea que los dos tendrian que bajar. Se probo bajar el
+ * entorno a 0,7 y las areas vivas a un cuarto, y comparado contra R0 zona por zona el
+ * ajuste EMPEORO: el error cuadratico medio pasa de 1,38 a 1,67 pasos, y la curva de
+ * arriba del tablero —que en R0 es la superficie mas clara del interior— se cae dos
+ * pasos y medio. Subir el lightmap para compensar no lo arregla: levanta todo lo demas
+ * antes de que el tablero llegue.
+ *
+ * La lectura es que la cadena pierde energia en lugares que la teoria no cuenta: el
+ * horneado recorta en 1.0 sobre 8 bits y el cubo de la cabina es de 256. Lo que las
+ * luces vivas devuelven no es solo brillo, es tambien lo que esas dos cosas se comen.
+ * Asi que la doble contabilidad existe y se acepta a sabiendas, con el numero medido.
+ *
+ * Se puede pisar con `?envcab=0.7` para volver a probarlo sin recompilar.
+ */
+const PESO_ENTORNO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('envcab')
+    ? parseFloat(new URLSearchParams(location.search).get('envcab')!)
+    : 1
+
 function useMaterials() {
   const sets = usePBR()
   return useMemo(() => {
@@ -210,7 +241,9 @@ function useMaterials() {
       envMapIntensity: 1.1,
     })
 
-    return { plastico, tela, alfombra, volante, puerta, cuero, espejo }
+    const todos = { plastico, tela, alfombra, volante, puerta, cuero, espejo }
+    for (const m of Object.values(todos)) m.envMapIntensity *= PESO_ENTORNO
+    return todos
   }, [sets])
 }
 

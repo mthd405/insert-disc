@@ -77,10 +77,25 @@ el auto esta estacionado con el motor apagado y uno esta sentado adentro escucha
 musica. Se fue con ellas el pase de agua del shader, que existia por ellas; el codigo
 del barrido queda detras de `if (uWipe.x > 0.0)`, apagado con periodo cero.
 
-**Lo que quedo sin cerrar en este bloque:** el ajuste fino de las tres luces de area
-vivas (su componente difusa ahora esta contada dos veces, horneada y viva) y del
-`envMapIntensity`; medido, bajarlas a un cuarto y el entorno a 0,7 acercaba todo entre
-medio paso y un paso, pero no llegue a dejarlo escrito y verificado con carga limpia.
+**Lo que se probo y se descarto, que es parte del resultado.** La doble contabilidad de
+las luces de area es real: ahora su difusa esta horneada y encima estan vivas. Lo
+logico era bajarlas, y bajar tambien el entorno de la cabina, que habia crecido ronda a
+ronda para tapar el agujero que dejaba el horneado viejo. Se probo con las areas a un
+cuarto y el entorno a 0,7, con carga limpia, y **el ajuste empeoro**: el error
+cuadratico medio contra R0 pasa de 1,38 a 1,67 pasos, y la curva de arriba del tablero
+—que en R0 es la superficie mas clara del interior— se cae dos pasos y medio. Subir el
+lightmap para compensar no lo arregla: levanta todo lo demas antes de que el tablero
+llegue. Se revirtio y quedo en 1, con el numero medido y no con el razonamiento.
+
+La lectura es que la cadena pierde energia donde la teoria no la cuenta: el horneado
+recorta en 1.0 sobre 8 bits y el cubo de la cabina es de 256 px. Lo que las luces vivas
+devuelven no es solo brillo, es tambien lo que esas dos cosas se comen.
+
+**Lo que queda abierto del bloque B:** la curva de arriba del tablero sigue unos dos
+pasos por debajo de R0. Es la unica zona que no entro en el rango, y no se arregla con
+los dos controles que hay: sube con el lightmap junto con todo lo demas, y lo que la
+ilumina de verdad en R0 —el rectangulo de calle que entra por el parabrisas, de frente
+y muy cerca— en la web llega repartido entre una luz de area chica y un cubo de 256.
 
 **Nota de metodo, que costo tiempo:** las comparaciones salian erraticas hasta que se
 uso `?quieto=1`. Un auto que pasa mete, por un segundo, la luz mas fuerte que entra a
