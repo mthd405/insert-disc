@@ -17,6 +17,7 @@ function fmt(s: number) {
 export function Hud() {
   const started = useStore((s) => s.started)
   const view = useStore((s) => s.view)
+  const foco = useStore((s) => s.foco)
 
   // en desarrollo, el store queda a mano en la consola del navegador para poder
   // llevar la escena a cualquier estado sin tener que buscar el objeto con el mouse
@@ -49,24 +50,48 @@ export function Hud() {
       const s = useStore.getState()
       if (!s.started) return
       switch (e.key.toLowerCase()) {
+        /*
+          Escape deshace UN paso, el de mas adentro, y nunca mas de uno. El orden es
+          el de como te metiste: primero soltas el disco, despues cerras el
+          apoyabrazos, despues te alejas de lo que estabas mirando de cerca —y eso
+          ultimo cierra solo el compartimento, si lo habias abierto.
+        */
         case 'escape':
           if (s.view === 'inspect') s.stopInspect()
           else if (s.consoleOpen) s.toggleConsole()
+          else if (s.foco) s.mirar(null)
           else s.closeDrawer()
           break
         case 'm':
           s.toggleMute()
           break
+        /*
+          C hace las dos cosas de una: te inclina Y abre. No contradice lo del foco —el
+          que llega por teclado ya sabe adonde va, y el movimiento de camara se ve
+          igual porque la pose se interpola—. El que descubre la escena con el mouse
+          pasa por los dos pasos; el que ya la conoce aprieta una tecla.
+        */
         case 'c':
           if (s.consoleOpen) audio.thud()
           else audio.clickPlastic(0.5)
           s.toggleConsole()
           break
-        case 'g':
-          s.toggleDrawer('glovebox')
-          break
-        case 'v':
-          s.toggleDrawer('visor')
+        /*
+          G y V SE FUERON.
+
+          Abrian la guantera y la visera, que no estan en la escena desde hace varias
+          rondas (ver scene/Scene.tsx). Lo que hacian era mover la camara a una pose
+          que mira un pedazo de tablero macizo donde no hay nada, y dejarla ahi hasta
+          que apretaras Escape. Un atajo a ninguna parte.
+
+          Lo encontre probando el paso de foco con un script: el clic sobre la puerta
+          de la guantera no disparaba nada, y el rayo a ese pixel no encontraba
+          ninguna puerta. No estaba rota: no existia.
+
+          R queda, y es la que de verdad hace falta: acerca a la radio y vuelve.
+        */
+        case 'r':
+          s.mirar(s.foco === 'radio' ? null : 'radio')
           break
         case ' ':
           e.preventDefault()
@@ -140,9 +165,26 @@ export function Hud() {
       <Mudo />
       <BarraDeAmbiente />
 
+      {/*
+        La pista de abajo cambia cuando estas mirando algo de cerca.
+
+        Hace falta: el foco es un estado del que hay que poder salir, y si la unica
+        salida es una tecla, la tecla tiene que estar escrita en algun lado. El resto
+        de los atajos se pueden descubrir solos (todo se puede hacer con el mouse);
+        salir del foco con el mouse se puede —haciendo clic en otra cosa— pero no es
+        obvio, asi que Escape se nombra.
+      */}
       {view === 'cabin' && (
         <div className="tip">
-          move the mouse to look around · <b>C</b> discs · <b>space</b> play
+          {foco ? (
+            <>
+              <b>esc</b> step back · <b>space</b> play
+            </>
+          ) : (
+            <>
+              move the mouse to look around · <b>C</b> discs · <b>space</b> play
+            </>
+          )}
         </div>
       )}
 

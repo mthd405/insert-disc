@@ -101,6 +101,15 @@ export interface AccionesRadio {
   onEject: () => void
   onVolumen: (v: number) => void
   onHover: (texto: string | null) => void
+  /**
+   * La radio RESPONDE.
+   *
+   * Falso mientras no la estas mirando de cerca: ahi la radio se dibuja igual pero sin
+   * manejadores, y el rayo la atraviesa hasta la zona grande que te acerca. Es la
+   * misma regla que sigue la radio dibujada a mano en HeadUnit.tsx, y tiene que
+   * valer para las dos o el dia que llegue radio.glb la escena cambia de modales sola.
+   */
+  activo?: boolean
   /** se avisa dónde quedó la ranura en el mundo: es el destino del disco */
   onRanura?: (objeto: THREE.Object3D) => void
 }
@@ -172,6 +181,7 @@ function materiales() {
  * El contrato queda más corto y más difícil de errar: alcanza con los NOMBRES.
  */
 export function RadioModelada(props: AccionesRadio) {
+  const activo = props.activo !== false
   const { nodes } = useGLTF(RUTA) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMemo(materiales, [])
   const perilla = useRef<THREE.Object3D>(null)
@@ -287,22 +297,33 @@ export function RadioModelada(props: AccionesRadio) {
                 ? [piezas.centroPerilla.x, piezas.centroPerilla.y, piezas.centroPerilla.z]
                 : [0, 0, 0]
             }
-            onPointerOver={(e) => {
-              e.stopPropagation()
-              props.onHover(PISTAS[n] ?? null)
-            }}
-            onPointerOut={() => props.onHover(null)}
-            onWheel={(e) => {
-              if (!esPerilla) return
-              props.onVolumen(props.volumen - Math.sign(e.deltaY) * 0.06)
-            }}
-            onClick={(e) => {
-              const a = ACCIONES[n]
-              if (!a) return
-              e.stopPropagation()
-              pulsado.current[n] = performance.now() / 1000
-              a()
-            }}
+            onPointerOver={
+              activo
+                ? (e) => {
+                    e.stopPropagation()
+                    props.onHover(PISTAS[n] ?? null)
+                  }
+                : undefined
+            }
+            onPointerOut={activo ? () => props.onHover(null) : undefined}
+            onWheel={
+              activo && esPerilla
+                ? (e) => {
+                    props.onVolumen(props.volumen - Math.sign(e.deltaY) * 0.06)
+                  }
+                : undefined
+            }
+            onClick={
+              activo
+                ? (e) => {
+                    const a = ACCIONES[n]
+                    if (!a) return
+                    e.stopPropagation()
+                    pulsado.current[n] = performance.now() / 1000
+                    a()
+                  }
+                : undefined
+            }
           />
         )
       })}

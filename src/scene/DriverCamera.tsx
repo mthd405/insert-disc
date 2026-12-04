@@ -167,6 +167,7 @@ export function DriverCamera() {
   const openDrawer = useStore((s) => s.openDrawer)
   const started = useStore((s) => s.started)
 
+  const foco = useStore((s) => s.foco)
   const consoleOpen = useStore((s) => s.consoleOpen)
   const discoEnMano = useStore((s) => s.discoEnMano)
   const leyendo = useStore((s) => s.leyendo)
@@ -176,14 +177,25 @@ export function DriverCamera() {
     pose se impusiera, la cámara se iría justo en el momento en que estás mirando
     entrar el disco.
   */
+  /*
+    El foco entra tercero: despues del disco en la mano y de la inspeccion, antes de
+    todo lo demas. Las tres claves que puede tomar —radio, glovebox, visor— son
+    nombres de poses de esta misma tabla, asi que no hace falta traducir nada.
+
+    Y va ANTES de `openDrawer`, que es lo que movia la camara hasta ahora: ahora la
+    camara se mueve porque estas mirando algo, no porque algo se abrio. Es la misma
+    diferencia que pedia el pedido.
+  */
   const poseKey =
     discoEnMano || leyendo
       ? 'radio'
       : view === 'inspect'
         ? 'inspect'
-        : consoleOpen
-          ? 'console'
-          : (openDrawer ?? 'cabin')
+        : foco
+          ? foco
+          : consoleOpen
+            ? 'console'
+            : (openDrawer ?? 'cabin')
 
   // estado interpolado
   const cur = useRef({
@@ -193,6 +205,24 @@ export function DriverCamera() {
     pitch: 0,
     fov: POSES.cabin.fov,
   })
+
+  /*
+    La camara a mano desde la consola, solo en desarrollo.
+
+    Sin esto no se puede PROBAR un clic: para hacerle clic a algo desde un script hay
+    que saber en que pixel cayo, y para eso hace falta proyectar su punto del mundo
+    con la camara. A ojo no sirve —la pose se interpola, asi que el pixel cambia
+    mientras la camara se acomoda— y R3F no deja la camara colgada de ningun lado
+    publico: el canvas no tiene `__r3f` en esta version.
+
+    Es el mismo criterio que `__store`, `__scene` y `__mascaraRT`: lo que haga falta
+    para que una prueba se pueda repetir y no sea "lo probe a ojo".
+  */
+  useMemo(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__camara = camera
+    }
+  }, [camera])
 
   // Los vidrios viven en su propia capa para que el pase de máscara pueda
   // renderizarlos solos. La cámara principal tiene que ver las dos o el parabrisas

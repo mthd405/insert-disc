@@ -25,6 +25,10 @@ export function VisorHolder() {
 
   const openDrawer = useStore((s) => s.openDrawer)
   const toggleDrawer = useStore((s) => s.toggleDrawer)
+  // la misma regla que la guantera y el equipo: primero mirarla. Ver `Foco` en el store.
+  const foco = useStore((s) => s.foco)
+  const mirar = useStore((s) => s.mirar)
+  const enfocada = foco === 'visor'
   const setHover = useStore((s) => s.setHover)
   const started = useStore((s) => s.started)
 
@@ -49,12 +53,20 @@ export function VisorHolder() {
           position={[0, 0, -VISOR_L / 2]}
           onClick={(e) => {
             e.stopPropagation()
-            if (started) toggleDrawer('visor')
+            if (!started) return
+            if (enfocada) toggleDrawer('visor')
+            else mirar('visor')
           }}
           onPointerOver={(e) => {
             e.stopPropagation()
             setHoverVisor(true)
-            setHover(isDown ? 'Put the visor up' : 'Pull the visor down')
+            setHover(
+              enfocada
+                ? isDown
+                  ? 'Put the visor up'
+                  : 'Pull the visor down'
+                : 'Look up at the visor',
+            )
           }}
           onPointerOut={() => {
             setHoverVisor(false)

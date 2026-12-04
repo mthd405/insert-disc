@@ -229,39 +229,65 @@ function Button({
   onClick,
   hint,
   active,
+  activo = true,
 }: {
   position: [number, number, number]
   size?: [number, number]
   label?: string
   onClick: () => void
   hint: string
+  /** el boton esta en estado "encendido" (play sonando) */
   active?: boolean
+  /** el boton RESPONDE. Falso mientras no estes mirando el equipo */
+  activo?: boolean
 }) {
   const [hovered, setHovered] = useState(false)
   const setHover = useStore((s) => s.setHover)
 
   return (
     <group position={position}>
+      {/*
+        SIN MANEJADORES NO ES UN BLANCO.
+
+        Mientras el equipo no esta enfocado, el boton se dibuja igual pero se queda sin
+        `onClick` ni `onPointerOver`, y entonces para el sistema de eventos deja de
+        existir: el rayo lo atraviesa y pega en la zona grande que esta por delante,
+        que es la que te acerca. No alcanzaba con ignorar el clic adentro del
+        manejador, porque un manejador que no hace nada igual CORTA el rayo, y el clic
+        se perdia en vez de traerte.
+      */}
       <RoundedBox
         args={[size[0], size[1], 0.005]}
         radius={0.0015}
         smoothness={2}
-        onClick={(e) => {
-          e.stopPropagation()
-          onClick()
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          setHovered(true)
-          setHover(hint)
-          // el contorno sigue el perimetro del boton. Ver scene/HoverMask.tsx
-          marcarSenalado(e.eventObject)
-        }}
-        onPointerOut={() => {
-          setHovered(false)
-          setHover(null)
-          marcarSenalado(null)
-        }}
+        onClick={
+          activo
+            ? (e) => {
+                e.stopPropagation()
+                onClick()
+              }
+            : undefined
+        }
+        onPointerOver={
+          activo
+            ? (e) => {
+                e.stopPropagation()
+                setHovered(true)
+                setHover(hint)
+                // el contorno sigue el perimetro del boton. Ver scene/HoverMask.tsx
+                marcarSenalado(e.eventObject)
+              }
+            : undefined
+        }
+        onPointerOut={
+          activo
+            ? () => {
+                setHovered(false)
+                setHover(null)
+                marcarSenalado(null)
+              }
+            : undefined
+        }
       >
         <meshStandardMaterial
           color={hovered ? '#34343e' : '#1a1a20'}
@@ -316,6 +342,31 @@ export function HeadUnit() {
   const terminarLectura = useStore((s) => s.terminarLectura)
 
   /*
+    ===========================================================================
+    PRIMERO MIRARLO, DESPUES TOCARLO
+    ===========================================================================
+
+    Ver el comentario de `Foco` en state/store.ts. Desde la pose de cabina el frente
+    del equipo mide unos cien pixeles de ancho y un boton mide CUATRO: apuntarle es
+    loteria, y encima cada boton tiene su propio cartelito, asi que pasar el mouse por
+    el tablero disparaba una ametralladora de hints. Desde la pose del equipo el mismo
+    boton mide treinta.
+
+    Asi que el equipo tiene dos estados:
+
+      sin foco   un solo blanco, todo el frente, y lo unico que hace es traerte.
+      con foco   los botones, la perilla y la ranura, cada uno por su cuenta.
+
+    LA EXCEPCION ES LA RANURA. Si venis con un disco en la mano, la camara ya esta en
+    esta pose (la pone `discoEnMano`) y lo unico que queres es soltarlo: pedir un clic
+    de mas para "enfocar" algo que ya estas mirando de cerca seria un tramite.
+  */
+  const foco = useStore((s) => s.foco)
+  const mirar = useStore((s) => s.mirar)
+  const enfocada = foco === 'radio'
+  const conDisco = !!inspectId
+
+  /*
     LA ESPERA DE LECTURA. Punto H1 del documento.
 
     Un segundo y ocho décimas. No es un número elegido al azar: es lo que tarda un
@@ -367,6 +418,28 @@ export function HeadUnit() {
   if (hayModelo) {
     return (
       <group position={[UNIT_X, UNIT_Y, UNIT_Z]}>
+        {/* la misma zona que la radio dibujada a mano: primero mirarla */}
+        {!enfocada && !conDisco && (
+          <mesh
+            position={[0, 0, 0.02]}
+            visible={false}
+            onClick={(e) => {
+              e.stopPropagation()
+              mirar('radio')
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation()
+              setHover('Lean in to the stereo')
+              marcarSenalado(e.eventObject)
+            }}
+            onPointerOut={() => {
+              setHover(null)
+              marcarSenalado(null)
+            }}
+          >
+            <planeGeometry args={[W + 0.006, H + 0.006]} />
+          </mesh>
+        )}
         <RadioModelada
           lcd={lcd}
           encendido={power}
@@ -379,6 +452,7 @@ export function HeadUnit() {
           onEject={eject}
           onVolumen={setVolume}
           onHover={setHover}
+          activo={enfocada}
         />
       </group>
     )
@@ -450,21 +524,65 @@ export function HeadUnit() {
         />
       </mesh>
 
+      {/*
+        LA ZONA. El blanco unico de cuando no estas mirando el equipo.
+
+        Es un plano invisible delante de todo el frente —z 0.020, por delante incluso
+        de la cara de la perilla, que termina en 0.0185— que se monta solo mientras el
+        equipo no esta enfocado. Invisible pero clickeable: en three un objeto con
+        `visible={false}` sigue recibiendo rayos, porque el raycaster mira las capas y
+        no la visibilidad. Eso en otras rondas fue un problema; aca es justo lo que se
+        necesita.
+      */}
+      {!enfocada && !conDisco && (
+        <mesh
+          position={[0, 0, 0.02]}
+          visible={false}
+          onClick={(e) => {
+            e.stopPropagation()
+            mirar('radio')
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation()
+            setHover('Lean in to the stereo')
+            marcarSenalado(e.eventObject)
+          }}
+          onPointerOut={() => {
+            setHover(null)
+            marcarSenalado(null)
+          }}
+        >
+          <planeGeometry args={[W / K + 0.006, H / K + 0.006]} />
+        </mesh>
+      )}
+
       {/* ranura del CD */}
       <group
-        onClick={(e) => {
-          e.stopPropagation()
-          if (inspectId) load(inspectId)
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          setHover(inspectId ? 'Drop it in' : loadedId ? 'There is a disc in' : 'CD slot')
-          marcarSenalado(e.eventObject)
-        }}
-        onPointerOut={() => {
-          setHover(null)
-          marcarSenalado(null)
-        }}
+        onClick={
+          enfocada || conDisco
+            ? (e) => {
+                e.stopPropagation()
+                if (inspectId) load(inspectId)
+              }
+            : undefined
+        }
+        onPointerOver={
+          enfocada || conDisco
+            ? (e) => {
+                e.stopPropagation()
+                setHover(inspectId ? 'Drop it in' : loadedId ? 'There is a disc in' : 'CD slot')
+                marcarSenalado(e.eventObject)
+              }
+            : undefined
+        }
+        onPointerOut={
+          enfocada || conDisco
+            ? () => {
+                setHover(null)
+                marcarSenalado(null)
+              }
+            : undefined
+        }
       >
         <mesh position={[-0.028, -0.015, 0.0146]}>
           <planeGeometry args={[0.112, 0.004]} />
@@ -488,22 +606,38 @@ export function HeadUnit() {
       {/* perilla de volumen */}
       <group
         position={[0.062, 0.006, 0.014]}
-        onWheel={(e) => {
-          setVolume(volume - Math.sign(e.deltaY) * 0.06)
-        }}
-        onClick={(e) => {
-          e.stopPropagation()
-          togglePower()
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          setHover(power ? 'Turn it off\nscroll for volume' : 'Turn it on')
-          marcarSenalado(e.eventObject)
-        }}
-        onPointerOut={() => {
-          setHover(null)
-          marcarSenalado(null)
-        }}
+        onWheel={
+          enfocada
+            ? (e) => {
+                setVolume(volume - Math.sign(e.deltaY) * 0.06)
+              }
+            : undefined
+        }
+        onClick={
+          enfocada
+            ? (e) => {
+                e.stopPropagation()
+                togglePower()
+              }
+            : undefined
+        }
+        onPointerOver={
+          enfocada
+            ? (e) => {
+                e.stopPropagation()
+                setHover(power ? 'Turn it off\nscroll for volume' : 'Turn it on')
+                marcarSenalado(e.eventObject)
+              }
+            : undefined
+        }
+        onPointerOut={
+          enfocada
+            ? () => {
+                setHover(null)
+                marcarSenalado(null)
+              }
+            : undefined
+        }
       >
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.012, 0.0125, 0.009, 24]} />
@@ -523,6 +657,7 @@ export function HeadUnit() {
         label="prev"
         hint="Previous track"
         onClick={prev}
+        activo={enfocada}
       />
       <Button
         position={[0.0445, -0.0145, 0.0146]}
@@ -530,18 +665,21 @@ export function HeadUnit() {
         hint={playing ? 'Pause' : 'Play'}
         onClick={togglePlay}
         active={playing}
+        activo={enfocada}
       />
       <Button
         position={[0.0635, -0.0145, 0.0146]}
         label="next"
         hint="Next track"
         onClick={next}
+        activo={enfocada}
       />
       <Button
         position={[0.0445, 0.019, 0.0146]}
         size={[0.012, 0.007]}
         hint="Eject"
         onClick={eject}
+        activo={enfocada}
       />
 
       {/*
@@ -569,6 +707,7 @@ export function HeadUnit() {
           label={label}
           hint={hint}
           onClick={onClick}
+          activo={enfocada}
         />
       ))}
     </group>

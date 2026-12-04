@@ -3,10 +3,59 @@ import { ALBUMS, albumById, type AlbumSource } from '../data/albums'
 
 export type View = 'cabin' | 'inspect'
 
+/**
+ * A QUE LE ESTAS PRESTANDO ATENCION.
+ *
+ * "Me parece que en vez de cambiar de escena rapidamente, si hago clic en el lugar
+ * donde esta la casetera, la camara va a ese lugar y queda como en zoom, y ahi puedo
+ * toquetear el volumen, cambiar el track, apagarla, prenderla. Despues lo mismo con
+ * la guantera: cuando hago clic, hago zoom, y ahi recien la puedo abrir. Porque
+ * abrirla de una es como un poco raro."
+ *
+ * Tiene razon, y la razon es mas general que el ejemplo. Hasta ahora un clic hacia
+ * DOS cosas a la vez: movia la camara y operaba el objeto. Eso convierte cualquier
+ * pieza del auto en un boton — apretas la guantera y la guantera se abre, como un
+ * menu— y es justo lo que la escena no quiere ser. Adentro de un auto uno no abre
+ * nada sin antes mirarlo: primero girás la cabeza, despues estirás la mano. Son dos
+ * gestos y tienen que ser dos clics.
+ *
+ * Asi que el foco se separa de la accion. Mientras no estas mirando una cosa, esa
+ * cosa tiene UN solo blanco —todo el frente del equipo, toda la tapa de la guantera—
+ * y lo unico que hace es traerte. Una vez que estas ahi, recien ahi aparecen los
+ * botones, la perilla, la manija.
+ *
+ * El efecto de costado es que los controles chicos dejan de ser clickeables desde la
+ * pose de cabina, donde miden cuatro pixeles y pegarle a uno es loteria. En la pose
+ * del equipo un boton mide treinta.
+ */
+/*
+  OJO: LA GUANTERA NO ESTA EN LA ESCENA.
+
+  Santi dijo "despues lo mismo con la guantera, cuando hago clic hago zoom y ahi
+  recien la puedo abrir". El compartimento que el abre es EL APOYABRAZOS: la guantera
+  y la visera se sacaron de la escena hace varias rondas (ver el comentario en
+  scene/Scene.tsx — el modelo del Jaguar no tiene hueco de guantera, y fabricarlo a
+  ojo sobre geometria maciza se veia peor que no tenerlo). Asi que la regla se aplica
+  donde de verdad vive: la tapa del apoyabrazos.
+
+  'glovebox' y 'visor' se quedan en el tipo porque los componentes existen y estan
+  listos —con su paso de foco ya puesto— para el dia que vuelvan.
+*/
+export type Foco = 'radio' | 'console' | 'glovebox' | 'visor' | null
+
 interface State {
   /** arrancó la experiencia (hace falta un gesto del usuario para el audio) */
   started: boolean
   view: View
+
+  /**
+   * Que estas mirando de cerca. Ver el comentario de `Foco` arriba.
+   *
+   * No es lo mismo que `openDrawer`: podes estar mirando la guantera con la guantera
+   * cerrada, que es justamente el estado que faltaba.
+   */
+  foco: Foco
+  mirar: (f: Foco) => void
 
   /** qué compartimento está abierto */
   openDrawer: AlbumSource | null
@@ -144,6 +193,7 @@ export const useStore = create<State>((set, get) => ({
   */
   started: typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto'),
   view: 'cabin',
+  foco: null,
   openDrawer: null,
   inspectId: null,
   caseOpen: false,
@@ -178,7 +228,14 @@ export const useStore = create<State>((set, get) => ({
   hoverId: null,
 
   toggleDome: () => set((s) => ({ dome: !s.dome })),
-  toggleConsole: () => set((s) => ({ consoleOpen: !s.consoleOpen, hoverId: null })),
+  // abrir el apoyabrazos es estar mirando el apoyabrazos
+  toggleConsole: () =>
+    set((s) => ({
+      consoleOpen: !s.consoleOpen,
+      hoverId: null,
+      foco: 'console',
+      openDrawer: null,
+    })),
   toggleLuzConsola: () => set((s) => ({ luzConsola: !s.luzConsola })),
   setDiscoEnMano: (discoEnMano) => set({ discoEnMano }),
   setHoverId: (hoverId) => set({ hoverId }),
@@ -186,11 +243,28 @@ export const useStore = create<State>((set, get) => ({
   start: () => set({ started: true }),
   setHover: (hover) => set({ hover }),
 
+  /*
+    Irse de un compartimento lo CIERRA.
+
+    Podria dejarse abierto, y al principio lo deje: cuesta menos y no rompe nada. Pero
+    lo que se ve despues es una guantera abierta a tus espaldas mientras mirás la
+    radio, y eso no es un estado que exista adentro de un auto — uno cierra la
+    guantera cuando termina, sin pensarlo. Dejarla abierta hace que el auto parezca
+    una maqueta con partes movibles en vez de un auto.
+  */
+  mirar: (foco) =>
+    set((s) => {
+      if (foco === s.foco) return {}
+      const cerrar = s.openDrawer && s.openDrawer !== foco ? { openDrawer: null } : {}
+      return { foco, hover: null, ...cerrar }
+    }),
+
   toggleDrawer: (d) =>
     set((s) => ({ openDrawer: s.openDrawer === d ? null : d, hover: null })),
   closeDrawer: () => set({ openDrawer: null }),
 
-  inspect: (id) => set({ view: 'inspect', inspectId: id, caseOpen: false, caseFlipped: false }),
+  inspect: (id) =>
+    set({ view: 'inspect', inspectId: id, caseOpen: false, caseFlipped: false, foco: null }),
   stopInspect: () => set({ view: 'cabin', inspectId: null, caseOpen: false, caseFlipped: false }),
 
   toggleCase: () => set((s) => ({ caseOpen: !s.caseOpen })),
@@ -204,6 +278,7 @@ export const useStore = create<State>((set, get) => ({
       caseOpen: false,
       caseFlipped: false,
       openDrawer: null,
+      foco: null,
       // al poner el disco se cierra el apoyabrazos: tenes una mano ocupada
       consoleOpen: false,
       hoverId: null,

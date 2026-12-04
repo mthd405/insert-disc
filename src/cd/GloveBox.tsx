@@ -30,6 +30,20 @@ export function GloveBox() {
   // con un disco en la mano no responde nada mas que la ranura (punto G7)
   const discoEnMano = useStore((s) => s.discoEnMano)
   const toggleDrawer = useStore((s) => s.toggleDrawer)
+  /*
+    Primero mirarla, despues abrirla. Ver el comentario de `Foco` en state/store.ts.
+
+    "Cuando hago clic en la guantera, como que hago zoom a la guantera y ahi recien la
+    puedo abrir. Porque abrirla de una es como un poco raro."
+
+    Lo raro, puesto en palabras: la guantera esta a un metro y pico, a la derecha, al
+    borde del cuadro. Un clic ahi abria la puerta Y movia la camara en el mismo
+    instante, asi que lo primero que veias de la guantera era la guantera ya abierta.
+    Nunca la viste cerrada de cerca, que es el momento en que uno decide abrirla.
+  */
+  const foco = useStore((s) => s.foco)
+  const mirar = useStore((s) => s.mirar)
+  const enfocada = foco === 'glovebox'
   const inspect = useStore((s) => s.inspect)
   const setHover = useStore((s) => s.setHover)
   const started = useStore((s) => s.started)
@@ -107,12 +121,20 @@ ${a.artist} — ${a.title}` : null)}
             smoothness={3}
             onClick={(e) => {
               e.stopPropagation()
-              if (started) toggleDrawer('glovebox')
+              if (!started) return
+              if (enfocada) toggleDrawer('glovebox')
+              else mirar('glovebox')
             }}
             onPointerOver={(e) => {
               e.stopPropagation()
               setHoverDoor(true)
-              setHover(isOpen ? 'Close the glovebox' : 'Open the glovebox')
+              setHover(
+                enfocada
+                  ? isOpen
+                    ? 'Close the glovebox'
+                    : 'Open the glovebox'
+                  : 'Lean over to the glovebox',
+              )
             }}
             onPointerOut={() => {
               setHoverDoor(false)
