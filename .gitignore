@@ -13,3 +13,6 @@ blender/**/*.blend1
 
 .DS_Store
 Thumbs.db
+
+# los zips crudos de ambientCG: se versiona el set ya armado, no los 50 MB de origen
+public/textures/_dl/

@@ -1,5 +1,64 @@
 # LOG de la sesión larga
 
+## Ronda 9 — docs/04-correcciones.md
+
+*En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
+
+### Bloque 0 · la vara objetiva
+
+`blender/cycles_cabina.py` → `capturas/R0-cycles-cabina.png`.
+
+El mismo modelo, la misma cámara (la pose `cabin` de `DriverCamera.tsx`, copiada
+número por número) y las mismas luces que la escena web, pero renderizado en Cycles
+con rebotes de verdad. La idea es que toda diferencia que quede contra `?raw=1` sea,
+por descarte, algo que el navegador no está haciendo — y por lo tanto algo que se
+puede arreglar.
+
+Lo que costó hacerlo comparable, que vale más que el render en sí:
+
+1. **La cámara salía dada vuelta.** `to_track_quat` busca el "arriba" más parecido al
+   eje Z, porque Blender es Z arriba; esta escena está construida en el espacio de la
+   web, que es Y arriba. Con la vista casi horizontal eso da exactamente 180° de giro:
+   tablero arriba, retrovisor abajo. Se arma la matriz a mano con adelante y arriba.
+2. **La cámara está dentro del asiento.** `zona_asientos` no se dibuja en la web
+   porque estás sentado en ella; en Cycles tapaba media toma con una mancha negra.
+3. **Hay que descartar las caras traseras.** Cycles las dibuja todas, así que aparecía
+   la chapa exterior de la puerta entre la cámara y la ventanilla izquierda — justo lo
+   que el navegador saca con el culling. En Cycles no hay casilla para eso
+   (`use_backface_culling` es de EEVEE), se hace con un transparente mezclado por
+   `Backfacing`. El techo es la excepción, igual que en la web: tiene las normales
+   hacia afuera.
+4. **Las potencias de three no se pueden copiar.** Una luz de área de 1,45 × 0,4 m a
+   30 cm del tablero abarca unos 6 estereorradianes: con los 26 "de intensidad" que
+   tiene en three daba 90 W/m², veinte veces un farol de calle, y la cabina salía
+   blanca. Lo que se copia exacto —y es lo único que importa para la forma— son las
+   POSICIONES, los TAMAÑOS y los COLORES.
+5. **Un emisivo de three no ilumina; uno de Cycles sí.** Los carteles de la calle
+   están en la escena como geometría emisiva con colores HDR (7.5, 0.8, 1.0). En
+   Cycles eso es un reflector de verdad y hubo que traducirlo.
+
+**Lo que la comparación dice, que es para lo que se hizo** (`R0-cycles-cabina.png`
+contra `R1-web-raw-antes.jpg`):
+
+| | Cycles | web `?raw=1` |
+|---|---|---|
+| negros | las zonas sin luz están negras | todo es un marrón cálido parejo |
+| tablero | una franja especular larga lo cruza y cuenta la curva | plano, sin franja |
+| uniones | sombra de contacto bajo el labio, alrededor de las rejillas | nada |
+| materiales | puerta, tablero y techo responden distinto | un solo material para todo |
+| radio | se lee dónde está: a la derecha de las rejillas, bajo los tres relojes | está corrida |
+
+Las tres primeras filas son el bloque B y la cuarta el bloque A. La quinta es el
+bloque D, y el render sirve de plantilla: ahí está la radio del modelo, en su lugar.
+
+**Sets PBR CC0 bajados** (`scripts/bajar_texturas.py`, créditos en `CREDITS.md`):
+cuero `Leather026`, plástico soft-touch `Plastic012A`, tela `Fabric034`, alfombra
+`Carpet012`, y `Plastic018A` del que se usa solo la rugosidad como MAPA DE USO —
+rayones y zonas pulidas que se multiplican sobre cualquier material. Son 3,16 MB en
+total. Se descartó `Carpet004`, que tiene dibujo de cuadros y se lee al instante como
+un patrón que se repite.
+
+
 ## Ronda 8 — resumen de docs/03-correcciones.md
 
 Nueve commits, uno por punto. Antes: `capturas/A1-00-raw.jpg` (la escena sin post, que
