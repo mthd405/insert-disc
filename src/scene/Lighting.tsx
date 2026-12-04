@@ -36,7 +36,16 @@ export const ENTORNOS: {
 } = { ciudad: null, estudio: null }
 
 /** la intensidad que le corresponde a cada uno */
-export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 1.0 }
+/*
+  El entorno de inspeccion va BAJO y lo compensan los materiales de la caja.
+
+  El entorno es global: lo ve toda la escena. Puesto en 1.0, el set de producto
+  —pensado para un objeto a 40 cm— tambien iluminaba el tablero, y la cabina entera
+  se ponia azulada mientras mirabas un disco. En 0.5 el auto casi no se entera, y la
+  caja recupera lo suyo porque su propio envMapIntensity sube: eso multiplica solo
+  para ella.
+*/
+export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 0.5 }
 
 /**
  * El entorno para mirar un disco en la mano.
@@ -75,7 +84,10 @@ function armarEstudio(gl: THREE.WebGLRenderer) {
   // el parabrisas: una franja fria y grande que entra de frente
   panel('#7fa6d8', 0.85, [4, 2.2], [0, 0.4, -3.4], [0, 0, 0])
   // el farol de la esquina por la ventanilla: chico y duro, el que dibuja el bisel
-  panel('#fff2e0', 7, [0.1, 1.6], [-2.6, 1.6, -0.6], [0, -Math.PI / 2, 0])
+  // La franja dura baja de 7 a 3.2. Sigue siendo la mas fuerte de las tres, que es
+  // lo que hace falta para que el bisel de 0,35 mm tenga con que existir, pero a 7
+  // el reflejo dejaba de ser una linea y se volvia una mancha que tapaba la portada.
+  panel('#fff2e0', 3.2, [0.1, 1.6], [-2.6, 1.6, -0.6], [0, -Math.PI / 2, 0])
 
   const rt = new THREE.WebGLCubeRenderTarget(256, {
     generateMipmaps: true,
@@ -135,7 +147,11 @@ function EnvironmentProbe() {
       typeof window !== 'undefined' && new URLSearchParams(location.search).has('env')
         ? parseFloat(new URLSearchParams(location.search).get('env')!)
         : 1.5
-    if (typeof window !== 'undefined') (window as unknown as Record<string, unknown>).__scene = scene
+    // la escena queda a mano desde la consola del navegador: sirve para medir cosas
+    // sin tener que agregar codigo cada vez
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__scene = scene
+    }
     ENTORNOS.ciudad = rt.texture
     if (!ENTORNOS.estudio) ENTORNOS.estudio = armarEstudio(gl)
     if (prev && prev !== ENTORNOS.estudio) prev.dispose?.()

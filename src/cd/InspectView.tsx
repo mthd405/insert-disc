@@ -1,11 +1,15 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { INSPECT_ANCHOR, INSPECT_TILT } from '../scene/DriverCamera'
 import { ENTORNO_FUERZA, ENTORNOS } from '../scene/Lighting'
 import { FOCUS_POINT } from '../scene/focus'
 import { useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
+import { Disco } from './Disco'
+
+/** donde esta la ranura del equipo, para soltar el disco ahi */
+export const RANURA = new THREE.Vector3(0.15, 0.502, -0.33)
 
 /**
  * El CD en la mano.
@@ -26,6 +30,10 @@ export function InspectView() {
   const setHover = useStore((s) => s.setHover)
 
   const gl = useThree((s) => s.gl)
+  const camera = useThree((s) => s.camera)
+  const toggleCase = useStore((s) => s.toggleCase)
+  const stopInspect = useStore((s) => s.stopInspect)
+  const load = useStore((s) => s.load)
 
   const group = useRef<THREE.Group>(null)
   const rot = useRef({ yaw: 0, pitch: 0 })
@@ -33,6 +41,35 @@ export function InspectView() {
   const dragging = useRef(false)
   const last = useRef({ x: 0, y: 0 })
   const appear = useRef(0)
+  /*
+    El disco en la mano. Vive en un ref y no en el store porque es un gesto, no un
+    estado de la aplicacion: dura lo que dura el arrastre y nadie mas necesita
+    saberlo. Meterlo en el store haria que toda la escena se vuelva a evaluar en
+    cada cuadro del arrastre.
+  */
+  const disco = useRef<{ llevando: boolean; pos: THREE.Vector3; cerca: boolean }>({
+    llevando: false,
+    pos: new THREE.Vector3(),
+    cerca: false,
+  })
+
+  const [llevandoDisco, setLlevandoDisco] = useState(false)
+  const discoRef = useRef<THREE.Group>(null)
+  const destino = useRef(new THREE.Vector3()).current
+
+  const agarrarDisco = useCallback(() => {
+    disco.current.llevando = true
+    /*
+      Sale de la caja hacia vos, no aparece en el mismo lugar. Siete centimetros
+      alcanzan: lo que importa es que se vea el gesto de SACARLO, porque si el disco
+      aparece exactamente donde estaba no se entiende que ahora es otra cosa.
+    */
+    disco.current.pos.copy(INSPECT_ANCHOR)
+    disco.current.pos.z += 0.07
+    disco.current.cerca = false
+    if (discoRef.current) discoRef.current.position.copy(INSPECT_ANCHOR)
+    setLlevandoDisco(true)
+  }, [])
 
   const active = view === 'inspect' && !!album
 
@@ -51,12 +88,46 @@ export function InspectView() {
     if (!active) return
     const el = gl.domElement
 
+    const puntero = new THREE.Vector2()
+    const rayo = new THREE.Raycaster()
+    // el plano donde se mueve el disco mientras lo llevas: el mismo en el que estaba
+    const plano = new THREE.Plane()
+    const golpe = new THREE.Vector3()
+    const ranuraNdc = new THREE.Vector3()
+
+    const enPlano = (e: PointerEvent, destino: THREE.Vector3) => {
+      const r = el.getBoundingClientRect()
+      puntero.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+      rayo.setFromCamera(puntero, camera)
+      if (rayo.ray.intersectPlane(plano, golpe)) destino.copy(golpe)
+    }
+
     const down = (e: PointerEvent) => {
+      if (disco.current.llevando) return
       dragging.current = true
       last.current = { x: e.clientX, y: e.clientY }
       el.style.cursor = 'grabbing'
     }
     const move = (e: PointerEvent) => {
+      if (disco.current.llevando) {
+        enPlano(e, disco.current.pos)
+        /*
+          La cercania a la ranura se mide EN PANTALLA, no en el espacio.
+
+          Tiene que ser asi: el disco se mueve sobre un plano a 40 cm de los ojos y
+          la ranura del equipo esta a 1,30 m, asi que en el espacio nunca se tocan
+          —hay casi un metro entre los dos— por mas que en la imagen esten
+          superpuestos. Y lo que uno percibe es la imagen: uno lleva el disco HASTA
+          EL EQUIPO mirando la pantalla. Comparar las dos proyecciones es medir lo
+          que el usuario de verdad esta haciendo.
+        */
+        ranuraNdc.copy(RANURA).project(camera)
+        const dx = puntero.x - ranuraNdc.x
+        const dy = puntero.y - ranuraNdc.y
+        disco.current.cerca = Math.hypot(dx, dy * 0.75) < 0.17
+        el.style.cursor = disco.current.cerca ? 'copy' : 'grabbing'
+        return
+      }
       if (!dragging.current) return
       const dx = e.clientX - last.current.x
       const dy = e.clientY - last.current.y
@@ -67,25 +138,59 @@ export function InspectView() {
       rot.current.pitch += vel.current.pitch
     }
     const up = () => {
+      if (disco.current.llevando) {
+        /*
+          Se suelta. Si quedo cerca de la ranura, entra y suena; si no, vuelve solo a
+          su lugar en la caja. Que vuelva solo y no se quede flotando es lo que hace
+          que soltar en cualquier lado no sea un error: es simplemente no poner el
+          disco.
+        */
+        if (disco.current.cerca && album) load(album.id)
+        disco.current.llevando = false
+        disco.current.cerca = false
+        setLlevandoDisco(false)
+        el.style.cursor = ''
+        return
+      }
       dragging.current = false
       el.style.cursor = ''
+    }
+    /* La rueda hacia atras lo guarda. Es el mismo gesto que alejar algo de la cara. */
+    const rueda = (e: WheelEvent) => {
+      if (e.deltaY > 0) stopInspect()
     }
 
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    el.addEventListener('wheel', rueda, { passive: true })
+
+    // el plano de arrastre pasa por el disco y mira a la camara
+    plano.setFromNormalAndCoplanarPoint(
+      camera.getWorldDirection(new THREE.Vector3()).negate(),
+      INSPECT_ANCHOR,
+    )
+
     return () => {
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      el.removeEventListener('wheel', rueda)
       el.style.cursor = ''
     }
-  }, [active, gl])
+  }, [active, gl, camera, album, load, stopInspect])
 
   useEffect(() => {
-    if (active) setHover('Arrastrá para girarlo')
-    else setHover(null)
-  }, [active, setHover])
+    if (!active) {
+      setHover(null)
+      return
+    }
+    setHover(
+      caseOpen
+        ? 'Doble clic en el disco para sacarlo · rueda atrás para guardarlo'
+        : 'Arrastrá para girarla · doble clic para abrirla',
+    )
+  }, [active, caseOpen, setHover])
 
   useFrame((state, dt) => {
     const g = group.current
@@ -94,9 +199,15 @@ export function InspectView() {
     const k = 1 - Math.pow(0.004, dt)
     appear.current += ((active ? 1 : 0) - appear.current) * k * 0.8
 
-    if (!active && appear.current < 0.01) {
-      g.visible = false
-      return
+    if (!active) {
+      if (disco.current.llevando) {
+        disco.current.llevando = false
+        setLlevandoDisco(false)
+      }
+      if (appear.current < 0.01) {
+        g.visible = false
+        return
+      }
     }
     g.visible = true
 
@@ -136,6 +247,29 @@ export function InspectView() {
     */
     FOCUS_POINT.copy(g.position)
 
+    /*
+      El disco suelto sigue al puntero, pero con retraso. El retraso no es un capricho
+      de animacion: un objeto que sigue al cursor exactamente se lee como un icono
+      pegado al mouse. Con un poco de atraso se lee como algo que tenes agarrado y que
+      tiene peso.
+    */
+    const dref = discoRef.current
+    if (dref && disco.current.llevando) {
+      /*
+        Cuando esta por entrar, el disco se va hacia la ranura y se achica: deja de
+        seguir al puntero y empieza a obedecer al equipo. Es el aviso de que soltar
+        ahi va a hacer algo, y es mas claro que cualquier cartel.
+      */
+      destino.copy(disco.current.pos)
+      if (disco.current.cerca) destino.lerp(RANURA, 0.45)
+      dref.position.lerp(destino, 1 - Math.pow(0.0008, dt))
+      // se inclina hacia la ranura cuando esta por entrar
+      const quiere = disco.current.cerca ? 1 : 0
+      dref.userData.tilt = (dref.userData.tilt ?? 0) + (quiere - (dref.userData.tilt ?? 0)) * k * 0.4
+      dref.rotation.set(INSPECT_TILT - dref.userData.tilt * 0.5, 0, t * 0.6)
+      dref.scale.setScalar(1 - dref.userData.tilt * 0.35)
+    }
+
     const flipNow = g.userData.flip ?? 0
     const nextFlip = flipNow + (flipTarget - flipNow) * k * 0.7
     g.userData.flip = nextFlip
@@ -154,9 +288,52 @@ export function InspectView() {
   return (
     <>
       <InspectLight on={active} />
-      <group ref={group}>
-        <JewelCase album={album} open={caseOpen ? 1 : 0} quality="high" />
+      {/*
+        El fondo. Un plano grande detras de todo: un clic ahi guarda el disco. Es la
+        version espacial de "hacer clic afuera", y solo existe mientras mirás algo,
+        asi que no se cruza con nada.
+      */}
+      {active && (
+        <mesh
+          position={[INSPECT_ANCHOR.x, INSPECT_ANCHOR.y, INSPECT_ANCHOR.z - 0.6]}
+          onPointerDown={() => stopInspect()}
+        >
+          <planeGeometry args={[4, 3]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      {/*
+        El clic se FRENA en la caja.
+
+        En react-three-fiber un clic no le llega solo al objeto de adelante: recorre
+        todo lo que el rayo atraviesa, de mas cerca a mas lejos. Sin frenarlo, un
+        doble clic sobre la caja le llegaba tambien al plano de fondo que esta detras,
+        y el plano de fondo guarda el disco: abrir la caja la guardaba.
+      */}
+      <group ref={group} onPointerDown={(e) => e.stopPropagation()}>
+        <JewelCase
+          album={album}
+          open={caseOpen ? 1 : 0}
+          quality="high"
+          showDisc={!llevandoDisco}
+          /*
+            Un solo gesto, dos significados segun el estado: cerrada, el doble clic
+            la abre; abierta, saca el disco.
+
+            Por que no dos blancos distintos: el disco esta DETRAS del acrilico de la
+            tapa, asi que un clic sobre el disco pega primero en el plastico. Se
+            podria filtrar por que objeto toco el rayo, pero el resultado seria que
+            dos milimetros de diferencia hacen cosas distintas, y eso en la mano se
+            siente a loteria. Asi, con la caja abierta cualquier doble clic sobre
+            ella saca el disco, que ademas es lo unico que uno quiere hacer en ese
+            momento.
+          */
+          onCaseDoubleClick={caseOpen ? agarrarDisco : toggleCase}
+          onDiscDoubleClick={caseOpen ? agarrarDisco : undefined}
+        />
       </group>
+      {/* el disco suelto, mientras lo llevas al equipo */}
+      <Disco album={album} ref={discoRef} visible={llevandoDisco} />
     </>
   )
 }
@@ -200,9 +377,22 @@ function InspectLight({ on }: { on: boolean }) {
   useFrame((_, dt) => {
     const k = 1 - Math.pow(0.02, dt)
     const t = on ? 1 : 0
-    if (key.current) key.current.intensity += (t * 0.2 - key.current.intensity) * k
-    if (fill.current) fill.current.intensity += (t * 0.07 - fill.current.intensity) * k
-    if (spec.current) spec.current.intensity += (t * 0.16 - spec.current.intensity) * k
+    /*
+      Las tres bajan.
+
+      En cierto angulo el reflejo explotaba y la caja entera se ponia blanca (ver
+      capturas/B0-bug-cd-encandila.png). El problema no era una sola fuente sino la
+      suma: tres luces puntuales a menos de medio metro de un acrilico con rugosidad
+      0.07 dan un lobulo especular estrechisimo y brutal, y basta que el angulo
+      coincida para que sature. La de brillo, que era la peor, baja a un tercio.
+
+      El criterio del informe es claro y es el correcto: el CD nunca puede ser lo mas
+      brillante del cuadro. La luz que lo dibuja tiene que CORTAR sobre la caja, no
+      taparla.
+    */
+    if (key.current) key.current.intensity += (t * 0.12 - key.current.intensity) * k
+    if (fill.current) fill.current.intensity += (t * 0.05 - fill.current.intensity) * k
+    if (spec.current) spec.current.intensity += (t * 0.055 - spec.current.intensity) * k
   })
 
   return (

@@ -162,9 +162,11 @@ canvas {
   color: rgba(232, 228, 220, 0.4);
 }
 
+/* La ficha del disco vive en 2.2rem, asi que la pista sube: sin esto las dos se
+   superponen y se lee un renglon encima del otro. */
 .hint {
   position: absolute;
-  bottom: 2.4rem;
+  bottom: 4.6rem;
   left: 50%;
   transform: translateX(-50%) translateY(6px);
   font-family: var(--mono);
@@ -231,41 +233,6 @@ canvas {
   font-size: 0.66rem;
   letter-spacing: 0.05em;
   color: rgba(232, 228, 220, 0.42);
-}
-
-.tray-btns {
-  display: flex;
-  gap: 0.45rem;
-}
-
-.tray-btns button {
-  padding: 0.52rem 0.95rem;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
-  color: rgba(232, 228, 220, 0.8);
-  background: rgba(16, 16, 20, 0.55);
-  border: 1px solid rgba(232, 228, 220, 0.13);
-  border-radius: 2px;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: background 0.22s, border-color 0.22s, color 0.22s;
-}
-
-.tray-btns button:hover {
-  color: var(--ink);
-  background: rgba(32, 32, 38, 0.75);
-  border-color: rgba(232, 228, 220, 0.3);
-}
-
-.tray-btns button.primary {
-  color: #0a0a0a;
-  background: rgba(255, 154, 69, 0.88);
-  border-color: transparent;
-}
-
-.tray-btns button.primary:hover {
-  background: var(--sodio);
 }
 
 /* ------------------------------------------------------------------ créditos */

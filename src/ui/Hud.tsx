@@ -29,10 +29,6 @@ export function Hud() {
 
   const caseOpen = useStore((s) => s.caseOpen)
   const flipped = useStore((s) => s.caseFlipped)
-  const toggleCase = useStore((s) => s.toggleCase)
-  const flipCase = useStore((s) => s.flipCase)
-  const stopInspect = useStore((s) => s.stopInspect)
-  const load = useStore((s) => s.load)
 
   const playing = useStore((s) => s.playing)
   const trackIndex = useStore((s) => s.trackIndex)
@@ -135,7 +131,18 @@ export function Hud() {
         {hover}
       </div>
 
-      {/* controles del disco en la mano */}
+      {/*
+        El disco en la mano no tiene botones.
+
+        Antes habia cuatro —Dar vuelta, Abrir, Poner en el equipo, Guardarlo— y cada
+        uno rompia lo mismo: tenias un objeto en la mano y para hacer algo con el
+        habia que soltar la vista y apuntarle a un boton. Ahora todo pasa sobre el
+        objeto: arrastrar lo gira, doble clic lo abre, doble clic en el disco lo
+        saca, arrastrarlo hasta el equipo lo pone a sonar, y un clic afuera o la
+        rueda hacia atras lo guarda.
+
+        Queda la ficha del disco, que no es un control: es lo que leerias en el lomo.
+      */}
       {view === 'inspect' && inspectAlbum && (
         <div className="tray">
           <div className="tray-title">
@@ -144,14 +151,6 @@ export function Hud() {
               {inspectAlbum.artist} · {inspectAlbum.year}
               {inspectAlbum.burned ? ' · CD-R' : ''}
             </span>
-          </div>
-          <div className="tray-btns">
-            <button onClick={flipCase}>{flipped ? 'Ver la tapa' : 'Dar vuelta'}</button>
-            <button onClick={toggleCase}>{caseOpen ? 'Cerrar' : 'Abrir'}</button>
-            <button className="primary" onClick={() => load(inspectAlbum.id)}>
-              Poner en el equipo
-            </button>
-            <button onClick={stopInspect}>Guardarlo</button>
           </div>
         </div>
       )}

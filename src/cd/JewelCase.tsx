@@ -92,7 +92,7 @@ function Disc({ album }: { album: Album }) {
         metalness: 1,
         roughness: 0.13,
         roughnessMap: scuff,
-        envMapIntensity: 1.7,
+        envMapIntensity: 3.2,
         clearcoat: 1,
         clearcoatRoughness: 0.05,
       }),
@@ -127,9 +127,20 @@ export interface JewelCaseProps {
   open?: number
   quality?: 'high' | 'low'
   showDisc?: boolean
+  /** doble clic sobre la caja: la abre y la cierra */
+  onCaseDoubleClick?: () => void
+  /** doble clic sobre el disco, con la caja abierta: lo agarras */
+  onDiscDoubleClick?: () => void
 }
 
-export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }: JewelCaseProps) {
+export function JewelCase({
+  album,
+  open = 0,
+  quality = 'low',
+  showDisc = true,
+  onCaseDoubleClick,
+  onDiscDoubleClick,
+}: JewelCaseProps) {
   const { nodes } = useGLTF(MODEL) as unknown as {
     nodes: Record<string, THREE.Mesh>
   }
@@ -175,17 +186,40 @@ export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }:
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       ior: 1.58,
+      /*
+        El relieve de los rayones sube de 0.28 a 0.45 y la rugosidad la aporta el
+        mismo mapa, que ya trae rayas finas, las marcas circulares del disco rozando
+        la tapa y manchones de huellas. Una caja que vivio diez anos en un auto no es
+        un acrilico de vidriera: lo que la delata no es la suciedad sino que el
+        reflejo se ROMPE en pedazos en vez de correr limpio.
+      */
       normalMap: s.caseNormal,
-      normalScale: new THREE.Vector2(0.28, 0.28),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: s.caseRough,
     })
     if (quality === 'high') {
-      m.transmission = 1
-      m.thickness = 0.004
+      /*
+        SIN refraccion.
+
+        La version anterior usaba transmission, que simula luz atravesando un
+        volumen: three renderiza la escena otra vez por detras del plastico y la
+        deforma segun el espesor. Eso esta bien para un vaso o una botella, y mal
+        para esto. Una tapa de caja de CD tiene UN MILIMETRO de acrilico: a ese
+        espesor el desvio real es de decimas de milimetro, invisible. Lo que se veia
+        en cambio era el efecto llevado al exceso — de costado, el logo y las letras
+        de la portada se ponian borrosos, como si la caja fuera un bloque de vidrio.
+
+        Un acrilico fino es simplemente transparente, con un reflejo fuerte en la
+        superficie. Eso es opacidad baja mas clearcoat, y encima cuesta una fraccion.
+      */
       m.transparent = true
-      m.opacity = 1
-      m.attenuationColor = new THREE.Color('#dce8ef')
-      m.attenuationDistance = 0.3
+      m.opacity = 0.26
+      m.depthWrite = false
+      m.envMapIntensity = 2.8
+      // el especular se acota: en la referencia el reflejo CORTA limpio sobre la
+      // caja, no la revienta. Nunca puede ser lo mas brillante del cuadro.
+      m.roughness = 0.1
+      m.clearcoatRoughness = 0.07
     } else {
       /*
         El acrilico barato de las cajas guardadas.
@@ -203,17 +237,35 @@ export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }:
     return m
   }, [quality])
 
+  /**
+   * La bandeja.
+   *
+   * Es del MISMO acrilico que la caja, no un plastico aparte. Era lo que hacia que
+   * el conjunto se leyera como tres materiales pegados en vez de una pieza: la caja
+   * transparente, la bandeja mate y el disco, cada uno de su padre y de su madre.
+   *
+   * Lo que la diferencia de la tapa no es el material sino el ESPESOR. La bandeja es
+   * una pieza moldeada de dos milimetros y medio con nervios, contra el milimetro de
+   * la tapa, y mas espesor deja pasar menos luz: por eso se lee solida aunque sea el
+   * mismo acrilico. Eso aca es opacidad mas alta y un tinte apenas mas cargado.
+   */
   const trayMat = useMemo(() => {
     const s = surfaces()
-    return new THREE.MeshStandardMaterial({
-      color: album.burned ? '#0d0d11' : '#08080a',
-      roughness: 0.62,
-      metalness: 0.03,
-      normalMap: tile(s.plastic.normal, 3),
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      roughnessMap: tile(s.plastic.roughness, 3),
+    return new THREE.MeshPhysicalMaterial({
+      color: album.burned ? '#121219' : '#0b0b10',
+      transparent: quality === 'high',
+      opacity: quality === 'high' ? 0.82 : 1,
+      roughness: 0.14,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+      ior: 1.58,
+      envMapIntensity: quality === 'high' ? 2.2 : 0.4,
+      normalMap: tile(s.caseNormal, 2),
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: tile(s.caseRough, 2),
     })
-  }, [album.burned])
+  }, [album.burned, quality])
 
   const paper = (map: THREE.Texture) =>
     ({ map, roughness: 0.86, metalness: 0 }) as const
@@ -227,11 +279,33 @@ export function JewelCase({ album, open = 0, quality = 'low', showDisc = true }:
   })
 
   return (
-    <group>
+    <group
+      onDoubleClick={
+        onCaseDoubleClick
+          ? (e) => {
+              e.stopPropagation()
+              onCaseDoubleClick()
+            }
+          : undefined
+      }
+    >
       {/* ---------------- base, bandeja y disco ---------------- */}
       <mesh geometry={nodes.case_base.geometry} material={clearMat} />
       <mesh geometry={nodes.case_tray.geometry} material={trayMat} />
-      {showDisc && <Disc album={album} />}
+      {showDisc && (
+        <group
+          onDoubleClick={
+            onDiscDoubleClick
+              ? (e) => {
+                  e.stopPropagation()
+                  onDiscDoubleClick()
+                }
+              : undefined
+          }
+        >
+          <Disc album={album} />
+        </group>
+      )}
 
       {/* la contratapa de papel, apoyada contra el fondo de la base */}
       <mesh position={[0, 0, -HALF + WALL - 0.0003]} rotation={[0, Math.PI, 0]}>

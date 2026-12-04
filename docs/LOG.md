@@ -2,6 +2,61 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque G · el CD en la mano
+
+Capturas: `capturas/G1-disco-en-la-mano.jpg` y `capturas/G2-sonando.jpg`.
+
+**G1. De 26 cm a 40.** 26 cm es la distancia a la que uno sostiene algo que está
+leyendo con dificultad, no a la que mira un objeto: a esa distancia la caja no entra
+entera en el cuadro. 40 cm es el brazo medio doblado.
+
+**G2. El encandilamiento era la suma, no una fuente.** Tres luces puntuales a menos
+de medio metro de un acrílico con rugosidad 0,07 dan un lóbulo especular estrechísimo
+y brutal, y basta que el ángulo coincida para que sature. Las tres bajan —la de
+brillo a un tercio— y la franja dura del set de producto de 7 a 3,2.
+
+**G3. Fuera la refracción.** Usaba `transmission`, que simula luz atravesando un
+volumen: three renderiza la escena otra vez por detrás del plástico y la deforma según
+el espesor. Eso está bien para un vaso y mal para esto: una tapa de caja de CD tiene
+UN MILÍMETRO de acrílico, y a ese espesor el desvío real es de décimas de milímetro.
+Lo que se veía era el efecto llevado al exceso, con las letras borrosas de costado.
+Ahora es transparencia simple con clearcoat, y encima cuesta una fracción.
+
+**G4. Más uso.** El relieve de los rayones sube de 0,28 a 0,45 sobre el mapa que ya
+traía rayas finas, las marcas circulares del disco rozando la tapa y manchones de
+huellas. Lo que delata una caja de diez años en un auto no es la suciedad: es que el
+reflejo se ROMPE en pedazos en vez de correr limpio.
+
+**G5. La bandeja es del mismo acrílico.** Era un plástico mate aparte y por eso el
+conjunto se leía como tres materiales pegados. Lo que la diferencia de la tapa no es
+el material sino el espesor: dos milímetros y medio contra uno, y más espesor deja
+pasar menos luz. Acá eso es opacidad más alta sobre el mismo material.
+
+**G6. Todo con el mouse.** Se fueron los cuatro botones. Cada uno rompía lo mismo:
+tenías un objeto en la mano y para hacer algo con él había que soltar la vista y
+apuntarle a un botón.
+
+- Arrastrar: gira la caja.
+- Doble clic: la abre. Con la caja abierta, el doble clic saca el disco.
+- Arrastrar el disco hasta el equipo y soltar: suena.
+- Clic afuera o rueda hacia atrás: se guarda.
+
+Dos detalles que costaron y vale la pena anotar:
+
+El doble clic sobre el disco no podía ser un blanco distinto del doble clic sobre la
+caja, porque el disco está DETRÁS del acrílico de la tapa y el rayo pega primero en
+el plástico. Se podría filtrar por objeto, pero el resultado sería que dos milímetros
+de diferencia hacen cosas distintas, y eso en la mano se siente a lotería.
+
+Y la cercanía a la ranura se mide EN PANTALLA, no en el espacio. Tiene que ser así:
+el disco se mueve sobre un plano a 40 cm de los ojos y la ranura está a 1,30 m, así
+que en el espacio nunca se tocan —hay casi un metro entre los dos— por más que en la
+imagen estén superpuestos. Lo que uno percibe es la imagen.
+
+También hubo que frenar el clic en la caja: en react-three-fiber un clic recorre todo
+lo que el rayo atraviesa, así que el doble clic sobre la caja le llegaba además al
+plano de fondo que la guarda, y abrir la caja la guardaba.
+
 ### Bloque E · cámara y transiciones
 
 **E1.** La cámara de manejo va 7 cm hacia adelante (z 0,9569 → 0,887).

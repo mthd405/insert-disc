@@ -97,7 +97,7 @@ const POSES: Record<string, Pose> = {
   },
   inspect: {
     pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
-    look: new THREE.Vector3(-0.3657, 0.7375, 0.7007),
+    look: new THREE.Vector3(-0.3657, 0.7136, 0.5629),
     yaw: [d(4), d(4)],
     pitch: [d(3), d(3)],
     fov: lens(38),
@@ -108,7 +108,15 @@ const POSES: Record<string, Pose> = {
  * Dónde flota el CD cuando lo tenés en la mano: sobre el eje de la pose de inspección,
  * a 26 cm de los ojos. Más cerca se sale del cuadro, más lejos deja de leerse la letra chica.
  */
-export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7375, 0.7007)
+/*
+  A 40 cm de los ojos, no a 26.
+
+  26 cm es la distancia a la que uno sostiene algo que esta leyendo con dificultad,
+  no a la que mira un objeto: a esa distancia la caja no entra entera en el cuadro y
+  ademas el ojo no enfoca comodo. 40 cm es el brazo medio doblado, que es como uno
+  mira de verdad algo que acaba de agarrar.
+*/
+export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7136, 0.5629)
 /** inclinación para que la caja quede perpendicular a la mirada en esa pose */
 export const INSPECT_TILT = -0.172
 
