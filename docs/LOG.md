@@ -61,6 +61,14 @@ el tema 1 y sonando.
 | mirar la radio | 6,6 ms |
 | volver a la cabina | 5,7 ms |
 
+**Los controles de sonido y los créditos**: el slider de lluvia responde, el mudo se
+acuerda entre visitas (queda guardado en el navegador), y el panel de créditos lista
+los diecinueve discos con su sello y su año, más las tres líneas obligatorias.
+
+**La carga**: la escena queda lista en 7,6 a 10,4 segundos, con las 73 imágenes de los
+discos ya bajadas, decodificadas y subidas a la placa —192 texturas en reposo— antes
+de que se levante el logo.
+
 La prueba va en mudo a propósito: el navegador no deja arrancar audio sin un gesto de
 verdad del usuario, y un evento sintetizado desde un script no cuenta como gesto. En
 mudo sí deja, y lo que se mide —que el reproductor avance— es exactamente lo mismo.
