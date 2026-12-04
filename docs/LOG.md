@@ -1,6 +1,83 @@
 # LOG de la sesión larga
 
-## Ronda 8 — correcciones de docs/03-correcciones.md
+## Ronda 8 — resumen de docs/03-correcciones.md
+
+Nueve commits, uno por punto. Antes: `capturas/A1-00-raw.jpg` (la escena sin post, que
+es donde mejor se ve el problema de fondo). Después: `capturas/Z0-cabina-final.jpg`.
+
+**La conclusión más importante de toda la ronda**, porque cambia el diagnóstico que
+traía el documento: *casi nada de lo que se veía mal era post-procesado*. El post
+estaba de más, sí, y se fue la mitad. Pero la barra naranja del tablero, los glows sin
+sentido, las gotas sobre el techo, la estela del vidrio lateral y el aspecto de
+descapotable estaban todos en la escena, con todos los pases apagados. Lo que los unía
+era una sola causa: **el interior no tenía respuesta especular**. Una superficie que
+no devuelve nada solo se ve donde le pega una luz rasante, o sea un canto encendido y
+el resto plano, que es exactamente la definición de un dibujo con contorno.
+
+| bloque | lo que resultó ser |
+|---|---|
+| A · render | La doble línea era la máscara de enfoque y se fue entera. La barra del tablero y el lavado NO eran post: eran el farol de sodio entrando a la cabina con 26 m de alcance, por duplicado, porque ya estaba horneado. |
+| B · vidrios | El parabrisas medía 1,5 × 0,42 contra una abertura real de 1,41 × 0,215. Al ser del doble de alto se metía dentro del techo. Las cotas ahora se miden con un script, no se estiman. |
+| C · lluvia | Las gotas corrían hacia arriba porque la UV del plano crece hacia arriba. El techo "abierto" eran normales hacia afuera más el ojo 19 cm detrás del borde del techo. |
+| D · materiales | El relieve era tres veces más alto de lo que debía: relieve fuerte con grano grueso es la firma del plástico barato. |
+| E · transiciones | El tirón eran dos construcciones en caliente: el mapa de entorno de inspección y la compilación del material con refracción. Las dos se mudaron a la carga. |
+| F · consola | Desorden fijo por disco y un interruptor de verdad para la luz. |
+| G · el CD | De 26 a 40 cm, sin refracción, la bandeja del mismo acrílico, y los cuatro botones reemplazados por el mouse. |
+
+**Las seis capturas que mejor lo cuentan**
+
+| | |
+|---|---|
+| `capturas/Z0-cabina-final.jpg` | la toma principal |
+| `capturas/A1-00-raw.jpg` | el antes, sin post: el lavado naranja parejo |
+| `capturas/A1-03-sharpen.png` / `A1-04-sin-sharpen.png` | la doble línea, con y sin |
+| `capturas/C0-cabina-raw.jpg` | la geometría ya limpia, sin ningún filtro |
+| `capturas/F2-consola-luz-prendida.jpg` | la fila de discos con su desorden |
+| `capturas/G1-disco-en-la-mano.jpg` | el CD a 40 cm, sin encandilar |
+
+**Herramientas nuevas, por si hacen falta más adelante**
+
+- `?pases=dof,bloom,rain,tone,film,vignette` enciende solo esos pases.
+- `?sharpen=`, `?halation=`, `?grain=`, `?focal=`, `?bokeh=`, `?dofh=`, `?env=` pisan
+  esos valores sin tocar el código.
+- `?vidrio=1` pinta los vidrios y el techo postizo de colores planos, para verificar
+  que calcen con las aberturas.
+- `?zona=zona_techo` pinta esa zona del auto y deja el resto gris.
+- `?auto=1` salta la portada.
+- `scripts/medir_aberturas.py` mide las aberturas sobre el glb.
+
+## Lo que queda sin resolver
+
+1. **No puedo medir fluidez.** Comparo cuadros fijos; el panel del navegador se
+   estrangula a 30 fps cuando no está a la vista, así que cualquier número que diera
+   sería inventado. Lo que sí puedo afirmar del bloque E es que las dos construcciones
+   que caían justo en la transición ya no caen ahí. Si va lento, el primer número a
+   bajar es `dpr` en `src/App.tsx`, y el segundo `height` del desenfoque en
+   `src/scene/Effects.tsx` (está en 1440).
+
+2. **El parabrisas de este auto es una ranura.** El XJ220 tiene el techo a 95 cm y el
+   ojo queda a 3 cm del cabezal: lo que se ve por el parabrisas es una banda de unos
+   10 grados. No es un error, es el auto, pero significa que nunca va a tener la
+   proporción de vidrio de la foto de referencia, que está sacada desde un auto con
+   el parabrisas mucho más vertical.
+
+3. **El techo postizo es una chapa postiza.** El techo del modelo tiene las normales
+   hacia afuera y el ojo cae por detrás de su borde trasero. Lo resolví con doble cara
+   más un plano inclinado por encima del tapizado. Funciona y no tapa nada que antes
+   se viera, pero lo limpio sería arreglar las normales en el modelo.
+
+4. **El interruptor de la luz de la consola** terminó a la izquierda de la boca del
+   hueco después de tres intentos: en el borde del fondo quedaba tapado por las cajas
+   y en el borde derecho quedaba dentro de la huella de las cajas. Si en el uso
+   resulta difícil de encontrar, decime y le busco otro lugar.
+
+5. **Discos reales**: siguen los 19 ficticios, como pediste. `src/data/albums.ts`
+   tiene arriba las instrucciones del cambio.
+
+6. **El easter egg de la calle** sigue sin definir ni construir.
+
+## Detalle por bloque
+
 
 ### Ronda de pulido
 
