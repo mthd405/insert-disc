@@ -141,8 +141,23 @@ export function Console() {
       </group>
 
       {/* la fila de discos: solo existe con la tapa abierta */}
-      {openRefVisible(open) &&
-        albums.map((a, i) => (
+      {/*
+        La fila SIEMPRE esta montada, y lo que cambia es si se ve.
+
+        Antes solo existia con la tapa abierta, y eso costaba caro de una forma que no
+        se ve mirando: montar diecinueve cajas de CD son unos cuatrocientos objetos de
+        three que React tiene que crear y enganchar al arbol, mas sus materiales.
+        Medido, eso es un cuadro de trescientos milisegundos CADA VEZ que abris el
+        apoyabrazos, incluso con las texturas ya cacheadas. Era lo ultimo que quedaba
+        del tiron del bloque F.
+
+        Montadas y apagadas no cuestan nada: three descarta un objeto invisible antes
+        de llegar a dibujarlo, asi que no suma ni una llamada de dibujo. Lo que si
+        hace es mover todo ese trabajo a la CARGA, que es donde el documento lo quiere
+        y donde el loader lo tapa.
+      */}
+      <group visible={open}>
+        {albums.map((a, i) => (
           <Slot
             key={a.id}
             album={a}
@@ -150,6 +165,7 @@ export function Console() {
             hidden={inspectId === a.id}
           />
         ))}
+      </group>
 
       <ConsoleLight on={open} />
       <Interruptor visible={open} />
@@ -158,10 +174,6 @@ export function Console() {
 }
 
 /** la fila aparece apenas la tapa empieza a abrirse, no de golpe al final */
-function openRefVisible(open: boolean) {
-  return open
-}
-
 function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }) {
   const g = useRef<THREE.Group>(null)
   const [over, setOver] = useState(false)

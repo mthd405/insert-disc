@@ -54,14 +54,33 @@ function colorTex(c: HTMLCanvasElement, repeat: number) {
 }
 
 /**
- * Mismo mapa, otra escala. Clonar la Texture comparte el `source`, así que la imagen
- * viaja una sola vez a la GPU aunque la usen veinte materiales con repeticiones distintas.
+ * Mismo mapa, otra escala.
+ *
+ * Clonar una Texture comparte el `source`, o sea los píxeles. Pero el clon es un
+ * objeto Texture distinto, y three lleva su contabilidad de GPU POR OBJETO Texture:
+ * cada clon nuevo es una entrada nueva y vuelve a pasar por la subida.
+ *
+ * Eso importaba de verdad. La fila de discos solo existe con la tapa abierta, así que
+ * al abrirla se montan diecinueve cajas, cada una pidiendo sus clones; medido, cada
+ * apertura sumaba entre veinte y cuarenta texturas y varios cientos de milisegundos.
+ * Con el caché, las diecinueve cajas comparten exactamente el mismo objeto Texture,
+ * que es lo que siempre se quiso: es la misma imagen a la misma escala.
+ *
+ * La clave incluye la textura de origen, porque el mismo par (repeticiones, rotación)
+ * sobre dos mapas distintos son dos cosas distintas.
  */
+const CLONES = new Map<string, THREE.Texture>()
+
 export function tile(t: THREE.Texture, repeat: number, rot = 0) {
-  const n = t.clone()
-  n.repeat.set(repeat, repeat)
-  n.rotation = rot
-  n.needsUpdate = true
+  const clave = t.uuid + '|' + repeat + '|' + rot
+  let n = CLONES.get(clave)
+  if (!n) {
+    n = t.clone()
+    n.repeat.set(repeat, repeat)
+    n.rotation = rot
+    n.needsUpdate = true
+    CLONES.set(clave, n)
+  }
   return n
 }
 

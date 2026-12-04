@@ -1,6 +1,42 @@
 import * as THREE from 'three'
 
 /**
+ * Memoización por argumentos para todo lo que genera una textura.
+ *
+ * Todo lo de este archivo es una FUNCIÓN PURA: los mismos datos del disco dan
+ * siempre la misma tapa. Pero se las llamaba desde `useMemo` adentro de componentes
+ * que se desmontan —la fila de discos solo existe con el apoyabrazos abierto—, así
+ * que cada apertura volvía a dibujar los lienzos y a subirlos a la GPU.
+ *
+ * Medido: la primera apertura costaba mil milisegundos de CPU adentro de un cuadro, y
+ * el contador de texturas vivas subía entre veinte y cuarenta en cada apertura, sin
+ * bajar nunca. Eso no es un detalle de rendimiento: es el tirón que el documento pide
+ * sacar en el bloque F, y es también una fuga de memoria.
+ *
+ * `useMemo` no podía resolverlo porque vive adentro del componente y se va con él.
+ * El caché va acá, al lado de la función, que es donde corresponde: si el resultado
+ * depende solo de los argumentos, el caché depende solo de los argumentos.
+ *
+ * No se libera nada a propósito. Son veinte discos y un puñado de mapas; mantenerlos
+ * ocupa menos que regenerarlos, y antes igual estaban todos en memoria mientras la
+ * tapa estaba abierta — con la diferencia de que cada apertura creaba un juego nuevo
+ * y dejaba el anterior esperando al recolector.
+ */
+function memo<A extends unknown[], R>(fn: (...a: A) => R): (...a: A) => R {
+  const cache = new Map<string, R>()
+  return (...a: A) => {
+    const clave = JSON.stringify(a)
+    let v = cache.get(clave)
+    if (v === undefined) {
+      v = fn(...a)
+      cache.set(clave, v)
+    }
+    return v
+  }
+}
+
+
+/**
  * Texturas generadas con Canvas 2D.
  *
  * Nada de esto baja assets: la escena arranca y se ve completa desde el primer frame.
@@ -62,7 +98,7 @@ export interface Facade {
   emissive: THREE.CanvasTexture
 }
 
-export function buildingFacade(seed: number, cols = 10, rows = 22): Facade {
+function crear_buildingFacade(seed: number, cols = 10, rows = 22): Facade {
   const W = 512
   const H = 1024
   const { c, ctx } = canvas(W, H)
@@ -139,7 +175,7 @@ export function buildingFacade(seed: number, cols = 10, rows = 22): Facade {
 }
 
 /** Cartel de neón. Los de la época: tubo de un solo color, tipografía gorda. */
-export function neonSign(text: string, color: string, w = 256, h = 96) {
+function crear_neonSign(text: string, color: string, w = 256, h = 96) {
   const { c, ctx } = canvas(w, h)
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, w, h)
@@ -166,7 +202,7 @@ export function neonSign(text: string, color: string, w = 256, h = 96) {
  * el nombre de la banda chico arriba y el título abajo.
  * Se reemplaza por el JPG real apenas lleguen las tapas.
  */
-export function albumCover(
+function crear_albumCover(
   title: string,
   artist: string,
   palette: [string, string, string],
@@ -272,7 +308,7 @@ export function albumCover(
  * leías en el asiento de atrás mientras sonaba. Sin ella, dar vuelta la caja mostraba
  * otra vez la tapa y se caía toda la ilusión de estar sosteniendo un objeto.
  */
-export function albumBack(
+function crear_albumBack(
   title: string,
   artist: string,
   year: number,
@@ -363,7 +399,7 @@ export function albumBack(
 }
 
 /** El lomo de papel del estuche, visto de canto cuando el CD está guardado. */
-export function albumSpine(
+function crear_albumSpine(
   title: string,
   artist: string,
   palette: [string, string, string],
@@ -400,7 +436,7 @@ export function albumSpine(
 }
 
 /** La cara impresa del disco: el anillo plateado interior y el label impreso. */
-export function discLabel(title: string, palette: [string, string, string], burned: boolean) {
+function crear_discLabel(title: string, palette: [string, string, string], burned: boolean) {
   const S = 512
   const { c, ctx } = canvas(S, S)
   const [bg, ink, accent] = palette
@@ -473,7 +509,7 @@ export function discLabel(title: string, palette: [string, string, string], burn
  * Es lo que hace que al inclinar la caja los bordes "enganchen" la luz
  * en vez de verse como plástico perfecto de render.
  */
-export function scratches(seed = 1) {
+function crear_scratches(seed = 1) {
   const S = 512
   const { c, ctx } = canvas(S, S)
   const r = rng(seed)
@@ -517,7 +553,7 @@ export function scratches(seed = 1) {
  * de 1994 se leen como un instrumento. El arco va de 225° a -45°, que es el barrido
  * clásico de 270° de los relojes de esa época.
  */
-export function gaugeFace(
+function crear_gaugeFace(
   maxLabel: number,
   step: number,
   label: string,
@@ -602,7 +638,7 @@ export function gaugeFace(
  * Se usa como mapa de color y, con el mismo canvas, como relieve: cada agujero hunde
  * el plástico y es lo que hace que la luz de un auto que pasa la barra en diagonal.
  */
-export function speakerGrille() {
+function crear_speakerGrille() {
   const S = 256
   const { c, ctx } = canvas(S, S)
   ctx.fillStyle = '#17171b'
@@ -632,7 +668,7 @@ export function speakerGrille() {
 }
 
 /** Papel: un ticket de estacionamiento, una boleta, algo olvidado en el tablero. */
-export function paperSlip(seed = 1) {
+function crear_paperSlip(seed = 1) {
   const { c, ctx } = canvas(128, 256)
   const r = rng(seed)
   ctx.fillStyle = '#b9b2a2'
@@ -655,3 +691,17 @@ export function paperSlip(seed = 1) {
   grain(ctx, 128, 256, 16)
   return finish(c)
 }
+
+
+/* ------------------------------------------------- versiones memoizadas */
+/* Ver el comentario de `memo`: todo esto es puro, asi que se calcula una sola vez. */
+export const buildingFacade = memo(crear_buildingFacade)
+export const neonSign = memo(crear_neonSign)
+export const albumCover = memo(crear_albumCover)
+export const albumBack = memo(crear_albumBack)
+export const albumSpine = memo(crear_albumSpine)
+export const discLabel = memo(crear_discLabel)
+export const scratches = memo(crear_scratches)
+export const gaugeFace = memo(crear_gaugeFace)
+export const speakerGrille = memo(crear_speakerGrille)
+export const paperSlip = memo(crear_paperSlip)

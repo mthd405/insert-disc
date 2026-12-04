@@ -7,6 +7,7 @@ import { Gauges } from './Gauges'
 import { Glass } from './Glass'
 import { Lighting } from './Lighting'
 import { PassingTraffic } from './PassingTraffic'
+import { Medidor } from './Medidor'
 import { Precalentar } from './Precalentar'
 import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
@@ -44,6 +45,8 @@ export function Scene() {
       <InspectView />
 
       <Precalentar />
+      {/* mide cuanto tarda cada cuadro; se lee con __cuadros en la consola */}
+      <Medidor />
       <Effects />
     </>
   )

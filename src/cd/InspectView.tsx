@@ -5,7 +5,7 @@ import { RANURA } from './HeadUnit'
 import { INSPECT_ANCHOR, INSPECT_TILT } from '../scene/DriverCamera'
 import { ENTORNO_FUERZA, ENTORNOS } from '../scene/Lighting'
 import { FOCUS_POINT } from '../scene/focus'
-import { useInspectAlbum, useStore } from '../state/store'
+import { ALBUMS, useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
 import { Disco } from './Disco'
 
@@ -24,7 +24,22 @@ import { Disco } from './Disco'
  */
 
 export function InspectView() {
-  const album = useInspectAlbum()
+  /*
+    LA CAJA SE QUEDA MONTADA SIEMPRE, aunque no haya ningún disco elegido.
+
+    Antes acá había un `if (!album) return null`, y eso costaba de dos maneras.
+    La medible: montar la caja del CD con su disco, sus papeles y sus materiales es
+    un cuadro de ciento ochenta milisegundos, y se pagaba cada vez que agarrabas un
+    disco — justo el momento que el documento marca como el peor tirón.
+    La otra, que no se mide pero se ve: al soltar el disco el componente se iba al
+    instante, así que la animación de salida que este archivo ya tenía escrita no
+    llegaba a correr nunca. El disco no se guardaba: desaparecía.
+
+    Montada y apagada no cuesta nada —el propio useFrame de acá abajo le pone
+    `visible = false` cuando termina de desvanecerse— y de paso la salida se ve.
+  */
+  const elegido = useInspectAlbum()
+  const album = elegido ?? ALBUMS[0]
   const view = useStore((s) => s.view)
   const caseOpen = useStore((s) => s.caseOpen)
   const flipped = useStore((s) => s.caseFlipped)
@@ -72,7 +87,7 @@ export function InspectView() {
     setLlevandoDisco(true)
   }, [])
 
-  const active = view === 'inspect' && !!album
+  const active = view === 'inspect' && !!elegido
 
   // al agarrar un disco nuevo, arranca derecho
   useEffect(() => {
@@ -300,8 +315,6 @@ export function InspectView() {
   })
 
   useEntorno(active)
-
-  if (!album) return null
 
   return (
     <>

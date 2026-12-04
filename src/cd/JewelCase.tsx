@@ -64,41 +64,50 @@ function useDiscGeometry() {
  * metalness 1 con el environment de la cabina y de los rayones circulares en el mapa
  * de rugosidad, que son los que rompen el reflejo y hacen que gire la luz al moverlo.
  */
-function Disc({ album }: { album: Album }) {
-  const geo = useDiscGeometry()
+/**
+ * Los materiales del disco, uno por álbum y para siempre.
+ *
+ * Mismo motivo que `artesDe`: estaban en `useMemo` adentro del componente, así que
+ * cada vez que agarrabas OTRO disco se creaban de nuevo. Medido, cambiar de disco en
+ * la mano costaba casi doscientos milisegundos, sin compilar ni subir nada: era puro
+ * crear objetos y que three los volviera a preparar.
+ */
+const MAT_DISCO = new Map<string, { labelMat: THREE.Material; dataMat: THREE.Material }>()
 
-  const label = useMemo(
-    () => discLabel(album.title, album.palette, !!album.burned),
-    [album.title, album.palette, album.burned],
-  )
-  const scuff = useMemo(() => scratches(album.id.charCodeAt(2) * 31), [album.id])
-
-  const labelMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        map: label,
+function materialesDelDisco(album: Album) {
+  let m = MAT_DISCO.get(album.id)
+  if (!m) {
+    m = {
+      labelMat: new THREE.MeshPhysicalMaterial({
+        map: discLabel(album.title, album.palette, !!album.burned),
         transparent: true,
         roughness: 0.46,
         metalness: 0.2,
         clearcoat: 0.85,
         clearcoatRoughness: 0.18,
       }),
-    [label],
-  )
+      // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
+      dataMat: antiAliasEspecular(
+        new THREE.MeshPhysicalMaterial({
+          color: '#c7ccd4',
+          metalness: 1,
+          roughness: 0.13,
+          roughnessMap: scratches(album.id.charCodeAt(2) * 31),
+          envMapIntensity: 3.2,
+          clearcoat: 1,
+          clearcoatRoughness: 0.05,
+        }),
+      ),
+    }
+    MAT_DISCO.set(album.id, m)
+  }
+  return m
+}
 
-  const dataMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#c7ccd4',
-        metalness: 1,
-        roughness: 0.13,
-        roughnessMap: scuff,
-        envMapIntensity: 3.2,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-      }),
-    [scuff],
-  )
+function Disc({ album }: { album: Album }) {
+  const geo = useDiscGeometry()
+
+  const { labelMat, dataMat } = materialesDelDisco(album)
 
   const Z = PIT + 0.0007 + 0.0006 // apoyado sobre el reborde de la bandeja
 
@@ -138,6 +147,71 @@ export interface JewelCaseProps {
   onHoverDisc?: (dentro: boolean) => void
 }
 
+/**
+ * Las tapas, contratapas y lomos, generados UNA SOLA VEZ por disco.
+ *
+ * Esto es el resto del bloque F, y salió de medir. Después de precalentar todos los
+ * estados seguía habiendo un cuadro de mil milisegundos al abrir el apoyabrazos, pero
+ * ya no era compilación: entre un cuadro y el otro se compilaban solo dos programas.
+ * Lo que pasaba es otra cosa, y es de diseño: la fila de discos SOLO EXISTE con la
+ * tapa abierta, así que al cerrarla React desmonta las diecinueve cajas y al abrirla
+ * las vuelve a montar. Cada caja genera su tapa, su contratapa y su lomo dibujándolos
+ * con Canvas 2D, y después hay que subir esos cincuenta y siete lienzos a la GPU. Mil
+ * milisegundos, cada vez.
+ *
+ * `useMemo` no alcanzaba porque useMemo vive adentro del componente: cuando el
+ * componente se desmonta, se va con él. Un Map de módulo sobrevive, y es lo correcto
+ * acá — la tapa de un disco no cambia nunca, es una función pura de los datos del
+ * disco.
+ *
+ * No se liberan a propósito. Son veinte discos, y mantenerlos ocupa menos que
+ * regenerarlos: antes también estaban todos en memoria mientras la tapa estaba
+ * abierta, con la diferencia de que cada apertura creaba un juego nuevo y dejaba el
+ * anterior esperando al recolector.
+ */
+const ARTES = new Map<string, { cover: THREE.Texture; back: THREE.Texture; spineTex: THREE.Texture }>()
+
+function artesDe(album: Album) {
+  let a = ARTES.get(album.id)
+  if (!a) {
+    const spine = albumSpine(album.title, album.artist, album.palette, album.wear)
+    // El lomo se dibuja a lo largo, pero su plano tiene el alto de la caja en V.
+    // Rotar la textura 90 grados es más barato que generar un canvas transpuesto.
+    const spineTex = spine.clone()
+    spineTex.center.set(0.5, 0.5)
+    spineTex.rotation = Math.PI / 2
+    spineTex.needsUpdate = true
+    a = {
+      cover: albumCover(
+        album.title,
+        album.artist,
+        album.palette,
+        album.id.charCodeAt(1) * 17,
+        album.burned,
+      ),
+      back: albumBack(
+        album.title,
+        album.artist,
+        album.year,
+        album.tracks,
+        album.palette,
+        !!album.burned,
+      ),
+      spineTex,
+    }
+    ARTES.set(album.id, a)
+  }
+  return a
+}
+
+/*
+  El acrilico y la bandeja no dependen del disco, solo de si es grabado y de la
+  calidad: son cuatro combinaciones en total. Guardarlos evita crear ciento catorce
+  materiales cada vez que se monta la fila.
+*/
+const CLEAR = new Map<string, THREE.MeshPhysicalMaterial>()
+const BANDEJA = new Map<string, THREE.MeshPhysicalMaterial>()
+
 export function JewelCase({
   album,
   open = 0,
@@ -154,27 +228,7 @@ export function JewelCase({
   const lid = useRef<THREE.Group>(null)
   const openRef = useRef(0)
 
-  const cover = useMemo(
-    () => albumCover(album.title, album.artist, album.palette, album.id.charCodeAt(1) * 17, album.burned),
-    [album],
-  )
-  const back = useMemo(
-    () => albumBack(album.title, album.artist, album.year, album.tracks, album.palette, !!album.burned),
-    [album],
-  )
-  const spine = useMemo(() => albumSpine(album.title, album.artist, album.palette, album.wear), [album])
-
-  /**
-   * El lomo se dibuja a lo largo, pero el plano del lomo tiene el alto de la caja en V.
-   * Rotar la textura 90° es más barato que generar un segundo canvas transpuesto.
-   */
-  const spineTex = useMemo(() => {
-    const t = spine.clone()
-    t.center.set(0.5, 0.5)
-    t.rotation = Math.PI / 2
-    t.needsUpdate = true
-    return t
-  }, [spine])
+  const { cover, back, spineTex } = artesDe(album)
 
   /**
    * El plástico.
@@ -185,6 +239,8 @@ export function JewelCase({
    * enganchen la luz.
    */
   const clearMat = useMemo(() => {
+    const yaEsta = CLEAR.get(String(quality))
+    if (yaEsta) return yaEsta
     const s = surfaces()
     const m = new THREE.MeshPhysicalMaterial({
       color: '#eef2f6',
@@ -242,7 +298,9 @@ export function JewelCase({
       m.depthWrite = false
     }
     // el bisel de 0.35 mm es lo que mas parpadea: ver antiAliasEspecular
-    return antiAliasEspecular(m)
+    const listo = antiAliasEspecular(m)
+    CLEAR.set(String(quality), listo)
+    return listo
   }, [quality])
 
   /**
@@ -258,8 +316,11 @@ export function JewelCase({
    * mismo acrilico. Eso aca es opacidad mas alta y un tinte apenas mas cargado.
    */
   const trayMat = useMemo(() => {
+    const clave = String(album.burned) + quality
+    const yaEsta = BANDEJA.get(clave)
+    if (yaEsta) return yaEsta
     const s = surfaces()
-    return antiAliasEspecular(new THREE.MeshPhysicalMaterial({
+    const hecho = antiAliasEspecular(new THREE.MeshPhysicalMaterial({
       color: album.burned ? '#121219' : '#0b0b10',
       transparent: quality === 'high',
       opacity: quality === 'high' ? 0.82 : 1,
@@ -273,6 +334,8 @@ export function JewelCase({
       normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: tile(s.caseRough, 2),
     }))
+    BANDEJA.set(clave, hecho)
+    return hecho
   }, [album.burned, quality])
 
   const paper = (map: THREE.Texture) =>

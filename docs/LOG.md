@@ -4,6 +4,122 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque F · las trabas en las transiciones
+
+`src/scene/Medidor.tsx` (nuevo), `src/scene/Precalentar.tsx` (rehecho),
+`src/shaders/textures.ts`, `src/shaders/surfaces.ts`, `src/cd/JewelCase.tsx`,
+`src/cd/Console.tsx`, `src/cd/GloveBox.tsx`, `src/cd/InspectView.tsx`.
+
+**F1 · medir, y antes que eso, medir LO QUE SE PUEDE MEDIR**
+
+El primer medidor registraba el tiempo de RELOJ entre cuadros, que es lo obvio, y
+devolvio cuadros de 1006 ms parejos. No es que la escena vaya a un cuadro por segundo:
+es que el navegador, cuando su ventana no esta a la vista, baja `requestAnimationFrame`
+a una vez por segundo. O sea que ese numero, medido mientras nadie mira la pantalla,
+no mide la escena — mide la politica de ahorro de energia del navegador. Y como Santi
+no esta, la pantalla no la mira nadie.
+
+Lo que si se puede medir sin que la ventana este a la vista es el TRABAJO: cuantos
+milisegundos de CPU se gastan ADENTRO del cuadro. Eso no depende de cada cuanto
+arranca el cuadro. Y resulta ser justo lo que interesa, porque la causa tipica de un
+tiron de transicion —compilar un shader, subir una textura, montar objetos— es trabajo
+sincronico que bloquea el hilo. Se mide con dos suscripciones al loop, una de
+prioridad muy baja que marca el arranque y otra de prioridad alta que corre despues
+del render del compositor.
+
+Con eso, el diagnostico:
+
+    estado            cuadros   medio      peor   programas de shader
+    cabina                 16     7.2      18.1   77
+    consola                13    86.3    1016.1   83
+    inspect                 7   278.9    1889.4   102
+    inspect-abierta       434     9.2      20.0   102
+
+La escena anda a siete milisegundos por cuadro y no se traba NUNCA, salvo exactamente
+dos cuadros: abrir el apoyabrazos y agarrar un disco. Y la ultima columna cuenta la
+historia: abrir el apoyabrazos compila seis programas y agarrar un disco compila
+diecinueve. A unos cien milisegundos por programa, eso es todo el tiron. No habia nada
+mas que optimizar.
+
+**F2 · precalentar, y lo que fue apareciendo detras**
+
+El precalentado anterior ADIVINABA cuales eran los materiales caros y los compilaba a
+mano sobre planos de un milimetro. Acertaba en el mas caro y por eso habia mejorado
+algo, pero quedaban diecinueve programas, porque un programa de three no sale del
+material solo: sale de combinarlo con las luces que hay, con si tiene lightmap, con la
+niebla, con el mapa de entorno. Escribir esa combinatoria a mano es imposible de
+acertar.
+
+Lo que funciona es no adivinar: LLEVAR LA ESCENA A CADA ESTADO y dejar que three
+compile lo que de verdad hace falta. Siete estados, tres cuadros de espera cada uno
+para que React monte, y `compileAsync` —que usa KHR_parallel_shader_compile y deja que
+el driver enlace en sus propios hilos— en vez de `compile`.
+
+Tres cosas que aparecieron haciendolo, y las tres eran bugs reales:
+
+1. **Con un solo cuadro de espera no alcanzaba.** `setState` no monta nada: programa
+   trabajo de React, y React decide cuando. Montar diecinueve cajas de CD no entra en
+   el hueco antes del proximo cuadro, asi que `compile()` llegaba a una escena que
+   todavia no las tenia.
+2. **Hay que forzar visible todo lo montado.** `compile()` recorre con
+   `traverseVisible`, asi que lo apagado no compila nada — y lo mas caro de todo, el
+   disco suelto que se lleva hasta la radio, vive apagado hasta que lo sacas.
+3. **La espera no puede depender de `requestAnimationFrame`.** Un navegador los
+   suspende en una pestana de fondo. Medido aca mismo: el precalentado se cortaba a
+   los sesenta y nueve programas de ciento treinta y dos, y los tirones volvian. Ahora
+   espera cuadro o temporizador, lo que llegue primero; React no usa cuadros para su
+   trabajo, asi que el montaje pasa igual.
+
+**Y despues del precalentado seguia habiendo un cuadro de mil milisegundos.** Pero ya
+no era compilacion: entre un cuadro y el otro se compilaban dos programas. Lo que
+pasaba era otra cosa, y de diseno:
+
+- **La fila de discos solo existia con la tapa abierta.** Al cerrarla React desmontaba
+  las diecinueve cajas y al abrirla las volvia a montar. Cada caja GENERABA su tapa,
+  su contratapa y su lomo dibujandolos con Canvas 2D, y despues habia que subir esos
+  cincuenta y siete lienzos a la GPU. El contador de texturas vivas subia entre veinte
+  y cuarenta en cada apertura, sin bajar nunca: ademas de un tiron, era una fuga.
+- `useMemo` no podia resolverlo porque vive adentro del componente y se va con el. El
+  cache va al lado de la funcion que genera: si el resultado depende solo de los
+  argumentos, el cache depende solo de los argumentos. Todo `textures.ts` quedo
+  memoizado por argumentos, `tile()` cachea sus clones, y las tapas, los materiales
+  del disco, el acrilico y la bandeja se guardan por album.
+- Aun asi quedaban trescientos milisegundos de puro MONTAR: diecinueve cajas son unos
+  cuatrocientos objetos de three que React tiene que crear y enganchar. La fila del
+  apoyabrazos, la de la guantera y la caja de inspeccion ahora estan siempre montadas
+  y lo que cambia es si se ven. Un objeto invisible no cuesta nada, three lo descarta
+  antes de dibujarlo; y el trabajo se mueve a la carga, que es donde el documento lo
+  quiere.
+
+De paso eso arreglo algo que no se medía pero se veia: `InspectView` hacia
+`if (!album) return null`, asi que al soltar el disco el componente se iba al instante
+y la animacion de salida que el archivo ya tenia escrita no llegaba a correr nunca. El
+disco no se guardaba, desaparecia.
+
+**F3 · el resultado, con lo que pude y no pude verificar**
+
+Corriendo a velocidad real (cuadros de 13 a 28 ms de reloj), la secuencia completa
+—abrir el apoyabrazos, agarrar un disco, abrir la caja— da un peor cuadro de **17,5
+ms**, ninguno por encima de 33, y lo mas importante: el contador de programas y el de
+texturas quedan CLAVADOS durante toda la secuencia. No se compila ni se sube nada.
+Contra los 1016 y 1889 ms del principio.
+
+Lo que no pude verificar: una pasada mas larga, con doce transiciones seguidas, la
+corri cuando el panel ya habia bajado a un cuadro por segundo, y ahi TODOS los cuadros
+cuestan entre 118 y 150 ms, incluidos los que no tienen ninguna transicion. O sea que
+ese numero es el costo de un cuadro en una pestana estrangulada, no el de la
+transicion, y no sirve para juzgar. Con la ventana a la vista habria que repetirlo.
+
+**Herramienta nueva:** `__cuadros` en la consola del navegador — `reset()`,
+`peores(n)`, `resumen()`. Guarda milisegundos de CPU, milisegundos de reloj, programas
+compilados y texturas vivas, con la etiqueta del estado.
+
+**Una advertencia sobre el entorno,** que me costo media hora: el navegador embebido
+del panel pierde contextos WebGL entre recargas y despues de un rato deja de crear el
+canvas, sin un solo error en la consola. El sintoma es que el canvas se queda en 300 x
+150 y la escena nunca monta. No es la escena: es la pestana. Se arregla abriendo una
+pestana nueva.
+
 ### Bloque E · consola, cursor y glitter
 
 `src/cd/Console.tsx`, `src/ui/Hud.tsx`, `src/styles.css`, `src/shaders/pbr.ts`,

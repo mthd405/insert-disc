@@ -1,86 +1,187 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import * as THREE from 'three'
+import { ALBUMS, useStore } from '../state/store'
 
 /**
- * Precalentar los shaders.
+ * Precalentar: pasar la escena por TODOS sus estados antes de que la vea nadie.
  *
- * El problema que resuelve: al cambiar de pose la escena se frisaba un instante. No
- * era el movimiento de cámara ni la carga de texturas — era que en ese momento
- * aparecían por primera vez materiales que el navegador todavía no había compilado.
+ * ---------------------------------------------------------------------------
+ * LO QUE DIJO LA MEDICIÓN
  *
- * Un material de three no es un objeto suelto: es un programa de GPU que se arma a
- * partir de qué mapas tiene, qué luces hay en la escena y qué opciones están
- * activadas. Compilarlo cuesta entre decenas y cientos de milisegundos y ocurre la
- * PRIMERA VEZ que ese material se dibuja. Si esa primera vez cae en el cuadro en que
- * arranca una transición, la transición empieza con un tirón.
+ * El punto F1 del documento pide medir en vez de adivinar, y la medición
+ * (`scene/Medidor.tsx`) dio esto, en milisegundos de CPU adentro del cuadro:
  *
- * El caso peor es la caja del CD en la mano, que usa refracción: ese material obliga
- * a three a compilar una variante aparte y además a renderizar la escena otra vez por
- * detrás del plástico. Antes se compilaba justo al agarrar un disco.
+ *     estado            cuadros   medio    peor     programas de shader
+ *     cabina                 16     7.2    18.1     77
+ *     consola                13    86.3  1016.1     83
+ *     inspect                 7   278.9  1889.4    102
+ *     inspect-abierta       434     9.2    20.0    102
  *
- * La solución es dibujarlo una vez cuando no molesta: durante la carga, en un rincón
- * del mundo donde no se ve. Un triángulo de un milímetro a cincuenta metros compila
- * exactamente el mismo programa que la caja entera.
+ * O sea: la escena anda a siete milisegundos por cuadro y no se traba NUNCA… salvo
+ * exactamente dos cuadros, el de abrir el apoyabrazos y el de agarrar un disco. Y la
+ * última columna cuenta la historia entera: abrir el apoyabrazos compila seis
+ * programas nuevos y agarrar un disco compila diecinueve. A unos cien milisegundos
+ * por programa, eso es todo el tirón. No hay nada más que optimizar: el resto de la
+ * escena ya está dentro del presupuesto.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUÉ LA VERSIÓN ANTERIOR NO ALCANZABA
+ *
+ * La anterior ADIVINABA cuáles eran los materiales caros y los compilaba a mano
+ * —uno con refracción, un metal, un papel— sobre planos de un milímetro. Acertaba en
+ * el más caro, que era la refracción, y por eso mejoró algo; pero quedaban
+ * diecinueve programas sin compilar, porque un programa de three no sale del material
+ * solo: sale de la combinación de ese material con las luces que hay, con si tiene
+ * lightmap, con si la escena tiene niebla, con cuántas luces de área, con el mapa de
+ * entorno… Escribir a mano esa combinatoria es imposible de mantener y, como se ve,
+ * imposible de acertar.
+ *
+ * Lo que sí funciona es no adivinar: LLEVAR LA ESCENA A CADA ESTADO y dejar que
+ * three compile lo que de verdad hace falta. Dos cuadros por estado —uno para que
+ * React monte los objetos, otro para compilarlos— y listo.
+ *
+ * Durante el precalentado se fuerza visible TODO lo que esté montado, incluso lo que
+ * está apagado: `compile()` recorre solo lo visible, así que un objeto montado pero
+ * invisible —el disco suelto que llevás a la radio, por ejemplo— no compilaría nada
+ * y el tirón volvería a aparecer justo cuando lo sacás de la caja.
+ *
+ * Esto corre detrás de la portada, que tapa la pantalla entera. El costo es un
+ * segundo y pico de carga, que es exactamente lo que el documento autoriza en el
+ * bloque I: "puede tardar lo que haga falta".
  */
 
-/** las variantes que hay que tener compiladas antes de la primera transición */
-function materialesCalientes() {
-  const refraccion = new THREE.MeshPhysicalMaterial({
-    transmission: 1,
-    thickness: 0.004,
-    transparent: true,
-    roughness: 0.07,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    ior: 1.58,
-    normalMap: new THREE.Texture(),
-    roughnessMap: new THREE.Texture(),
-  })
-  const metal = new THREE.MeshPhysicalMaterial({
-    metalness: 1,
-    roughness: 0.13,
-    roughnessMap: new THREE.Texture(),
-    clearcoat: 1,
-  })
-  const papel = new THREE.MeshStandardMaterial({ map: new THREE.Texture(), roughness: 0.86 })
-  return [refraccion, metal, papel]
+/*
+  Los estados, en orden. Se escriben con `setState` directo y no con las acciones del
+  store a propósito: las acciones disparan sonido, y precalentar no tiene que sonar.
+*/
+const PASOS: Record<string, unknown>[] = [
+  // el apoyabrazos abierto, con un disco resaltado: el hover tiene su propia variante
+  { consoleOpen: true, hoverId: ALBUMS[0].id, luzConsola: true },
+  // un disco en la mano, caja cerrada: acá estaban los diecinueve programas
+  { consoleOpen: false, hoverId: null, view: 'inspect', inspectId: ALBUMS[0].id },
+  // la caja abierta: aparecen el disco, la bandeja y los papeles
+  { caseOpen: true },
+  // la contratapa
+  { caseFlipped: true },
+  // la guantera y la visera, que tienen sus propias filas de cajas
+  { view: 'cabin', inspectId: null, caseOpen: false, caseFlipped: false, openDrawer: 'glovebox' },
+  { openDrawer: 'visor' },
+  // el equipo encendido con un disco adentro: el display tiene material propio.
+  // `playing` queda en false para no arrancar el audio.
+  { openDrawer: null, loadedId: ALBUMS[0].id, power: true, playing: false, dome: true },
+]
+
+/** el estado al que se vuelve cuando termina */
+const LIMPIO: Record<string, unknown> = {
+  consoleOpen: false,
+  hoverId: null,
+  luzConsola: false,
+  view: 'cabin',
+  inspectId: null,
+  caseOpen: false,
+  caseFlipped: false,
+  openDrawer: null,
+  loadedId: null,
+  power: false,
+  playing: false,
+  dome: false,
+  hover: null,
 }
 
-export function Precalentar() {
+export function Precalentar({ onListo }: { onListo?: (paso: number, total: number) => void }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
 
   useEffect(() => {
-    const mats = materialesCalientes()
-    const geo = new THREE.PlaneGeometry(0.001, 0.001)
-    /*
-      Lejos pero DENTRO del campo de visión: `compile` recorre lo visible, así que
-      un objeto detrás de la cámara o fuera del frustum no compilaría nada. A
-      cincuenta metros y de un milímetro no llega a ocupar un píxel.
-    */
-    const grupo = new THREE.Group()
-    grupo.position.set(0, -40, -50)
-    for (const m of mats) grupo.add(new THREE.Mesh(geo, m))
-    scene.add(grupo)
-
     let vivo = true
-    // dos cuadros: uno para que `compile` vea el grupo, otro para sacarlo
-    requestAnimationFrame(() => {
-      if (!vivo) return
-      gl.compile(scene, camera)
-      requestAnimationFrame(() => {
-        scene.remove(grupo)
-        for (const m of mats) m.dispose()
-        geo.dispose()
+
+    /*
+      Esperar cuadros de verdad y no un setTimeout: lo que hace falta es que React
+      MONTE los objetos, y React monta cuando le toca, no cuando pasa un tiempo. Tres
+      cuadros alcanzan de sobra; con uno solo no alcanzaba, y la medición lo mostró
+      —después de precalentar, abrir el apoyabrazos seguía compilando veintidós
+      programas, porque `compile()` llegaba a una escena que todavía no tenía montada
+      la fila de diecinueve cajas.
+    */
+    const esperar = (n: number) =>
+      new Promise<void>((listo) => {
+        let quedan = n
+        /*
+          Cuadro o temporizador, lo que llegue primero.
+
+          `requestAnimationFrame` es lo correcto —lo que hace falta es que React MONTE
+          los objetos, y eso ocurre entre cuadros— pero un navegador suspende los
+          cuadros de una pestaña que no se ve. Si alguien abre la escena en una
+          pestaña de fondo y se va a hacer otra cosa, el precalentado se quedaría
+          esperando un cuadro que no va a llegar y la carga no terminaría nunca.
+          Medido acá mismo: en el panel de fondo el precalentado se cortaba a los
+          sesenta y nueve programas de ciento treinta y dos, y los tirones volvían.
+
+          React no usa los cuadros para su propio trabajo, así que con el temporizador
+          alcanza: el montaje pasa igual.
+        */
+        const pedir = (f: () => void) => {
+          let hecho = false
+          const una = () => {
+            if (hecho) return
+            hecho = true
+            f()
+          }
+          requestAnimationFrame(una)
+          setTimeout(una, 60)
+        }
+        const paso = () => {
+          if (!vivo) return listo()
+          if (--quedan <= 0) return listo()
+          pedir(paso)
+        }
+        pedir(paso)
       })
-    })
+
+    const correr = async () => {
+      for (let i = 0; i < PASOS.length; i++) {
+        useStore.setState(PASOS[i] as never)
+        await esperar(3)
+        if (!vivo) return
+
+        /*
+          Todo visible mientras se compila. `compile()` recorre con traverseVisible,
+          así que lo que esté apagado no compila nada — y justamente lo que más
+          cuesta, el disco suelto que se lleva hasta la radio, vive apagado hasta que
+          lo sacás de la caja.
+        */
+        const ocultos: THREE.Object3D[] = []
+        scene.traverse((o) => {
+          if (!o.visible) {
+            o.visible = true
+            ocultos.push(o)
+          }
+        })
+        /*
+          compileAsync y no compile.
+
+          Los dos crean los mismos programas; la diferencia es que el asincrónico usa
+          KHR_parallel_shader_compile, que deja que el driver enlace los programas en
+          sus propios hilos en vez de bloquear el nuestro. Con ciento diez programas
+          a unas decenas de milisegundos cada uno, eso es la diferencia entre una
+          pantalla congelada varios segundos y una carga que avanza.
+        */
+        await gl.compileAsync(scene, camera)
+        for (const o of ocultos) o.visible = false
+        if (!vivo) return
+        onListo?.(i + 1, PASOS.length)
+      }
+      useStore.setState(LIMPIO as never)
+      onListo?.(PASOS.length, PASOS.length)
+    }
+
+    void correr()
     return () => {
       vivo = false
-      scene.remove(grupo)
     }
-  }, [gl, scene, camera])
+  }, [gl, scene, camera, onListo])
 
   return null
 }

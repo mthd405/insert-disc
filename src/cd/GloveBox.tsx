@@ -72,8 +72,14 @@ export function GloveBox() {
         podía elegir leyendo, que es lo único que hace que valga la pena tenerlos parados.
         Por eso se apilan a lo largo de su propia normal y no del eje X.
       */}
-      {isOpen &&
-        albums.map((a, i) => {
+      {/*
+        Montadas siempre, visibles solo con la guantera abierta. Es lo mismo que se
+        hizo con la fila del apoyabrazos y por la misma razon medida: montar la fila
+        cuesta mas de cien milisegundos de CPU cada vez que se abre, y un objeto
+        invisible no cuesta nada porque three lo descarta antes de dibujarlo.
+      */}
+      <group visible={isOpen}>
+        {albums.map((a, i) => {
           const off = (i - (albums.length - 1) / 2) * 0.0195
           return (
             <GloveCase
@@ -88,6 +94,7 @@ ${a.artist} — ${a.title}` : null)}
             />
           )
         })}
+      </group>
 
       {/* la puerta */}
       <group ref={door} position={[DOOR_X, DOOR_BOTTOM, DOOR_Z]}>
