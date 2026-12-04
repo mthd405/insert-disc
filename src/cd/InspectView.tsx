@@ -77,6 +77,12 @@ export function InspectView() {
   const agarrarDisco = useCallback(() => {
     disco.current.llevando = true
     /*
+      En desarrollo queda a mano desde la consola. Es lo que permite probar el punto
+      E2 —que el arrastre termine SIEMPRE— sin tener que llegar al disco a fuerza de
+      clics: se pone la escena en el estado de "disco en la mano" y se dispara el
+      evento que se quiere probar.
+    */
+    /*
       Sale de la caja hacia vos, no aparece en el mismo lugar. Siete centimetros
       alcanzan: lo que importa es que se vea el gesto de SACARLO, porque si el disco
       aparece exactamente donde estaba no se entiende que ahora es otra cosa.
@@ -119,6 +125,12 @@ export function InspectView() {
     }
   }, [album?.id, active])
 
+  // el gancho de prueba del punto E2: ver el comentario en agarrarDisco
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return
+    ;(window as unknown as Record<string, unknown>).__agarrarDisco = agarrarDisco
+  }, [agarrarDisco])
+
   useEffect(() => {
     if (!active) return
     const el = gl.domElement
@@ -154,7 +166,106 @@ export function InspectView() {
       return Math.hypot(puntero.x - ranuraNdc.x, (puntero.y - ranuraNdc.y) * 0.75) < 0.17
     }
 
+    /*
+      =====================================================================
+      EL ARRASTRE TERMINA SIEMPRE. Punto E2 del documento.
+      =====================================================================
+
+      El bug: a veces el disco quedaba pegado al mouse, girando como si el clic
+      siguiera apretado cuando ya no lo estaba. No era aleatorio; era que el arrastre
+      tenia UNA sola forma de terminar —un `pointerup` sobre la ventana— y hay varias
+      formas de que ese evento no llegue nunca:
+
+        * se suelta el clic con el puntero FUERA de la ventana,
+        * se cambia de pestana o de aplicacion a mitad del gesto,
+        * el navegador cancela el puntero por su cuenta (un gesto del sistema, un
+          lapiz que se levanta de la tableta),
+        * otro elemento se queda con la captura del puntero.
+
+      En todos esos casos el estado quedaba encendido para siempre, y como el estado
+      vive en un ref no habia re-render que lo limpiara: solo salir de la vista.
+
+      La solucion tiene dos mitades y hacen falta las dos.
+
+      PRIMERA: `setPointerCapture`. Con la captura puesta, TODOS los eventos de ese
+      puntero van a este elemento aunque el mouse se vaya a otra ventana, asi que el
+      `pointerup` de afuera si llega. Es exactamente para lo que existe.
+
+      SEGUNDA: una sola funcion de salida, y todos los caminos pasando por ella.
+      `pointerup`, `pointercancel`, `lostpointercapture`, que el puntero se vaya del
+      documento, que la ventana pierda el foco y que la pestana se esconda. La
+      captura resuelve el caso comun; esto resuelve el resto.
+
+      Y hay una distincion que importa: SOLTAR no es lo mismo que CANCELAR. Si se
+      suelta el disco sobre la ranura, entra y suena. Si el gesto se cancela —cambiaste
+      de pestana— el disco vuelve a su lugar aunque hubiera quedado sobre la ranura,
+      porque nadie solto nada. Por eso `terminar` recibe si fue una u otra.
+    */
+    const idPuntero = { actual: null as number | null }
+
+    const terminar = (e: PointerEvent | null, fueSoltar: boolean) => {
+      const id = idPuntero.actual
+      // se anula ANTES de liberar la captura: liberarla dispara
+      // `lostpointercapture`, que vuelve a entrar aca, y con el id ya en null esa
+      // segunda entrada no hace nada
+      idPuntero.actual = null
+      if (id !== null) {
+        try {
+          if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+        } catch {
+          // el puntero ya no existe; no hay nada que liberar
+        }
+      }
+
+      if (disco.current.llevando) {
+        if (fueSoltar && e) {
+          /*
+            Se vuelve a medir ACA, con la posicion donde se solto, y no se confia en
+            lo que haya quedado del ultimo movimiento. Un gesto rapido —agarrar y
+            tirar de un saque— puede terminar sin que haya llegado un solo evento de
+            movimiento intermedio, y entonces el disco se soltaba sobre el equipo y no
+            pasaba nada.
+          */
+          enPlano(e, disco.current.pos)
+          disco.current.cerca = cercaDeLaRanura()
+          /*
+            Si quedo cerca de la ranura, entra y suena; si no, vuelve solo a su lugar
+            en la caja. Que vuelva solo y no se quede flotando es lo que hace que
+            soltar en cualquier lado no sea un error: es simplemente no poner el disco.
+          */
+          if (disco.current.cerca && album) load(album.id)
+        }
+        disco.current.llevando = false
+        disco.current.cerca = false
+        setLlevandoDisco(false)
+        setDiscoEnMano(false)
+        setHover(null)
+      }
+
+      dragging.current = false
+      el.style.cursor = ''
+    }
+
     const down = (e: PointerEvent) => {
+      /*
+        La captura se pide siempre, se este girando la caja o llevando el disco: los
+        dos son arrastres y los dos se pueden quedar colgados.
+
+        El `buttons !== 0` no es paranoia: capturar un puntero que NO esta apretado no
+        significa nada, y el navegador lo suelta en el acto disparando
+        `lostpointercapture`, que aca es una salida. O sea que pedirla en ese caso
+        corta el gesto que uno acaba de empezar. Pasa con eventos sinteticos —que es
+        como se prueba esto— y tambien con un pointerdown que llega sin boton, que
+        existe con lapiz y con algunos gestos de panel tactil.
+      */
+      if (e.buttons !== 0) {
+        try {
+          el.setPointerCapture(e.pointerId)
+          idPuntero.actual = e.pointerId
+        } catch {
+          // si el navegador no la da, quedan las otras salidas
+        }
+      }
       if (disco.current.llevando) return
       dragging.current = true
       last.current = { x: e.clientX, y: e.clientY }
@@ -179,33 +290,30 @@ export function InspectView() {
       rot.current.yaw += vel.current.yaw
       rot.current.pitch += vel.current.pitch
     }
-    const up = (e: PointerEvent) => {
-      if (disco.current.llevando) {
-        /*
-          Se vuelve a medir ACA, con la posicion donde se solto, y no se confia en lo
-          que haya quedado del ultimo movimiento. Un gesto rapido —agarrar y tirar de
-          un saque— puede terminar sin que haya llegado un solo evento de movimiento
-          intermedio, y entonces el disco se soltaba sobre el equipo y no pasaba nada.
-        */
-        enPlano(e, disco.current.pos)
-        disco.current.cerca = cercaDeLaRanura()
-        /*
-          Se suelta. Si quedo cerca de la ranura, entra y suena; si no, vuelve solo a
-          su lugar en la caja. Que vuelva solo y no se quede flotando es lo que hace
-          que soltar en cualquier lado no sea un error: es simplemente no poner el
-          disco.
-        */
-        if (disco.current.cerca && album) load(album.id)
-        disco.current.llevando = false
-        disco.current.cerca = false
-        setLlevandoDisco(false)
-        setDiscoEnMano(false)
-        setHover(null)
-        el.style.cursor = ''
-        return
-      }
-      dragging.current = false
-      el.style.cursor = ''
+    const up = (e: PointerEvent) => terminar(e, true)
+    const cancelar = () => terminar(null, false)
+    /*
+      Perder la captura se trata con un cuadro de gracia, y la razon es de orden.
+
+      La especificacion dice que al levantar el dedo se despacha primero `pointerup` y
+      DESPUES se suelta la captura, asi que el camino normal ya quedo resuelto antes de
+      llegar aca. Pero si algun navegador los mandara al reves, cancelar en el acto
+      convertiria un gesto bien terminado en uno cancelado, y el disco no entraria a la
+      ranura aunque lo hayas soltado justo encima: seria cambiar un bug molesto por uno
+      peor.
+
+      Con el `setTimeout` de cero, si el `pointerup` llega en este mismo turno el id ya
+      quedo en null y esto no hace nada. Si de verdad se perdio la captura sin que
+      nadie soltara nada —que es el caso que estamos arreglando— el id sigue puesto y
+      el gesto se corta.
+    */
+    const perdioCaptura = () => {
+      setTimeout(() => {
+        if (idPuntero.actual !== null) cancelar()
+      }, 0)
+    }
+    const siSeEscondio = () => {
+      if (document.visibilityState === 'hidden') cancelar()
     }
     /* La rueda hacia atras lo guarda. Es el mismo gesto que alejar algo de la cara. */
     const rueda = (e: WheelEvent) => {
@@ -214,7 +322,15 @@ export function InspectView() {
 
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
+    // sobre el elemento, que es quien tiene la captura
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', cancelar)
+    el.addEventListener('lostpointercapture', perdioCaptura)
+    // y las redes por si la captura no se pudo poner
     window.addEventListener('pointerup', up)
+    window.addEventListener('blur', cancelar)
+    document.addEventListener('pointerleave', cancelar)
+    document.addEventListener('visibilitychange', siSeEscondio)
     el.addEventListener('wheel', rueda, { passive: true })
 
     // el plano de arrastre pasa por el disco y mira a la camara
@@ -226,8 +342,21 @@ export function InspectView() {
     return () => {
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', cancelar)
+      el.removeEventListener('lostpointercapture', perdioCaptura)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('blur', cancelar)
+      document.removeEventListener('pointerleave', cancelar)
+      document.removeEventListener('visibilitychange', siSeEscondio)
       el.removeEventListener('wheel', rueda)
+      /*
+        Al desmontar se corta el gesto, no se lo completa: si la vista se cierra con
+        el disco en la mano, el disco vuelve a la caja. Sin esto, salir de la vista a
+        mitad de arrastre dejaba `llevando` encendido y al volver a entrar el disco ya
+        estaba pegado al mouse sin que nadie lo hubiera agarrado.
+      */
+      terminar(null, false)
       el.style.cursor = ''
     }
   }, [active, gl, camera, album, load, stopInspect])

@@ -251,6 +251,20 @@ export const useStore = create<State>((set, get) => ({
   setElapsed: (elapsed) => set({ elapsed }),
 }))
 
+/*
+  El store a mano desde la consola, solo en desarrollo.
+
+  Es la unica forma de PROBAR a proposito las cosas que dependen del estado sin tener
+  que llegar a ellas a fuerza de clics. El punto E2 del documento pide literalmente
+  "probalo a proposito: soltá el clic afuera de la ventana, cambiá de pestaña a mitad
+  de arrastre", y para eso hay que poder poner la escena en el estado del arrastre y
+  despues disparar el evento. Hacerlo a mano, a ojo, no prueba nada: no se puede
+  repetir ni decir despues si el caso que fallaba es el que se probo.
+*/
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as Record<string, unknown>).__store = useStore
+}
+
 /** el álbum que está sonando ahora */
 export const useLoadedAlbum = () => albumById(useStore((s) => s.loadedId))
 export const useInspectAlbum = () => albumById(useStore((s) => s.inspectId))

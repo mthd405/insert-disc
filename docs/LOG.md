@@ -25,6 +25,62 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### E2 — el disco pegado al mouse
+
+El bug: a veces el CD quedaba pegado al puntero, girando como si el clic siguiera
+apretado. No era aleatorio. El arrastre tenia UNA sola forma de terminar —un
+`pointerup` sobre la ventana— y hay varias formas de que ese evento no llegue nunca:
+soltar el clic con el puntero fuera de la ventana, cambiar de pestana a mitad del
+gesto, que el navegador cancele el puntero por su cuenta, que otro elemento se quede
+con la captura. Y como el estado vive en un ref, no habia re-render que lo limpiara.
+
+Arreglado con las dos mitades que hacen falta: `setPointerCapture` (con la captura
+puesta, el `pointerup` de afuera de la ventana SI llega) y una sola funcion de salida
+con todos los caminos pasando por ella — `pointerup`, `pointercancel`,
+`lostpointercapture`, que el puntero se vaya del documento, que la ventana pierda el
+foco, que la pestana se esconda, y el desmontaje del componente.
+
+Hay una distincion que importa y quedo escrita en el codigo: **soltar no es cancelar**.
+Si soltas el disco sobre la ranura, entra y suena. Si el gesto se CANCELA —cambiaste de
+pestana— el disco vuelve a su lugar aunque hubiera quedado sobre la ranura, porque
+nadie solto nada.
+
+**Dos cosas que aparecieron al probarlo y son arreglos de verdad, no del test:**
+
+1. `lostpointercapture` no puede cancelar en el acto. La especificacion despacha
+   `pointerup` ANTES de soltar la captura, asi que el camino normal ya quedo resuelto;
+   pero si algun navegador los mandara al reves, cancelar en el acto convertiria un
+   gesto bien terminado en uno cancelado y el disco no entraria a la ranura aunque lo
+   soltaras justo encima. Seria cambiar un bug molesto por uno peor. Va con un turno de
+   gracia: si el `pointerup` llego, el id ya quedo en null y no hace nada.
+2. No se pide la captura si el puntero no esta apretado (`buttons !== 0`). Capturar un
+   puntero que no esta presionado no significa nada y el navegador la suelta en el
+   acto disparando `lostpointercapture`, que aca es una salida: o sea que pedirla
+   cortaba el gesto que uno acababa de empezar.
+
+**Probado a proposito, que es lo que pedia el documento.** Para eso hubo que poder
+llevar la escena al estado del arrastre sin llegar a el a fuerza de clics: el store
+queda a mano en desarrollo (`window.__store`) y tambien el gesto de agarrar el disco.
+Resultados:
+
+```
+con un arrastre REAL del navegador (captura de puntero de verdad):
+  soltar sobre la ranura  ->  sale de la mano, cursor limpio, loadedId = a01   OK
+
+con el disco en la mano, por el camino sin captura:
+  soltar lejos de la ranura        OK      pointercancel                 OK
+  la ventana pierde el foco        OK      el puntero se va del documento OK
+  se esconde la pestana            OK
+```
+
+**Nota sobre el metodo:** una corrida intermedia dio los cinco casos en rojo y no era
+un bug: el arrastre real anterior habia metido el disco en la radio, y cargar un disco
+cierra la vista de inspeccion, asi que el test corrio con los manejadores ya
+desmontados. Tambien se vio que los eventos sinteticos no sirven para probar el camino
+CON captura: el navegador concede la captura y la pierde en el acto porque el puntero
+no esta de verdad apretado. Las dos cosas quedan anotadas porque las dos hicieron
+perder un rato y las dos vuelven a pasar.
+
 ### D3 — el enchufe para radio.glb
 
 `src/cd/RadioModelo.tsx`. No modela nada: es donde va a encastrar el archivo cuando
