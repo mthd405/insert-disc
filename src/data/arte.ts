@@ -37,12 +37,24 @@ const cache = new Map<string, THREE.Texture>()
  * mano y —cuando lo pones— adentro del equipo, y no tiene sentido tener tres copias
  * de la misma tapa en la memoria de la placa.
  */
-export function textura(url?: string | null): THREE.Texture | null {
+export function textura(url?: string | null, alCargar?: () => void): THREE.Texture | null {
   if (!url) return null
   const guardada = cache.get(url)
-  if (guardada) return guardada
+  if (guardada) {
+    alCargar?.()
+    return guardada
+  }
 
-  const t = cargador.load(url)
+  const t = cargador.load(url, (tex) => {
+    /*
+      `decode()` obliga a que la imagen quede descomprimida ANTES de seguir. Es la
+      mitad del costo que el precalentado esta tratando de adelantar: sin esto, la
+      descompresion del JPEG cae en el primer cuadro en que la tapa se ve.
+    */
+    const img = tex.image as HTMLImageElement
+    if (img && typeof img.decode === 'function') img.decode().then(() => alCargar?.(), () => alCargar?.())
+    else alCargar?.()
+  })
   /*
     El arte es COLOR, asi que va en espacio sRGB. Sin esto las tapas salen lavadas y
     con los colores corridos hacia el claro, que es el error clasico de mezclar
@@ -90,24 +102,7 @@ export function precargarArte(): Promise<void> {
     if (!a.arte) continue
     for (const url of [a.arte.front, a.arte.back, a.arte.spine, a.arte.disc, a.arte.tray]) {
       if (!url) continue
-      textura(url)
-      pendientes.push(
-        new Promise((listo) => {
-          /*
-            `TextureLoader.load` ya devolvio la textura (vacia) y la va a llenar
-            cuando llegue la imagen. Para saber CUANDO, se pide la misma URL otra vez:
-            el navegador la sirve de su cache, asi que no es un segundo viaje a la
-            red, y el evento llega junto con el de la textura.
-
-            `decode()` ademas obliga a que la imagen quede descomprimida antes de
-            seguir, que es la mitad del costo que se esta tratando de adelantar.
-          */
-          const img = new Image()
-          img.onload = () => img.decode().then(() => listo(null), () => listo(null))
-          img.onerror = () => listo(null)
-          img.src = url
-        }),
-      )
+      pendientes.push(new Promise((listo) => textura(url, () => listo(null))))
     }
   }
   precarga = Promise.all(pendientes).then(() => undefined)
