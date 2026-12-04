@@ -70,6 +70,34 @@ El instrumento para hacerla bien quedo escrito —la mascara de silueta de
 diferencias ni animacion de por medio— pero leerla con `readRenderTargetPixels` me
 devolvio la mascara vacia y no termine de ver por que. Queda ahi, a medio camino.
 
+### F2 — la camara se acerca a la radio
+
+Antes el frente del equipo ocupaba el 21 % del ancho del cuadro: alcanza para saber
+donde esta la radio y no para leer nada. El documento pide un tercio y que el display
+se lea.
+
+La cuenta fija los dos numeros: el frente mide 20,6 cm y la camara queda a 1,03 m de
+el, asi que la fraccion de pantalla es (0.206 / 1.03) sobre 2*tan(campo horizontal / 2).
+Con un 60 mm sobre sensor de 24 da 31 % en 16:10 y 28 % en 16:9. Verificado en captura:
+el frente va de x 255 a x 420 sobre 517 px, o sea 32 %.
+
+**Es lente y no acercarse mas, en contra de lo que decia el comentario viejo** ("un
+gesto de acercarse, no un zoom"). Para llegar a un tercio moviendo la camara habria que
+ponerla a 73 cm del tablero, o sea en z = 0.23, y el volante esta en el medio: la cabeza
+atravesaria el aro. Entre un teleobjetivo y atravesar el volante, el teleobjetivo. La
+camara igual se corre un poco, asi que el gesto sigue estando.
+
+**Y apareció algo que ya estaba mal y no se notaba:** al sacar el disco, la caja se
+queda donde estaba, a siete centimetros del lente, asi que medio cuadro pasa a ser una
+tapa de acrilico desenfocada con el display justo detras. Con la lente corta molestaba;
+con la que hace falta, tapa. Ahora la caja se va con el mismo fundido con el que entro
+mientras llevas el disco, que ademas es lo que corresponde: ya cumplio.
+
+Un detalle que casi se escapa: ese fundido terminaba en un `return` que cortaba el
+resto del cuadro, y el disco en la mano se actualiza mas abajo. O sea que al esconderse
+la caja, el disco quedaba congelado en el aire justo cuando lo estas llevando. Lo que se
+saltea ahora es la transformacion de la caja y nada mas.
+
 ### E3 — el hover de contorno, estilo basement
 
 Reimplementado, no copiado, que es lo que pedia el documento. Lo que se toma de la

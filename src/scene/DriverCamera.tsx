@@ -111,11 +111,28 @@ const POSES: Record<string, Pose> = {
     El objetivo es el frente del equipo, medido: (0.0915, 0.4675, -0.4316).
   */
   radio: {
-    pos: new THREE.Vector3(-0.3, 0.705, 0.58),
-    look: new THREE.Vector3(0.05, 0.47, -0.43),
-    yaw: [d(8), d(8)],
-    pitch: [d(6), d(6)],
-    fov: lens(44),
+    /*
+      PUNTO F2: el frente del equipo tiene que ocupar como un tercio del cuadro y el
+      display tiene que LEERSE. Antes ocupaba el 21 %, que alcanza para saber donde
+      esta la radio y no para leer nada.
+
+      La cuenta, que es la que fija los dos numeros: el frente mide 20,6 cm de ancho y
+      la camara esta a 1,03 m de el. La fraccion de pantalla que ocupa es
+      (0.206 / 1.03) dividido por 2*tan(campo horizontal / 2). Con un 60 mm sobre
+      sensor de 24, el campo vertical son 22,6 grados y el horizontal depende del
+      aspecto: 31 % en una pantalla 16:10, 28 % en una 16:9. Eso es "como un tercio".
+
+      Y es LENTE y no acercarse mas, aunque el comentario viejo dijera "un gesto de
+      acercarse, no un zoom". Para llegar a un tercio moviendo la camara habria que
+      ponerla a 73 cm del tablero, o sea en z = 0.23, y el volante esta en el medio: la
+      cabeza atravesaria el aro. Entre un teleobjetivo y atravesar el volante, el
+      teleobjetivo. Igual la camara se corre un poco: el gesto sigue estando.
+    */
+    pos: new THREE.Vector3(-0.28, 0.69, 0.50),
+    look: new THREE.Vector3(0.0915, 0.4675, -0.4316),
+    yaw: [d(6), d(6)],
+    pitch: [d(5), d(5)],
+    fov: lens(60),
   },
   inspect: {
     pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),

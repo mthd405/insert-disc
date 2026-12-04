@@ -393,47 +393,72 @@ export function InspectView() {
     if (!g) return
 
     const k = 1 - Math.pow(0.004, dt)
-    appear.current += ((active ? 1 : 0) - appear.current) * k * 0.8
+    /*
+      PUNTO F2: mientras llevas el disco a la radio, la CAJA se va.
 
-    if (!active) {
-      if (disco.current.llevando) {
-        disco.current.llevando = false
-        setLlevandoDisco(false)
-        setDiscoEnMano(false)
-      }
-      if (appear.current < 0.01) {
-        g.visible = false
-        return
-      }
+      La camara se acerca al equipo —ese es el punto— y la caja se queda donde estaba,
+      a siete centimetros del lente. O sea que medio cuadro pasa a ser una tapa de
+      acrilico desenfocada, y el display de la radio, que es justo lo que hay que leer,
+      queda detras de ella. Con la lente corta de antes molestaba; con la que hace
+      falta para que el frente ocupe un tercio, tapa.
+
+      Y ademas es lo que corresponde: sacaste el disco, lo estas llevando, la caja ya
+      cumplio. Se va con el mismo fundido con el que entro, asi que no desaparece de un
+      corte: se queda atras.
+    */
+    /*
+      Se mira el estado del STORE y no el ref interno, aunque los dos digan lo mismo:
+      es la señal que usa la camara para irse a la radio (ver `DriverCamera.tsx`), y si
+      la caja se fuera por una señal y la camara por otra, algun dia una de las dos se
+      queda sin la otra. Una sola fuente.
+    */
+    const llevando = useStore.getState().discoEnMano
+    const quieroLaCaja = active && !llevando ? 1 : 0
+    appear.current += (quieroLaCaja - appear.current) * k * 0.8
+
+    if (!active && disco.current.llevando) {
+      disco.current.llevando = false
+      setLlevandoDisco(false)
+      setDiscoEnMano(false)
     }
-    g.visible = true
-
-    if (!dragging.current) {
-      // inercia: sigue girando y frena solo
-      rot.current.yaw += vel.current.yaw
-      rot.current.pitch += vel.current.pitch
-      vel.current.yaw *= Math.pow(0.02, dt)
-      vel.current.pitch *= Math.pow(0.02, dt)
-    }
-
-    // tope en el cabeceo: nunca se pone de canto
-    rot.current.pitch = THREE.MathUtils.clamp(rot.current.pitch, -1.0, 1.0)
 
     const t = state.clock.elapsedTime
     const sway = dragging.current ? 0 : 1
     const breathYaw = Math.sin(t * 0.55) * 0.045 * sway
     const breathPitch = Math.sin(t * 0.78 + 1.1) * 0.03 * sway
-
     const flipTarget = flipped ? Math.PI : 0
-    // el flip se suma al giro manual, no lo pisa
     const a = appear.current
 
-    g.position.set(
-      INSPECT_ANCHOR.x,
-      INSPECT_ANCHOR.y - (1 - a) * 0.16,
-      INSPECT_ANCHOR.z + (1 - a) * 0.08,
-    )
-    g.scale.setScalar(0.82 + a * 0.18)
+    /*
+      Que la caja no se vea NO corta el resto del cuadro.
+
+      Antes esto era un `return`, y mientras la caja era lo unico que se movia aca eso
+      estaba bien. Ahora no: el disco en la mano se actualiza mas abajo, y con el
+      `return` puesto quedaba congelado en el aire justo cuando lo estas llevando, que
+      es el unico momento en que importa. Lo que se saltea es la transformacion de la
+      CAJA y nada mas.
+    */
+    const cajaEscondida = a < 0.01
+    g.visible = !cajaEscondida
+
+    if (!cajaEscondida) {
+      if (!dragging.current) {
+        // inercia: sigue girando y frena solo
+        rot.current.yaw += vel.current.yaw
+        rot.current.pitch += vel.current.pitch
+        vel.current.yaw *= Math.pow(0.02, dt)
+        vel.current.pitch *= Math.pow(0.02, dt)
+      }
+
+      // tope en el cabeceo: nunca se pone de canto
+      rot.current.pitch = THREE.MathUtils.clamp(rot.current.pitch, -1.0, 1.0)
+
+      g.position.set(
+        INSPECT_ANCHOR.x,
+        INSPECT_ANCHOR.y - (1 - a) * 0.16,
+        INSPECT_ANCHOR.z + (1 - a) * 0.08,
+      )
+      g.scale.setScalar(0.82 + a * 0.18)
 
     /*
       Le decimos al desenfoque dónde está la caja, de verdad y cada frame.
@@ -442,7 +467,8 @@ export function InspectView() {
       con animación, quedaba un par de centímetros fuera del plano enfocado: salía
       blanda ella y nítida la ciudad.
     */
-    FOCUS_POINT.copy(g.position)
+      FOCUS_POINT.copy(g.position)
+    }
 
     /*
       El disco suelto sigue al puntero, pero con retraso. El retraso no es un capricho
