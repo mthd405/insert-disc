@@ -64,7 +64,9 @@ interface State {
 }
 
 export const useStore = create<State>((set, get) => ({
-  started: false,
+  // `?auto=1` salta la portada. Es para capturar sin tener que hacer clic cada vez;
+  // el audio no arranca hasta que haya un gesto de verdad, asi que no rompe nada.
+  started: typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto'),
   view: 'cabin',
   openDrawer: null,
   inspectId: null,

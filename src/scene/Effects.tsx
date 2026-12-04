@@ -32,9 +32,26 @@ import { useRainMask } from './RainMask'
  *   7. Película  halation, revelado y grano, como el negativo
  */
 
+/* Para el diagnóstico: `?sharpen=0&halation=0` apaga esas partes del pase de película
+   sin tocar las demás. Sin parámetro, el valor que está en el código. */
+function num(nombre: string, def: number) {
+  if (typeof window === 'undefined') return def
+  const v = new URLSearchParams(location.search).get(nombre)
+  return v === null ? def : parseFloat(v)
+}
+
 function Film() {
   const size = useThree((s) => s.size)
-  const effect = useMemo(() => new FilmEffect({ halation: 1.9, radius: 0.0085, grain: 0.011, sharpen: 0.62 }), [])
+  const effect = useMemo(
+    () =>
+      new FilmEffect({
+        halation: num('halation', 1.9),
+        radius: 0.0085,
+        grain: num('grain', 0.011),
+        sharpen: num('sharpen', 0.62),
+      }),
+    [],
+  )
   useEffect(() => {
     effect.setSize(size.width, size.height)
   }, [effect, size.width, size.height])
@@ -77,6 +94,22 @@ function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: numb
 
 /** ?raw=1 apaga todo el post. Sirve para ver qué está pasando de verdad en la escena. */
 const RAW = typeof window !== 'undefined' && new URLSearchParams(location.search).has('raw')
+
+/**
+ * Interruptor de pases, para diagnosticar.
+ *
+ * `?pases=dof,bloom` deja solo esos dos. Sin el parámetro están todos. Sirve para
+ * contestar la única pregunta que importa cuando la imagen se ensucia: cuál de los
+ * pases la ensució. Mirando la cadena entera no se puede saber, porque cada pase
+ * recibe lo que ensució el anterior.
+ */
+const PASES: Set<string> | null = (() => {
+  if (typeof window === 'undefined') return null
+  const p = new URLSearchParams(location.search).get('pases')
+  if (p === null) return null
+  return new Set(p.split(',').map((s) => s.trim()).filter(Boolean))
+})()
+const pase = (nombre: string) => PASES === null || PASES.has(nombre)
 
 /* Puntos de foco fijos. Constantes de módulo y no literales adentro del frame:
    crear tres Vector3 por cuadro es basura que el recolector después tiene que juntar. */
@@ -156,13 +189,15 @@ export function Effects() {
         una version reducida de la imagen y ese paso de ida y vuelta cuesta nitidez
         aunque el circulo de confusion sea cero.
       */}
-      <DepthOfField
-        ref={dof as never}
-        target={FOCUS_POINT}
-        focalLength={lens.focal}
-        bokehScale={lens.bokeh}
-        height={1024}
-      />
+      {pase('dof') && (
+        <DepthOfField
+          ref={dof as never}
+          target={FOCUS_POINT}
+          focalLength={lens.focal}
+          bokehScale={lens.bokeh}
+          height={1024}
+        />
+      )}
       {/*
         El bloom es lo que convierte la calle en una pared de luz.
 
@@ -177,38 +212,44 @@ export function Effects() {
         tablero, no solo las luces: el florecido se derramaba sobre los cantos y comia
         microcontraste justo donde hace falta. Ahora florecen las luces y nada mas.
       */}
-      <Bloom
-        intensity={2.9}
-        luminanceThreshold={0.62}
-        luminanceSmoothing={0.42}
-        mipmapBlur
-        radius={0.95}
-      />
-      <RainGlass
-        intensity={view === 'inspect' ? 0.45 : 1}
-        blur={view === 'inspect' ? 0.5 : 1}
-        scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 1.15 : 0.12}
-      />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {pase('bloom') && (
+        <Bloom
+          intensity={2.9}
+          luminanceThreshold={0.62}
+          luminanceSmoothing={0.42}
+          mipmapBlur
+          radius={0.95}
+        />
+      )}
+      {pase('rain') && (
+        <RainGlass
+          intensity={view === 'inspect' ? 0.45 : 1}
+          blur={view === 'inspect' ? 0.5 : 1}
+          scatter={view === 'cabin' && !openDrawer && !consoleOpen ? 1.15 : 0.12}
+        />
+      )}
+      {pase('tone') && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
       {/*
         La aberración cromática va baja y solo en los bordes. Es un desplazamiento
         radial de los canales: pasado cierto punto deja de leerse como lente y
         empieza a leerse como arrastre, que es justo lo que no queremos.
       */}
-      <ChromaticAberration
-        offset={new THREE.Vector2(0.00045, 0.00045)}
-        radialModulation
-        modulationOffset={0.55}
-        blendFunction={BlendFunction.NORMAL}
-      />
+      {pase('ca') && (
+        <ChromaticAberration
+          offset={new THREE.Vector2(0.00045, 0.00045)}
+          radialModulation
+          modulationOffset={0.55}
+          blendFunction={BlendFunction.NORMAL}
+        />
+      )}
       {/*
         Halation y revelado van DESPUÉS del tone mapping, sobre valores ya
         comprimidos: es un proceso de copia, le pasa a la imagen y no a la escena.
         El grano viene adentro del mismo pase, pesado hacia las sombras, así que el
         Noise de antes se fue: dos granos encima del otro se leen a ruido de video.
       */}
-      <Film />
-      <Vignette offset={0.34} darkness={0.5} eskil={false} />
+      {pase('film') && <Film />}
+      {pase('vignette') && <Vignette offset={0.34} darkness={0.5} eskil={false} />}
     </EffectComposer>
   )
 }

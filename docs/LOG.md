@@ -1,5 +1,43 @@
 # LOG de la sesión larga
 
+## Ronda 8 — correcciones de docs/03-correcciones.md
+
+### Bloque A · diagnóstico (A1)
+
+Capturé la misma toma agregando un pase por vez, con `?pases=` y `?sharpen=`,
+`?halation=`, `?grain=` nuevos en la URL. Lo que salió:
+
+| captura | qué se ve |
+|---|---|
+| `A1-00-raw.jpg` | sin nada de post: el interior es un lavado naranja PAREJO. Ni un especular. Las formas no se leen por la luz, se leen porque hay un cambio de color. |
+| `A1-01-tone.jpg` | base + ACES. La barra roja del borde del tablero YA ESTÁ ACÁ. Las rejillas son contornos rojos. La estela azul del vidrio izquierdo también. |
+| `A1-02-bloom.jpg` | el bloom levanta todo el tablero con una pátina naranja y funde los cantos. |
+| `A1-03-sharpen.jpg` | con máscara de enfoque en 0,62: línea oscura pegada a cada borde claro. |
+| `A1-04-sin-sharpen.jpg` | con la máscara en 0: los cantos quedan limpios. |
+
+**Conclusiones, contra lo que decía el documento:**
+
+1. La doble línea ES la máscara de enfoque. Confirmado comparando A1-03 contra A1-04.
+   Se va entera: la nitidez que pedís no sale de un filtro de bordes, sale de que la
+   superficie tenga especular y de que el fondo esté desenfocado de verdad.
+
+2. **La barra naranja del tablero NO es post.** Está en la base, con todos los pases
+   apagados. Es una luz que raya el canto superior del tablero: ilumina dos
+   milímetros de borde y nada más, así que el canto sale como una línea dibujada.
+   Lo mismo con las rejillas. Eso es la mitad del aspecto a toon: no hay cuerpo
+   iluminado, solo aristas.
+
+3. **El lavado naranja de la cabina sí es post**, y es la suma del bloom con el
+   término de dispersión del pase de lluvia. Entre los dos suben el nivel de todo el
+   tablero y se comen el microcontraste.
+
+4. El problema de fondo es que el interior **no tiene respuesta especular**. En
+   `02-referencia-luz-blender.png` el tablero está casi negro y aun así se leen las
+   paletas de las rejillas, porque cada superficie devuelve algo de luz según el
+   ángulo. Acá las superficies son mate y planas, y lo único que se ve es dónde
+   pega la luz rasante.
+
+
 ## Resumen
 
 El proxy se fue. Ahora la escena corre sobre el modelo del Jaguar, escalado a 145 cm
