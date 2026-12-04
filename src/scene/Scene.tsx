@@ -2,6 +2,7 @@ import { Interior } from './Interior'
 import { City } from './City'
 import { DriverCamera } from './DriverCamera'
 import { Effects } from './Effects'
+import { Gauges } from './Gauges'
 import { Glass } from './Glass'
 import { Lighting } from './Lighting'
 import { PassingTraffic } from './PassingTraffic'
@@ -26,6 +27,7 @@ export function Scene() {
       {/* el auto */}
       <Interior />
       <Glass />
+      <Gauges />
 
       {/*
         Guantera, visera y equipo siguen con las cotas del auto proxy y en el Jaguar

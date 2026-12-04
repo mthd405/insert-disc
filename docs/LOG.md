@@ -89,3 +89,30 @@ Sonidos sintetizados, sin un solo sample: golpe de plástico al levantar una caj
 en banda angosta más un tono corto que le da el cuerpo hueco), roce con barrido de
 frecuencia al sacarla, y golpe sordo de la tapa por debajo de 200 Hz. Si los tres
 sonaran parecido, los tres se leerían como "un clic de interfaz".
+
+---
+
+## Fase 2 — materiales del interior
+`60-materiales-e-instrumental.jpg`
+
+Las cuatro familias que pide el documento, todas sobre los mapas de relieve que ya
+existían: plástico gris muy oscuro granulado (tablero, consola, puertas), tela jaspeada
+(techo), alfombra y goma del volante con el poro del cuero.
+
+**La escala del grano importa más que el color.** Los mapas venían con repeticiones
+calculadas para el proxy; sobre las UV del Jaguar daban un patrón de cáscara de naranja
+que se leía a textura pegada. Vinilo a 85, tela a 95, alfombra a 80.
+
+Relojes: el modelo trae el bulto del instrumental pero sin caras. Se imprimen por
+código y se montan sobre la cara medida en el modelo (X −0.383, Y 0.514, Z −0.40), con
+la aguja del cuentavueltas temblando sobre las 800 rpm.
+
+### Lo que hubo que corregir
+- **Un manchón verde sobre el volante.** El resplandor del tablero estaba en 0.055 con
+  30 cm de alcance y pintaba el aro entero. En la referencia no existe nada así: un
+  tablero de verdad apenas se delata en los nudillos. Bajado a 0.012 y 17 cm.
+
+### Contra la referencia
+El interior ya lee como silueta y los cantos agarran luz. Lo que sigue faltando es lo
+mismo de antes y es todo del lado del post: el parabrisas no domina, no hay halation
+en los rojos y los negros son negro puro.
