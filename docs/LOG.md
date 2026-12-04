@@ -25,6 +25,39 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### E1 — con la tapa cerrada, el primer clic abre la tapa
+
+El sintoma era "a veces agarras un disco sin haber abierto el apoyabrazos", y el "a
+veces" tenia dos causas que se suman.
+
+**La trampa de fondo: en three, una malla invisible SIGUE SIENDO CLICKEABLE.** No es
+una sospecha, esta leido en la fuente. `Raycaster.intersect` hace una sola prueba antes
+de llamar al `raycast` del objeto:
+
+```js
+if ( object.layers.test( raycaster.layers ) ) { ... }
+```
+
+No mira `visible` en ningun momento, y `Mesh.raycast` tampoco. Del lado de R3F, su
+funcion `intersect` ordena por prioridad y distancia y despues filtra UNICAMENTE
+duplicados. O sea que `visible={open}` apaga el dibujo y no apaga el clic, y la fila de
+discos esta montada siempre a proposito (montarla al abrir costaba un cuadro de 300 ms,
+medido en la ronda 9).
+
+**Y el "a veces": en la pose de reposo los discos caen JUSTO abajo del borde inferior.**
+Medido: el primero de ellos proyecta a y = -1,12 en coordenadas normalizadas, con el
+borde en -1. Por eso un barrido de 1.200 rayos sobre la mitad de abajo de la pantalla no
+encuentra ninguno, y por eso aparecen cuando movés el mouse hacia abajo y la camara se
+inclina. Ahi, con la tapa cerrada o a mitad de la animacion de cierre, el rayo les pega
+antes que a la tapa.
+
+Arreglado como lo pide el documento, y no solo ignorando el clic: **con la tapa cerrada,
+un clic sobre un disco hace lo mismo que un clic sobre la tapa** —la abre, con su
+animacion, y la camara se acerca a los CDs, que ya estaba atado a `consoleOpen`— y el
+cartel dice lo mismo. Desde afuera no hay dos objetos distintos: hay un apoyabrazos
+cerrado. El levantar del disco al pasarle el mouse tambien queda apagado mientras este
+cerrada.
+
 ### E2 — el disco pegado al mouse
 
 El bug: a veces el CD quedaba pegado al puntero, girando como si el clic siguiera

@@ -1,4 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
 import { useEffect, useRef } from 'react'
 import { useStore } from '../state/store'
 
@@ -74,6 +75,8 @@ const LIMITE_MS = 33
 export function Medidor() {
   const gl = useThree((s) => s.gl)
   const escena = useThree((s) => s.scene)
+  const camara = useThree((s) => s.camera)
+  const rayo = useThree((s) => s.raycaster)
   const buf = useRef<Cuadro[]>([])
   const t0 = useRef(0)
   const saltar = useRef(3)
@@ -137,8 +140,35 @@ export function Medidor() {
       "esa parte esta negra", que es el sintoma, nunca la causa.
     */
     ;(window as unknown as Record<string, unknown>).__escena = escena
+    ;(window as unknown as Record<string, unknown>).__camara = camara
+    /*
+      Preguntarle al RAYO que hay bajo un punto de la pantalla, no al pixel.
+
+      Hace falta porque hay preguntas de interaccion que mirando una captura no se
+      contestan: con el apoyabrazos cerrado, un disco que asoma por detras de la tapa
+      ocupa dos pixeles oscuros entre otros dos mil pixeles oscuros, y acertarle a
+      ojo es cuestion de suerte. Esto devuelve la lista de objetos que el rayo
+      atraviesa, en orden, que es exactamente lo que decide quien se lleva el clic.
+    */
+    ;(window as unknown as Record<string, unknown>).__bajoElPuntero = (
+      xCss: number,
+      yCss: number,
+    ) => {
+      const lienzo = gl.domElement
+      const r = lienzo.getBoundingClientRect()
+      rayo.setFromCamera(
+        new THREE.Vector2(((xCss - r.left) / r.width) * 2 - 1, -((yCss - r.top) / r.height) * 2 + 1),
+        camara,
+      )
+      return rayo.intersectObjects(escena.children, true).map((i) => ({
+        nombre: i.object.name || '(sin nombre)',
+        material: ((i.object as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '',
+        visible: i.object.visible,
+        distancia: +i.distance.toFixed(3),
+      }))
+    }
     t0.current = performance.now() / 1000
-  }, [escena])
+  }, [escena, camara, rayo, gl])
 
   // prioridad muy baja: corre ANTES que nada, incluso antes de la máscara de lluvia
   useFrame(() => {

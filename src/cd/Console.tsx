@@ -186,12 +186,38 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
 
   const inspect = useStore((s) => s.inspect)
   const setHover = useStore((s) => s.setHover)
+  const abierta = useStore((s) => s.consoleOpen)
+
+  /*
+    ===========================================================================
+    CON LA TAPA CERRADA, UN DISCO NO SE AGARRA: SE ABRE LA TAPA. Punto E1.
+    ===========================================================================
+
+    El sintoma era "a veces agarras un disco sin haber abierto el apoyabrazos", y la
+    causa es una trampa de three que vale escribir: **una malla invisible SIGUE SIENDO
+    CLICKEABLE**. `Raycaster` mira las capas del objeto y llama a su `raycast`, pero no
+    mira `visible` en ningun momento. O sea que `visible={open}` apaga el dibujo y no
+    apaga el clic.
+
+    Y los discos ASOMAN por encima del borde del hueco —para eso esta `ASOMA`, para que
+    se vean los lomos— asi que parte de su geometria queda por delante de la tapa
+    cerrada y el rayo les pega a ellos primero.
+
+    No alcanza con ignorar el clic: el documento pide que el primer clic SIEMPRE abra
+    la tapa. Asi que con la tapa cerrada, un clic sobre un disco hace lo mismo que un
+    clic sobre la tapa, y el cartel dice lo mismo. Desde afuera no hay dos objetos
+    distintos: hay un apoyabrazos cerrado.
+  */
+  const abrirEnLugarDeAgarrar = () => {
+    useStore.getState().toggleConsole()
+    audio.clickPlastic(0.5)
+  }
 
   useFrame((_, dt) => {
     if (!g.current) return
     // easing suave: sube decidido y se asienta, no rebota
     const k = 1 - Math.pow(0.004, dt)
-    lift.current += ((over && !hidden ? 1 : 0) - lift.current) * k
+    lift.current += ((over && !hidden && abierta ? 1 : 0) - lift.current) * k
     g.current.position.y = baseY() + d.alto + lift.current * HOVER_LIFT
     g.current.visible = !hidden
   })
@@ -208,6 +234,10 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
       rotation={[d.gira * 0.6, d.gira, Math.PI / 2 + d.gira * 0.4]}
       onPointerOver={(e) => {
         e.stopPropagation()
+        if (!abierta) {
+          setHover('Open the armrest')
+          return
+        }
         setOver(true)
         // Dos lineas: la de arriba es la ACCION y la de abajo que disco es. El documento
         // pide "Pick up a CD"; sin el nombre, la fila de lomos deja de servir para elegir.
@@ -222,6 +252,10 @@ ${album.artist} — ${album.title}`)
       }}
       onClick={(e) => {
         e.stopPropagation()
+        if (!abierta) {
+          abrirEnLugarDeAgarrar()
+          return
+        }
         audio.slide()
         inspect(album.id)
       }}
