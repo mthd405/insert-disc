@@ -12,10 +12,30 @@ import * as THREE from 'three'
  * El volumen tiene un agujero donde está el auto para que no llueva adentro de la cabina.
  */
 
-const COUNT = 4000
-const AREA_X = 44
-const AREA_Z = 90
-const HEIGHT = 16
+/*
+  ===========================================================================
+  LA MISMA CANTIDAD DE GOTAS, PERO DONDE SE VEN
+  ===========================================================================
+
+  "Me gustaria que se note mas que esta lloviendo."
+
+  Estaban 4000 gotas repartidas en 44 x 90 x 16 metros, o sea SESENTA Y TRES MIL
+  metros cubicos: seis centesimas de gota por metro cubico. A esa densidad, mires
+  donde mires no hay nada; y las pocas que hay estan casi todas lejos, donde una
+  gota de 17 cm mide medio pixel y se la come el desenfoque.
+
+  Lo que importa no es cuantas gotas hay en la ciudad: es cuantas cruzan el cono de
+  lo que mirás. Asi que el volumen se achica hasta donde la camara puede verlas —el
+  parabrisas de este auto es una ranura— y las mismas gotas quedan diez veces mas
+  juntas. No cuesta un peso mas: son los mismos vertices.
+
+  36 m de fondo no es poco: pasada esa distancia la gota ya no se resuelve. Lo que
+  hay mas alla lo cuenta la bruma del parabrisas, que es como se ve de verdad.
+*/
+const COUNT = 5200
+const AREA_X = 20
+const AREA_Z = 36
+const HEIGHT = 11
 
 const vert = /* glsl */ `
 uniform float uTime;
@@ -113,9 +133,18 @@ export function RainFall({ intensity = 1 }: { intensity?: number }) {
       uSpeed: { value: 13.0 },
       uWind: { value: new THREE.Vector2(-0.9, 0.25) },
       uColor: { value: new THREE.Color('#9fb6cc') },
-      // mas transparente: la lluvia que cae tiene que ser casi invisible salvo
-      // cuando pasa por delante de una luz, que es cuando de verdad se ve
-      uOpacity: { value: 0.14 * intensity },
+      /*
+        0,30 y no 0,14.
+
+        El criterio viejo —"casi invisible salvo cuando pasa por delante de una
+        luz"— es correcto para la lluvia de FONDO, y ahi se cumple solo: el trazo es
+        aditivo, asi que sobre el negro de la calle suma poco y sobre un farol suma
+        mucho. Lo que no corresponde es usarlo para apagar tambien las que pasan
+        cerca de la cara, que son las unicas que uno ve de verdad. Y ahora que la
+        calle de atras esta dos pasos mas oscura (ver NOCHE en City.tsx), la lluvia
+        tiene contra que recortarse.
+      */
+      uOpacity: { value: 0.3 * intensity },
     }),
     [intensity],
   )

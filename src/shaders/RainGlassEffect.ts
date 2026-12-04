@@ -167,13 +167,26 @@ vec4 splashLayer(vec2 p, float cells, float t, float seed){
   vec2 f = fract(gp);
   vec3 h = hash32(cell + seed);
 
-  // Solo una celda de cada siete llega a recibir impactos. Sin esta reja, con la
-  // grilla fina que hace falta para que la corona tenga tamano de corona, caian
-  // treinta gotas a la vez y el parabrisas se leia a agua hirviendo.
-  if (h.z > 0.14) return vec4(0.0);
+  /*
+    Una celda de cada cuatro, y antes era una de cada siete.
 
-  // cada celda recibe un impacto cada tantos segundos, con su desfase
-  float periodo = 9.0 + h.x * 26.0;
+    "Me gustaria que se note mas que esta lloviendo." El parabrisas estaba BIEN
+    MOJADO y eso no es lo mismo que estar lloviendo: un vidrio lleno de gotas
+    quietas se lee a vidrio sucio, o a auto recien lavado. Lo unico que dice
+    "llueve AHORA" es que caigan gotas nuevas y estallen.
+
+    La cuenta de cuantas se ven a la vez: sobre un parabrisas de 1,2 x 0,5 m con 70
+    celdas por metro hay unas 2900 celdas; con la reja vieja quedaban 410
+    habilitadas, y cada una estaba encendida 1,3 % del tiempo, o sea CINCO impactos
+    simultaneos en todo el parabrisas. Cinco gotitas de siete milimetros repartidas
+    en medio metro cuadrado no se ven. Ahora son unas veinte, que es lo que se ve
+    sin que el vidrio pase a hervir.
+  */
+  if (h.z > 0.26) return vec4(0.0);
+
+  // cada celda recibe un impacto cada tantos segundos, con su desfase. El periodo
+  // tambien se acorta: la lluvia arrecia.
+  float periodo = 4.5 + h.x * 12.0;
   float fase = fract((t + h.y * periodo) / periodo);
   // el impacto ocupa solo el principio del ciclo: el resto del tiempo no pasa nada
   float vida = 0.013;
@@ -466,7 +479,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   */
   float sesgo = 0.38 * vert;                      // cuanto los cruza el viento
   vec2 pv = vec2(p.x + p.y * sesgo, p.y);
-  float columnas = mix(6.0, 28.0, vert);
+  /*
+    Mas columnas en el parabrisas: de 6 por metro a 11.
+
+    Seis columnas por metro sobre un parabrisas de 1,2 m son siete hilos en todo el
+    vidrio, y encima atenuados al 35 % mas abajo: el agua practicamente no corria.
+    El hilo que baja es, despues del impacto, lo segundo que cuenta que la lluvia
+    esta pasando, porque es lo UNICO que se mueve en una escena donde el auto esta
+    parado.
+  */
+  float columnas = mix(11.0, 28.0, vert);
   float apuro = mix(0.7, 2.8, vert);              // la vertical escurre mas rapido
 
   vec4 hilo = topmost(runLayer(pv, columnas,        t * apuro, 3.0,  alto),
@@ -475,8 +497,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   if (vert > 0.5) {
     hilo = topmost(hilo, runLayer(pv, columnas * 2.3, t * apuro * 1.3, 211.0, alto));
   }
-  // el parabrisas casi no escurre: la gota se queda y cada tanto una arranca
-  hilo.zw *= mix(0.35, 1.0, vert);
+  // El parabrisas escurre menos que la ventanilla —esta inclinado 37 grados y la
+  // gota pesa poco contra el vidrio— pero no tan poco: sube de 0,35 a 0,62. En 0,35
+  // el hilo se insinuaba y se perdia contra la bruma de al lado.
+  hilo.zw *= mix(0.62, 1.0, vert);
   d = topmost(d, hilo);
 
   /*
