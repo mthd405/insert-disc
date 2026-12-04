@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ALBUMS, useStore } from '../state/store'
 
@@ -55,21 +55,47 @@ import { ALBUMS, useStore } from '../state/store'
   Los estados, en orden. Se escriben con `setState` directo y no con las acciones del
   store a propósito: las acciones disparan sonido, y precalentar no tiene que sonar.
 */
+/*
+  DOS PASOS, NO SIETE. Y la razón es el tiempo de carga.
+
+  Cuando esto eran siete estados encadenados, cada uno con su compilación, la carga
+  tardaba casi treinta segundos. No porque compilar sea lento en total, sino porque
+  compilar en SIETE TANDAS es mucho peor que en una: `compileAsync` le pide al driver
+  que enlace los programas en sus propios hilos y después espera a que todos estén
+  listos, así que siete tandas son siete esperas en serie, cada una con el peor
+  programa de la tanda marcando el ritmo. En una sola tanda el driver enlaza los
+  ciento treinta a la vez.
+
+  Y los estados intermedios no hacían falta para nada: lo que se precalienta son los
+  MATERIALES, no las poses. Alcanza con que todo esté montado al mismo tiempo, y el
+  store lo permite — nada impide tener la consola abierta, un disco en la mano y la
+  guantera abierta a la vez, aunque jugando nunca pase.
+
+  El segundo paso existe por un solo motivo: `openDrawer` guarda UN valor, así que la
+  guantera y la visera no pueden estar abiertas a la vez, y cada una tiene su propia
+  fila de cajas.
+*/
 const PASOS: Record<string, unknown>[] = [
-  // el apoyabrazos abierto, con un disco resaltado: el hover tiene su propia variante
-  { consoleOpen: true, hoverId: ALBUMS[0].id, luzConsola: true },
-  // un disco en la mano, caja cerrada: acá estaban los diecinueve programas
-  { consoleOpen: false, hoverId: null, view: 'inspect', inspectId: ALBUMS[0].id },
-  // la caja abierta: aparecen el disco, la bandeja y los papeles
-  { caseOpen: true },
-  // la contratapa
-  { caseFlipped: true },
-  // la guantera y la visera, que tienen sus propias filas de cajas
-  { view: 'cabin', inspectId: null, caseOpen: false, caseFlipped: false, openDrawer: 'glovebox' },
-  { openDrawer: 'visor' },
-  // el equipo encendido con un disco adentro: el display tiene material propio.
-  // `playing` queda en false para no arrancar el audio.
-  { openDrawer: null, loadedId: ALBUMS[0].id, power: true, playing: false, dome: true },
+  {
+    // el apoyabrazos abierto, con un disco resaltado (el hover tiene su variante)
+    consoleOpen: true,
+    hoverId: ALBUMS[0].id,
+    luzConsola: true,
+    // un disco en la mano, con la caja abierta: acá están los programas más caros
+    view: 'inspect',
+    inspectId: ALBUMS[0].id,
+    caseOpen: true,
+    // la guantera, con su propia fila
+    openDrawer: 'glovebox',
+    // el equipo encendido con un disco adentro: el display tiene material propio.
+    // `playing` queda en false para no arrancar el audio.
+    loadedId: ALBUMS[0].id,
+    power: true,
+    playing: false,
+    dome: true,
+  },
+  // la visera, que no puede estar abierta al mismo tiempo que la guantera
+  { openDrawer: 'visor', caseFlipped: true },
 ]
 
 /** el estado al que se vuelve cuando termina */
@@ -95,7 +121,43 @@ const SALTEAR =
 /** candado de pagina: el precalentado corre una sola vez, no una por montaje */
 let corriendo = false
 
+/**
+ * Cortar el precalentado por las malas.
+ *
+ * Lo llama el perro guardian de la pantalla de carga cuando decide que ya espero
+ * suficiente. Importa que exista y no sea solo "dejar de esperar": mientras compila,
+ * el precalentado tiene casi todas las mallas APAGADAS —compila de a diez— asi que si
+ * la escena se muestra en ese momento sin avisarle, lo que se ve es negro. Con esto
+ * el bucle se entera, enciende todo y se va.
+ */
+let abortado = false
+
+export function abortarPrecalentado() {
+  abortado = true
+}
+
 export function Precalentar({ onListo }: { onListo?: (paso: number, total: number) => void }) {
+  /*
+    EL AVISO VA EN UNA REF, Y ESTO NO ES UN DETALLE: ES EL BUG QUE DEJABA LA CARGA
+    COLGADA PARA SIEMPRE.
+
+    `onListo` llega como una función escrita en el JSX de Scene, así que es una
+    función NUEVA en cada render. Si está en las dependencias del efecto, el efecto se
+    vuelve a correr cada vez que Scene se redibuja — y el precalentado arranca de
+    cero.
+
+    Y Scene se redibuja por culpa del propio precalentado: al llevar la escena al
+    estado "disco puesto" cambia `loadedId` y `power`, que son dos cosas a las que
+    `useAudio` está suscrito allá arriba en App. App se redibuja, Scene con ella,
+    nueva función, efecto de nuevo, precalentado de cero. Un bucle perfecto: el
+    progreso subía, volvía a bajar y la carga no terminaba nunca.
+
+    Con la función guardada en una ref, el efecto depende solo del renderer, la escena
+    y la cámara, que no cambian. Corre una vez y termina.
+  */
+  const avisar = useRef(onListo)
+  avisar.current = onListo
+
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
@@ -134,7 +196,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       la escena.
     */
     if (SALTEAR) {
-      onListo?.(PASOS.length, PASOS.length)
+      avisar.current?.(PASOS.length, PASOS.length)
       return
     }
 
@@ -187,60 +249,81 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         pedir(paso)
       })
 
-    const demora = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+    /*
+      POR LOTES, Y ESTE ES EL CORAZON DEL ASUNTO.
+
+      Compilar los shaders que esta escena necesita cuesta lo que cuesta: son unos
+      ciento treinta programas, cada uno con clearcoat, tres luces de area, lightmap y
+      el parche triplanar encima, y entre compilar y enlazar se van entre diez y
+      veinte segundos. Eso no se puede evitar — se paga al cargar o se paga en forma
+      de tirones la primera vez que tocas cada cosa, y el documento eligio al cargar.
+
+      Lo que SI se puede evitar es pagarlo de una sola vez. `gl.compile()` sobre la
+      escena entera es un bloque sincronico de quince segundos: el navegador no pinta,
+      el logo no se llena, y lo unico que ve el que esta del otro lado es una pantalla
+      congelada. Santi lo vio y lo llamo por su nombre: "se me trabo en la carga". No
+      estaba trabado, estaba compilando — pero si no se nota la diferencia, es lo
+      mismo.
+
+      Entonces se compila de a lotes. `compile()` recorre solo lo visible, asi que
+      alcanza con apagar todo, encender un punado de mallas, compilar ese punado y
+      pasar al siguiente, dejando un cuadro libre en el medio para que el navegador
+      pinte. El total es el mismo; la diferencia es que el logo se llena de verdad y
+      la pagina sigue viva.
+    */
+    const compilarPorLotes = async (desde: number, hasta: number) => {
+      const mallas: THREE.Object3D[] = []
+      const apagadas: THREE.Object3D[] = []
+      scene.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return
+        mallas.push(o)
+        // Lo que esta apagado tambien hay que compilarlo: lo mas caro de todo es el
+        // disco suelto que se lleva hasta la radio, y vive apagado hasta que lo sacas.
+        if (!o.visible) apagadas.push(o)
+      })
+
+      const LOTE = 10
+      try {
+        for (let i = 0; i < mallas.length; i += LOTE) {
+          if (!vivo || abortado) return
+          for (const m of mallas) m.visible = false
+          for (let k = i; k < Math.min(i + LOTE, mallas.length); k++) mallas[k].visible = true
+          gl.compile(scene, camera)
+          // un cuadro libre: es lo que le permite al navegador pintar el logo
+          await esperar(1)
+          avisar.current?.(
+            Math.round((desde + ((i + LOTE) / mallas.length) * (hasta - desde)) * 100),
+            100,
+          )
+        }
+      } finally {
+        /*
+          Pase lo que pase, la visibilidad vuelve a donde estaba. Va en un `finally`
+          y no al final del bucle porque hay tres formas de salir de acá —terminar,
+          que desmonten el componente, y que el perro guardian corte— y en dos de
+          ellas el bucle no llega al final. Dejar la escena con nueve de cada diez
+          mallas apagadas es dejarla negra.
+        */
+        for (const m of mallas) m.visible = true
+        for (const m of apagadas) m.visible = false
+      }
+    }
 
     const correr = async () => {
       for (let i = 0; i < PASOS.length; i++) {
         if (!vivo) return
         useStore.setState(PASOS[i] as never)
+        // un aviso apenas se aplica el estado: el perro guardian de la pantalla de
+        // carga mira si el progreso AVANZA, y montar el estado ya es avanzar
+        avisar.current?.(Math.round((i / PASOS.length) * 100) + 1, 100)
         await esperar(3)
-        if (!vivo) return
-
-        /*
-          Todo visible mientras se compila. `compile()` recorre con traverseVisible,
-          así que lo que esté apagado no compila nada — y justamente lo que más
-          cuesta, el disco suelto que se lleva hasta la radio, vive apagado hasta que
-          lo sacás de la caja.
-        */
-        const ocultos: THREE.Object3D[] = []
-        scene.traverse((o) => {
-          if (!o.visible) {
-            o.visible = true
-            ocultos.push(o)
-          }
-        })
-        /*
-          compileAsync y no compile.
-
-          Los dos crean los mismos programas; la diferencia es que el asincrónico usa
-          KHR_parallel_shader_compile, que deja que el driver enlace los programas en
-          sus propios hilos en vez de bloquear el nuestro. Con ciento diez programas
-          a unas decenas de milisegundos cada uno, eso es la diferencia entre una
-          pantalla congelada varios segundos y una carga que avanza.
-        */
-        /*
-          Con tope de tiempo.
-
-          `compileAsync` espera a que el driver termine de enlazar, y eso es lo
-          correcto — pero si por lo que sea no termina, la carga se queda esperando
-          para siempre y lo único que ve el usuario es un logo a medio llenar. Pasa
-          de verdad: un navegador con la pestaña en segundo plano limita los
-          temporizadores a uno por segundo, y el sondeo interno de three se vuelve
-          lentísimo.
-
-          Cuatro segundos por paso es de sobra cuando la ventana está a la vista. Si
-          se vence, se sigue igual: el programa termina de compilar solo, y lo peor
-          que puede pasar es que una transición tenga un tirón. Es muchísimo mejor
-          que una carga que no termina nunca.
-        */
-        await Promise.race([gl.compileAsync(scene, camera), demora(4000)])
-        for (const o of ocultos) o.visible = false
-        if (!vivo) return
-        onListo?.(i + 1, PASOS.length)
+        if (!vivo || abortado) return
+        await compilarPorLotes(i / PASOS.length, (i + 1) / PASOS.length)
+        if (!vivo || abortado) return
       }
       useStore.setState(LIMPIO as never)
       completo = true
-      onListo?.(PASOS.length, PASOS.length)
+      avisar.current?.(100, 100)
     }
 
     void correr()
@@ -255,7 +338,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       */
       useStore.setState(LIMPIO as never)
     }
-  }, [gl, scene, camera, onListo])
+  }, [gl, scene, camera])
 
   return null
 }

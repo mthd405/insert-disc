@@ -32,6 +32,51 @@ lado: el tirón de las transiciones no era "está pesado", eran dos cuadros conc
 mismo modelo, la misma cámara y las mismas luces. Sin eso, con Santi afuera, todo
 juicio sobre "se ve mejor" habría sido mío contra mí mismo.
 
+### El bug que Santi encontró probándolo: la carga se colgaba
+
+"SE ME TRABO EL LOCALHOST EN LA CARGA, NO ME CARGA". Eran dos cosas distintas, una
+encima de la otra.
+
+**La primera: el precalentado se reiniciaba solo, en bucle.** `onListo` llegaba como
+una función escrita en el JSX de `Scene`, o sea una función NUEVA en cada render, y
+estaba en las dependencias del efecto. Entonces cada vez que Scene se redibujaba, el
+precalentado arrancaba de cero.
+
+Y Scene se redibujaba POR CULPA DEL PROPIO PRECALENTADO: al llevar la escena al estado
+"disco puesto" cambian `loadedId` y `power`, que son dos cosas a las que `useAudio`
+está suscrito allá arriba en `App`. App se redibuja, Scene con ella, función nueva,
+efecto otra vez, precalentado de cero. Un bucle perfecto — el progreso subía, volvía a
+bajar, y la carga no terminaba nunca. La función se guarda en una ref y el efecto
+depende solo del renderer, la escena y la cámara.
+
+**La segunda: compilar ciento treinta shaders de una sola vez es un bloque sincrónico
+de quince segundos.** El navegador no pinta, el logo no se llena, y lo único que se ve
+es una pantalla congelada. No estaba trabado, estaba compilando — pero si no se nota
+la diferencia, es lo mismo.
+
+Ese costo no se puede evitar: se paga al cargar o se paga en tirones la primera vez
+que tocás cada cosa, y el documento eligió al cargar. Lo que sí se puede evitar es
+pagarlo de un saque. Ahora compila **de a lotes de diez mallas**, con un cuadro libre
+entre lote y lote para que el navegador pinte. `compile()` recorre solo lo visible,
+así que alcanza con apagar todo y encender un puñado por vez. El total es el mismo; la
+diferencia es que el logo se llena de verdad y la página sigue viva.
+
+De paso, los siete estados encadenados se juntaron en **dos**. Lo que se precalienta
+son los MATERIALES, no las poses: alcanza con que todo esté montado al mismo tiempo, y
+el store lo permite. El segundo paso existe por un solo motivo — `openDrawer` guarda
+UN valor, así que la guantera y la visera no pueden estar abiertas a la vez.
+
+**Medido después del arreglo: listo en 7,9 segundos**, contra los quince o más de
+antes, y el logo avanzando todo el tiempo.
+
+**Y un perro guardián**, porque la lección no es "ya está arreglado": una pantalla de
+carga que depende de que todo salga bien es una pantalla que algún día se va a quedar
+puesta. Mira si el progreso SE DETUVO, no cuánto tardó en total —un tope fijo cortaría
+una carga sana en una máquina lenta— y si pasan doce segundos sin que se mueva, corta
+el precalentado y entra igual. El corte avisa, porque mientras compila hay nueve de
+cada diez mallas apagadas: mostrar la escena en ese momento sin avisarle sería mostrar
+una pantalla negra.
+
 ### El pulido: las tres luces de área apuntaban hacia afuera del auto
 
 Lo encontré después de cerrar los diez bloques, mirando por qué la cara del tablero

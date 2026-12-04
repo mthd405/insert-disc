@@ -1,5 +1,6 @@
 import { useProgress } from '@react-three/drei'
 import { useEffect, useRef, useState } from 'react'
+import { abortarPrecalentado } from '../scene/Precalentar'
 import { useStore } from '../state/store'
 
 /**
@@ -73,6 +74,44 @@ export function Cargando() {
     raf = requestAnimationFrame(paso)
     return () => cancelAnimationFrame(raf)
   }, [objetivo])
+
+  /*
+    LA RED DE SEGURIDAD: la carga nunca se queda colgada.
+
+    Ya hubo un bug que la dejó así —el precalentado se reiniciaba solo en bucle, ver
+    `Precalentar.tsx`— y aunque ese está arreglado, la lección es otra: una pantalla
+    de carga que depende de que TODO salga bien es una pantalla que algún día se va a
+    quedar puesta, y del otro lado hay alguien mirando un logo a medio llenar sin
+    saber si esperar o recargar.
+
+    Veinte segundos desde que el componente existe. Si para entonces no terminó, se
+    entra igual. Lo que se pierde es que alguna transición tenga un tirón la primera
+    vez; lo que se gana es que la escena SIEMPRE abra.
+  */
+  const start = useStore((s) => s.start)
+  useEffect(() => {
+    if (started) return
+    /*
+      El perro guardián mira si el progreso SE DETUVO, no cuánto tardó en total.
+
+      Un tope de tiempo fijo es lo primero que uno escribe y está mal: la carga tarda
+      lo que tarde la máquina —compilar ciento treinta shaders en una vieja puede ser
+      el doble que en una nueva— así que cualquier número que uno elija va a cortar
+      una carga sana en algún lado. Lo que de verdad distingue "lento" de "colgado" es
+      si avanza.
+
+      Doce segundos sin moverse un pelo y se entra igual, cortando el precalentado
+      por las malas para que no deje la escena a medio apagar. Lo que se pierde es que
+      alguna transición tenga un tirón la primera vez; lo que se gana es que la escena
+      SIEMPRE abra. Ya hubo un bug que la dejó colgada para siempre y del otro lado
+      hay alguien mirando un logo a medio llenar sin saber si esperar o recargar.
+    */
+    const t = setTimeout(() => {
+      abortarPrecalentado()
+      start()
+    }, 12000)
+    return () => clearTimeout(t)
+  }, [started, start, objetivo])
 
   const [montado, setMontado] = useState(true)
   /*
