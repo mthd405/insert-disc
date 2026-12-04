@@ -116,10 +116,22 @@ proporción 2,3, o sea que es un desplegable o las dos caras juntas en una pasad
 escáner, no una contratapa. Las dibuja el generador con los colores de la tapa de
 verdad.
 
-**Las rayas claras de la periferia.** Las localicé —están en la zona `puerta` del
-modelo— pero NO son polígonos rotos: medí los 7.497 triángulos de esa zona buscando
-agujas (muy largas y de área ridícula) y hay cero. Lo más probable es que sean brillos
-especulares sobre una arista larga y fina del panel. Queda abierto.
+**Las rayas claras de la periferia.** Queda abierto, pero mucho más acorralado. Lo
+que sé:
+
+- Están en la zona `puerta` del modelo. Apagando esa zona desaparecen.
+- No son la lluvia. Apagando las líneas de lluvia siguen ahí.
+- **Son geometría, no un brillo.** Pintando la zona de fucsia plano (`?zona=zona_puertas`)
+  la raya sigue, fucsia: es una púa finísima que sale del panel de la puerta y termina
+  en punta.
+- Y sin embargo NO son triángulos degenerados. Medí los 12.217 triángulos del interior
+  por relación `largo² / (2·área)`: los peores de la puerta son de 59 cm con relación
+  180. Saqué los 68 que pasan de 25 cm y relación 40 —el 0,56 % del total— y la raya
+  **sigue exactamente igual**.
+
+O sea que es una tira de geometría legítima del modelo (un junquillo, el marco de la
+ventanilla) que desde esta cámara cruza el cuadro de punta a punta. Arreglarla es
+tocar el modelo en Blender, no la escena, y prefiero no hacerlo a ciegas.
 
 **El bloque C1 de `docs/05-correcciones.md`** sigue sin hacerse: el tile de gotas con
 Geometry Nodes en Blender. El criterio medible del bloque (la mayoría de las gotas
