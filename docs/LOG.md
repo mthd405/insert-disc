@@ -2,6 +2,61 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque C · lluvia (y el techo, que era otra cosa)
+
+Capturas: `capturas/C0-cabina-raw.jpg` (sin post, para ver la geometría) y
+`capturas/C1-lluvia-y-techo.jpg`.
+
+**El auto parecía descapotable por dos motivos encadenados, ninguno era lluvia.**
+
+Primero: el techo del modelo tiene buena parte de sus normales mirando hacia AFUERA,
+como corresponde a un modelo pensado para verse por fuera. Desde el asiento uno mira
+la cara de atrás de esa chapa y el descarte de caras traseras la saca. Se arregla con
+doble cara, pero SOLO en el techo: puesto en todo el interior aparecen caras que el
+descarte estaba sacando con razón —la cara interna de la chapa de la puerta, el
+respaldo— y se plantan entre vos y la ventanilla como paneles negros.
+
+Segundo, y es el que costó: **el ojo está 19 cm por detrás del borde trasero del
+techo del modelo.** O sea que mirando hacia arriba uno sale del auto por la nuca. Le
+agregué una chapa, y la primera versión horizontal no tapó nada. El motivo vale la
+pena anotarlo porque es fácil volver a caer: la cámara mira 10° hacia abajo, así que
+el borde de arriba del cuadro está apenas 9° por encima del horizonte, y una chapa
+horizontal a 24 cm sobre los ojos recién empieza a tapar a 8,6°: ocupaba media franja
+de grado en el borde del cuadro. Lo que tapa es el BORDE DELANTERO, y para que tape
+hay que bajarlo. Inclinada, de 0,99 atrás a 0,86 adelante, la línea ojo-borde cae en
+3,4° y corta todo lo que sube más. Que es exactamente lo que hace el techo de un auto.
+
+**C1. Los trazos que caen.** Medían de 26 a 68 cm. Una gota de lluvia cae a unos
+8 m/s y una cámara de cine la registra con 1/48 de segundo, así que el rastro real
+mide unos 17 cm: ahora van de 9 a 25 cm, y la opacidad baja de 0,32 a 0,14.
+
+**C2. Las gotas corrían hacia arriba.** El error era sutil de leer: `p.y` sale de la
+UV del plano, que crece hacia arriba, así que una cabeza que avanza con el tiempo
+sube. Un `1.0 -` lo da vuelta.
+
+**C3. Impactos.** Cada tanto cae una gota nueva y estalla: corona que se abre y se
+apaga, más cuatro satélites. Es lo que dice "llueve AHORA" y no "hay un vidrio
+sucio". La primera versión tenía los radios en unidades de celda con celdas de 9 cm,
+así que las coronas medían hasta 6 cm y el parabrisas se veía a agua hirviendo.
+
+**C4. Las ventanillas escurren distinto.** El pase necesitaba saber qué vidrio está
+mirando, y lo saca de la propia normal: un vidrio vertical tiene la normal horizontal
+y uno acostado la tiene apuntando al cielo, así que `1 - abs(n.y)` lo dice solo. Eso
+viaja en el canal R de la máscara, junto con la presencia de vidrio. Con eso, en la
+ventanilla hay el triple de hilos, bajan 2,6 veces más rápido y el viento los cruza
+en diagonal.
+
+Y de paso: cada plano de vidrio trae ahora **sus UV ya en metros**. El pase de máscara
+usa un solo material para todos los vidrios, así que el tamaño no podía ser un
+uniform: el parabrisas y las ventanillas compartían medidas aunque midan cosas
+distintas.
+
+**El escalonado de gotas, rehecho.** Iba de 210 a 15 celdas por metro y los dos
+extremos estaban mal por razones opuestas: las finas daban gotas de medio milímetro,
+que a esta escala es un tercio de píxel —no eran gotas, eran ruido—, y las gruesas
+daban radios de hasta dos centímetros, que no es una gota, es un charco. Ahora va de
+120 a 34, o sea de 0,6 a 4,4 mm de radio.
+
 ### Bloque B · vidrios, techo y espejo
 
 Captura: `capturas/B1-vidrios-ajustados.jpg`.

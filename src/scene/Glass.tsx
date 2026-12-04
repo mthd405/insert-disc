@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { markAsGlass } from './RainMask'
@@ -33,9 +33,15 @@ import { markAsGlass } from './RainMask'
   1.45, asi que tambien se pasaba por los costados.
 */
 const WINDSHIELD = {
-  width: 1.41,
-  height: 0.215,
-  pos: [0, 0.716, -0.354] as [number, number, number],
+  /*
+    Un poco mas grande que la abertura, a proposito y sin riesgo: la mascara compara
+    profundidades, asi que todo lo que este DELANTE del vidrio —el pilar A, el
+    cabezal, el espejo— queda seco solo. Lo que no se puede es quedarse corto, porque
+    entonces hay un pedazo de calle que se ve sin agua y el vidrio deja de existir.
+  */
+  width: 1.55,
+  height: 0.30,
+  pos: [0, 0.748, -0.330] as [number, number, number],
   tilt: 0.651, // 37.3 grados respecto de la vertical
 }
 
@@ -44,6 +50,30 @@ const VENTANILLA = { x: 0.7, y: 0.845, z: 0.08, largo: 0.78, alto: 0.19 }
 /** `?vidrio=1` pinta los vidrios de fucsia opaco, para verificar que calcen. */
 const DEBUG_VIDRIO =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('vidrio')
+
+/**
+ * Un plano de vidrio con las UV YA EN METROS.
+ *
+ * El pase de mascara usa un solo material para todos los vidrios, asi que no puede
+ * recibir el tamano de cada uno como uniform. La solucion es que el tamano viaje
+ * adentro de la malla: se escalan las UV por el ancho y el alto reales y del otro
+ * lado la coordenada de superficie sale en metros sin hacer nada.
+ *
+ * Y se centran en cero. Que la coordenada arranque en el medio del vidrio y no en
+ * una esquina importa para los hilos que bajan: si arrancara en una esquina, al
+ * cambiar el tamano del vidrio se correrian todos.
+ */
+function useVidrio(w: number, h: number) {
+  return useMemo(() => {
+    const g = new THREE.PlaneGeometry(w, h)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (uv.getX(i) - 0.5) * w, (uv.getY(i) - 0.5) * h)
+    }
+    uv.needsUpdate = true
+    return g
+  }, [w, h])
+}
 
 function GlassMaterial({ opacity = 0.05 }: { opacity?: number }) {
   if (DEBUG_VIDRIO) return <meshBasicMaterial color="#ff00aa" side={THREE.DoubleSide} />
@@ -131,16 +161,18 @@ function Wipers() {
 }
 
 export function Glass() {
+  const geoParabrisas = useVidrio(WINDSHIELD.width, WINDSHIELD.height)
+  const geoVentanilla = useVidrio(VENTANILLA.largo, VENTANILLA.alto)
   return (
     <group>
       {/* parabrisas */}
       <mesh
         ref={markAsGlass}
+        geometry={geoParabrisas}
         position={WINDSHIELD.pos}
         rotation={[WINDSHIELD.tilt, 0, 0]}
         renderOrder={10}
       >
-        <planeGeometry args={[WINDSHIELD.width, WINDSHIELD.height]} />
         <GlassMaterial />
       </mesh>
 
@@ -155,11 +187,11 @@ export function Glass() {
         <mesh
           key={s}
           ref={markAsGlass}
+          geometry={geoVentanilla}
           position={[s * VENTANILLA.x, VENTANILLA.y, VENTANILLA.z]}
           rotation={[0, s * Math.PI * 0.5, 0]}
           renderOrder={10}
         >
-          <planeGeometry args={[VENTANILLA.largo, VENTANILLA.alto]} />
           <GlassMaterial opacity={0.065} />
         </mesh>
       ))}
@@ -175,7 +207,55 @@ export function Glass() {
         <meshStandardMaterial color="#060708" roughness={0.36} metalness={0.6} />
       </mesh>
 
+      <ChapaDelTecho />
       <Wipers />
     </group>
   )
 }
+
+/**
+ * La chapa del techo.
+ *
+ * Va POR ENCIMA del tapizado del modelo, no en su lugar. El tapizado existe y se ve;
+ * lo que pasa es que entre su borde y el cabezal del parabrisas queda una ranura por
+ * donde se cuelan las luces de la calle, y eso es lo que hacia que el auto se leyera
+ * a descapotable. Poniendo una chapa a 1,02 m —por encima del punto mas alto del
+ * tapizado, que esta en 0,952— no se tapa nada que se viera antes: solo se cierra lo
+ * que se filtraba.
+ *
+ * Negra y mate. El techo de una cabina de noche es la zona mas oscura del cuadro: no
+ * le llega luz de ningun lado, y cualquier brillo ahi arriba delata el truco.
+ */
+function ChapaDelTecho() {
+  return (
+    <group>
+      {/*
+        Una chapa INCLINADA, de la nuca al cabezal.
+
+        La primera version era horizontal y no tapaba nada, y el motivo vale la pena
+        anotarlo porque es facil volver a caer: la camara mira 10 grados hacia abajo,
+        asi que el borde de arriba del cuadro esta apenas 9 grados por encima del
+        horizonte. Una chapa horizontal a 24 cm sobre los ojos empieza a tapar recien
+        a 8.6 grados, o sea que ocupaba una tira de medio grado en el borde del cuadro
+        y por debajo de ella se colaba toda la calle.
+
+        Lo que tapa de verdad es el BORDE DELANTERO, y para que tape hay que bajarlo:
+        con el borde a 86 cm y a 1,30 m de los ojos, la linea ojo-borde cae en 3,4
+        grados, y todo lo que sube mas que eso se corta ahi. Que es exactamente lo que
+        hace el techo de un auto.
+
+        Va de 0,86 adelante a 0,99 atras, siempre por encima del tapizado del modelo
+        (que llega a 0,95), asi que no tapa nada que antes se viera.
+      */}
+      <mesh position={[0, 0.925, 0.48]} rotation={[Math.PI / 2 - 0.079, 0, 0]}>
+        <planeGeometry args={[1.9, 1.65]} />
+        {DEBUG_VIDRIO ? (
+          <meshBasicMaterial color="#00ff55" side={THREE.DoubleSide} />
+        ) : (
+          <meshStandardMaterial color="#040406" roughness={0.98} side={THREE.DoubleSide} />
+        )}
+      </mesh>
+    </group>
+  )
+}
+

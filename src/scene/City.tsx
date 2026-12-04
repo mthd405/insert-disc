@@ -522,6 +522,32 @@ export function City() {
         Los colores son los que ya tenia la escena. Nada de rosa ni de cian.
       */}
       <CartelCerca position={[2.35, 1.95, -3.2]} size={[0.5, 2.3]} color={[7.5, 0.8, 1.0]} />
+      {/*
+        Y uno DE FRENTE, a diez metros, puesto donde cae la franja que se ve por el
+        parabrisas.
+
+        El parabrisas de este auto es una ranura: desde el asiento se ve un cono de
+        unos siete grados, de cuatro a once grados por encima del horizonte. A diez
+        metros eso es una banda entre 1,5 y 2,7 m de altura, y ahi no habia nada
+        encendido: la calle de enfrente estaba oscura justo en el unico lugar donde
+        se la ve. Por eso las gotas no tenian de donde sacar su punto de luz, por mas
+        que se les subiera el especular: una gota sobre fondo negro es negra.
+
+        Mira a la camara (sin rotar) porque es un cartel colgado cruzando la calle,
+        de los que se ven de frente, no uno pegado a una pared de costado.
+      */}
+      <CartelCerca
+        position={[1.15, 2.15, -10.2]}
+        size={[2.1, 0.75]}
+        color={[7.0, 1.9, 0.5]}
+        rotY={0}
+      />
+      <CartelCerca
+        position={[-2.3, 1.95, -13.5]}
+        size={[1.5, 0.6]}
+        color={[6.2, 0.7, 0.9]}
+        rotY={0}
+      />
       <CartelCerca
         position={[-2.6, 2.35, -5.6]}
         size={[0.46, 1.9]}

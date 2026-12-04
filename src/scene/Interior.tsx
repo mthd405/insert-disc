@@ -28,6 +28,23 @@ const HIDDEN = new Set(['zona_asientos'])
  */
 const LIGHTMAP_INTENSITY = 0.55
 
+/*
+  El TECHO va a doble cara. Los demas, no.
+
+  Esto es lo que hacia que el auto pareciera descapotable, y no habia gotas de mas ni
+  techo de menos: el techo esta, pero con buena parte de sus normales mirando hacia
+  AFUERA, como corresponde a un modelo pensado para verse por fuera. Desde el asiento
+  uno mira la cara de atras de esa chapa, y la cara de atras no se dibuja: el
+  descarte de caras traseras la saca, y por el agujero se ve la ciudad.
+
+  Por que SOLO el techo: puesto en todo el interior aparecen caras que el descarte
+  estaba sacando con razon —la cara interna de la chapa de la puerta, el respaldo del
+  asiento— y se plantan entre vos y la ventanilla como paneles negros. El descarte de
+  caras traseras no es un error que haya que apagar; es lo que mantiene el interior
+  limpio. El techo es la excepcion porque ahi la normal esta al reves.
+*/
+const DOBLE = THREE.DoubleSide
+
 function useMaterials() {
   return useMemo(() => {
     const s = surfaces()
@@ -68,6 +85,7 @@ function useMaterials() {
 
     /** tela jaspeada: techo */
     const tela = new THREE.MeshStandardMaterial({
+      side: DOBLE,
       color: '#0b0b0f',
       // el techo si es mate: es tela. Pero no 0.98, que es papel secante
       roughness: 0.9,

@@ -326,7 +326,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   vec4 m = texture2D(uMask, uv);
   float sceneDist = linearDepth(depth);
   float beyond = smoothstep(0.03, 0.30, sceneDist - m.g);
-  float outside = m.r * beyond;
+  /*
+    R lleva dos cosas: presencia de vidrio y verticalidad, codificadas como
+    0.5 + 0.5*vertical. Por eso la presencia se lee con un umbral y no con el valor.
+  */
+  float hayVidrio = step(0.25, m.r);
+  float vert = clamp((m.r - 0.5) * 2.0, 0.0, 1.0);
+  float outside = hayVidrio * beyond;
 
   if (outside < 0.004 || uIntensity < 0.01) {
     outputColor = inputColor;
@@ -357,18 +363,53 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     Las finas llevan mucho relleno (el vidrio está cubierto de gotitas) y las gruesas
     muy poco (una gota gorda cada tanto).
   */
-  vec4 d = vec4(0.0);
-  d = topmost(d, dropLayer(p, 210.0,  3.3, 0.05, 0.13, 0.95, 0.9));
-  d = topmost(d, dropLayer(p, 150.0,  7.1, 0.06, 0.15, 0.93, 0.35));
-  d = topmost(d, dropLayer(p, 112.0, 11.3, 0.07, 0.17, 0.90, 0.0));
-  d = topmost(d, dropLayer(p,  80.0, 27.9, 0.08, 0.20, 0.78, 0.7));
-  d = topmost(d, dropLayer(p,  55.0, 43.1, 0.09, 0.22, 0.60, 1.9));
-  d = topmost(d, dropLayer(p,  36.0, 61.7, 0.10, 0.26, 0.42, 2.8));
-  d = topmost(d, dropLayer(p,  23.0, 83.3, 0.11, 0.28, 0.24, 4.1));
-  d = topmost(d, dropLayer(p,  15.0, 97.7, 0.12, 0.30, 0.11, 5.3));
+  /*
+    El escalonado de capas, rehecho.
 
-  d = topmost(d, runLayer(p,  9.0, t, 3.0, alto));
-  d = topmost(d, runLayer(p, 14.0, t, 71.0, alto));
+    El anterior iba de 210 a 15 celdas por metro, y los dos extremos estaban mal por
+    razones opuestas. Las finas daban gotas de medio milimetro: con el parabrisas
+    ocupando unos 160 px de alto en pantalla, medio milimetro es un tercio de pixel,
+    o sea que no eran gotas, eran ruido. Y las gruesas, a 15 celdas por metro, daban
+    radios de hasta dos centimetros: eso no es una gota, es un charco.
+
+    Ahora el rango va de 120 a 34, que en milimetros es de 0.6 a 4.4 de radio. El
+    extremo fino sigue por debajo de un pixel, a proposito: esa capa no esta para
+    verse gota por gota sino para que el vidrio nunca quede liso. Las del medio son
+    las que se leen, y son las que mas relleno llevan, porque es lo que pide la
+    referencia: muchas, chicas y nitidas.
+  */
+  vec4 d = vec4(0.0);
+  d = topmost(d, dropLayer(p, 120.0,  3.3, 0.06, 0.15, 0.96, 0.9));
+  d = topmost(d, dropLayer(p,  94.0,  7.1, 0.07, 0.17, 0.94, 0.35));
+  d = topmost(d, dropLayer(p,  76.0, 11.3, 0.08, 0.19, 0.90, 0.0));
+  d = topmost(d, dropLayer(p,  61.0, 27.9, 0.09, 0.21, 0.80, 0.7));
+  d = topmost(d, dropLayer(p,  49.0, 43.1, 0.10, 0.23, 0.62, 1.9));
+  d = topmost(d, dropLayer(p,  41.0, 61.7, 0.11, 0.25, 0.44, 2.8));
+  d = topmost(d, dropLayer(p,  34.0, 83.3, 0.12, 0.27, 0.26, 4.1));
+
+  /*
+    El agua que corre, distinta en cada vidrio.
+
+    En el parabrisas, inclinado 37 grados, la gota pesa poco contra el vidrio: se
+    queda pegada y cada tanto una arranca. Dos columnas por cada diez centimetros
+    alcanzan.
+
+    En las ventanillas, verticales, pasa otra cosa: el agua no se sostiene, escurre
+    enseguida. Son muchos mas hilos, mas rapidos, y el viento los cruza en diagonal
+    en vez de dejarlos caer derecho. Eso ultimo se consigue inclinando la coordenada
+    antes de calcular las columnas: un corte oblicuo de la misma grilla.
+  */
+  float sesgo = 0.33 * vert;                      // cuanto los cruza el viento
+  vec2 pv = vec2(p.x + p.y * sesgo, p.y);
+  float columnas = mix(9.0, 26.0, vert);
+  float apuro = mix(1.0, 2.6, vert);              // la vertical escurre mas rapido
+
+  d = topmost(d, runLayer(pv, columnas,        t * apuro, 3.0,  alto));
+  d = topmost(d, runLayer(pv, columnas * 1.55, t * apuro, 71.0, alto));
+  // y en la ventanilla, un tercer juego de hilos todavia mas finos y seguidos
+  if (vert > 0.5) {
+    d = topmost(d, runLayer(pv, columnas * 2.3, t * apuro * 1.3, 211.0, alto));
+  }
 
   // los impactos, en dos densidades: unos pocos grandes y mas chicos seguidos
   d = topmost(d, splashLayer(p, 70.0, t, 5.0));
@@ -447,7 +488,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   */
   float behind = dot(wet, vec3(0.2126, 0.7152, 0.0722));
   col *= 1.0 + mask * 0.4;
-  col += d.w * mask * (0.035 + behind * 1.5) * vec3(1.0, 0.97, 0.92);
+  // El piso sube de 0.035 a 0.055 y el peso del fondo de 1.5 a 2.3. En la
+  // referencia cada gota tiene SU punto de luz, y eso pasa porque atras hay un
+  // cartel encendido: donde el fondo da, la gota tiene que encenderse fuerte.
+  col += d.w * mask * (0.055 + behind * 2.3) * vec3(1.0, 0.97, 0.92);
 
   /*
     El menisco: solo el filo claro.
@@ -461,7 +505,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     como agua, se lee como mugre pegada al vidrio.
   */
   float rim = d.z * (1.0 - d.z) * 4.0 * uIntensity;
-  col += rim * 0.07 * vec3(0.82, 0.9, 1.0);
+  col += rim * 0.105 * vec3(0.82, 0.9, 1.0);
 
   // el agua tira a frío y come un poco de saturación
   col = mix(col, col * vec3(0.93, 0.97, 1.06), 0.3);

@@ -44,13 +44,31 @@ export const GLASS_LAYER = 2
 const maskVert = /* glsl */ `
 varying float vDist;
 varying vec2 vSurf;
-uniform vec2 uSize;
+varying float vVertical;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDist = -mv.z;               // distancia a la cámara, en metros
-  // Coordenada SOBRE EL VIDRIO, en metros. Es lo que permite que las gotas estén
-  // pegadas al parabrisas y no a la pantalla: ver el comentario de abajo.
-  vSurf = uv * uSize;
+  /*
+    Coordenada SOBRE EL VIDRIO, en metros. Viene ya en metros desde la UV: cada
+    plano de vidrio trae sus UV escaladas a su tamano real (ver planoDeVidrio en
+    Glass.tsx). Antes el tamano era un uniform, y eso no podia funcionar: el pase
+    usa UN material para todos los vidrios, asi que el parabrisas y las ventanillas
+    compartian medidas aunque midan cosas distintas.
+  */
+  vSurf = uv;
+
+  /*
+    Cuan VERTICAL es este vidrio, sacado de su propia normal en el mundo.
+
+    Hace falta porque el agua no se comporta igual en los dos: en un parabrisas
+    inclinado la gota se queda pegada y solo de a ratos arranca a bajar; en una
+    ventanilla vertical escurre enseguida, en hilos largos que el viento cruza en
+    diagonal. Un vidrio vertical tiene la normal horizontal (n.y = 0) y uno acostado
+    la tiene apuntando al cielo, asi que 1 - abs(n.y) lo dice solo, sin tener que
+    marcar cada malla a mano.
+  */
+  vec3 nw = normalize(mat3(modelMatrix) * normal);
+  vVertical = 1.0 - abs(nw.y);
   gl_Position = projectionMatrix * mv;
 }
 `
@@ -58,8 +76,16 @@ void main() {
 const maskFrag = /* glsl */ `
 varying float vDist;
 varying vec2 vSurf;
+varying float vVertical;
 void main() {
-  gl_FragColor = vec4(1.0, vDist, vSurf.x, vSurf.y);
+  /*
+    R lleva dos cosas a la vez: que hay vidrio, y cuan vertical es. Por eso va de
+    0.5 a 1.0 y nunca vale poco: cualquier valor por encima de 0.25 es vidrio, y lo
+    que sobra de 0.5 es la verticalidad. Los otros tres canales ya estaban ocupados
+    (distancia y coordenada de superficie) y agregar un render target entero para
+    un solo numero no se justificaba.
+  */
+  gl_FragColor = vec4(0.5 + 0.5 * vVertical, vDist, vSurf.x, vSurf.y);
 }
 `
 
@@ -78,13 +104,7 @@ export function useRainMask() {
     const mat = new THREE.ShaderMaterial({
       vertexShader: maskVert,
       fragmentShader: maskFrag,
-      uniforms: {
-        // tamaño del parabrisas en metros, para pasar de UV a superficie real
-        // el tamano REAL del parabrisas, en metros. Si no coincide con el plano,
-        // las gotas salen de otro tamano del que deberian y el limpiaparabrisas
-        // barre en el lugar equivocado.
-        uSize: { value: new THREE.Vector2(1.41, 0.215) },
-      },
+      uniforms: {},
       side: THREE.DoubleSide,
       // el vidrio no escribe profundidad en la escena, pero acá sí: es lo único que hay
       depthWrite: true,

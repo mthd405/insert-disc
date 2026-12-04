@@ -41,8 +41,16 @@ void main() {
   // el viento inclina la lluvia y la desplaza más cuanto más arriba está
   q.xz += uWind * (y * 0.035);
 
-  // el segundo vértice del segmento va más arriba: ese es el rastro
-  float len = 0.26 + aSeed * 0.42;
+  /*
+    El rastro. Baja de 0.26-0.68 m a 0.09-0.25.
+
+    Un trazo de 68 cm a seis metros de la cara, y encima desenfocado por la
+    profundidad de campo, deja de ser una gota y pasa a ser un chorro: eran los
+    "cachos gigantes". Una gota de lluvia cae a unos 8 m/s y una camara de cine la
+    registra con 1/48 de segundo, asi que el rastro real mide unos 17 cm. Esto es
+    eso, con variacion.
+  */
+  float len = 0.09 + aSeed * 0.16;
   q.y += aTail * len;
   q.xz += uWind * aTail * len * 0.5;
 
@@ -105,7 +113,9 @@ export function RainFall({ intensity = 1 }: { intensity?: number }) {
       uSpeed: { value: 13.0 },
       uWind: { value: new THREE.Vector2(-0.9, 0.25) },
       uColor: { value: new THREE.Color('#9fb6cc') },
-      uOpacity: { value: 0.32 * intensity },
+      // mas transparente: la lluvia que cae tiene que ser casi invisible salvo
+      // cuando pasa por delante de una luz, que es cuando de verdad se ve
+      uOpacity: { value: 0.14 * intensity },
     }),
     [intensity],
   )
