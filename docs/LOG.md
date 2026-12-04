@@ -59,6 +59,22 @@ compensación funcione a medias, nadie mira el original.
 
 El render de Cycles se rehízo con la corrección, así que la vara sigue siendo vara.
 
+### El pulido, segunda: el revelado pintaba de verde la escena entera
+
+El tablero salía verde oliva en la cadena completa y no en la escena cruda, así que
+era post. Apagando pases de a uno apareció: el revelado de `FilmEffect` llevaba las
+sombras al VERDE-CIAN, con +0,0085 en el canal verde, y el piso de negros también
+tenía el verde como canal más alto.
+
+Es exactamente el mismo error que la máscara de enfoque de la ronda pasada: **un
+ajuste escrito pensando en una imagen con medios tonos, aplicado a una que es casi
+toda sombra.** "Las sombras al verde" sobre una foto normal tinta un rincón; acá el
+umbral de sombra era 0,30 de luminancia, o sea el 90 % del cuadro.
+
+Las sombras van al azul, que además es lo correcto: en las dos referencias de mood las
+sombras tiran a cian contra las luces cálidas, que es lo que hace una película de
+tungsteno. Verde no aparece en ninguna de las dos. Y el umbral baja a 0,16.
+
 ### Qué se resolvió, bloque por bloque
 
 | bloque | lo que resultó ser |

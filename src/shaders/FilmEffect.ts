@@ -98,15 +98,24 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   col += halo * uHalation * vec3(1.0, 0.30, 0.17);
 
   /*
-    Revelado.
+    Revelado: las sombras van al AZUL, no al verde.
 
-    Las sombras van hacia el verde-cian y las luces se quedan donde estan. El negro
-    nunca llega a cero: se levanta un piso minimo con tinte, que es lo que hace que
-    una foto de noche se vea a pelicula y no a render con el contraste al mango.
+    Estaba en verde-cian (+0.0085 en G, que era el canal que mas subia) y eso pintaba
+    de verde oliva el tablero entero. El error es de los mismos que ya aparecieron dos
+    veces en este proyecto: un ajuste escrito pensando en una imagen con medios tonos,
+    aplicado a una que es casi toda sombra. "Las sombras al verde" sobre una foto
+    normal tinta un rincon; sobre esta escena tinta el 90 % del cuadro.
+
+    Y el azul no es solo mas discreto, es el correcto: en las dos referencias de mood
+    las sombras tiran a cian-azul contra las luces calidas, que es lo que hace una
+    pelicula de tungsteno balanceada para luz de dia. Verde no aparece en ninguna.
+
+    El umbral tambien baja de 0.30 a 0.16: con 0.30 "sombra" era practicamente toda
+    la imagen.
   */
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  float sombra = 1.0 - smoothstep(0.0, 0.30, lum);
-  col += vec3(-0.004, 0.0085, 0.003) * sombra;
+  float sombra = 1.0 - smoothstep(0.0, 0.16, lum);
+  col += vec3(-0.0035, 0.0005, 0.0065) * sombra;
 
   /*
     El piso de negros es un REMAPEO, no un recorte.
@@ -117,7 +126,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     entero. La pelicula no recorta, comprime: el negro sube a un minimo y el resto
     se reacomoda manteniendo las proporciones.
   */
-  vec3 piso = vec3(0.012, 0.018, 0.016) * uLift;
+  // el piso tambien se corrige: era el verde el canal mas alto
+  vec3 piso = vec3(0.0115, 0.0135, 0.019) * uLift;
   col = piso + col * (1.0 - piso);
 
   // un toque de contraste despues del piso, para que no quede lechoso
