@@ -93,6 +93,8 @@ const ABIERTA = 2.5
 export function Console() {
   const albums = albumsIn('console')
   const open = useStore((s) => s.consoleOpen)
+  // con un disco en la mano no responde nada mas que la ranura (punto G7)
+  const discoEnMano = useStore((s) => s.discoEnMano)
   const inspectId = useStore((s) => s.inspectId)
 
   const lid = useRef<THREE.Group>(null)
@@ -124,6 +126,7 @@ export function Console() {
               material={material}
               onClick={(e) => {
                 e.stopPropagation()
+                if (useStore.getState().discoEnMano) return
                 const abierta = useStore.getState().consoleOpen
                 useStore.getState().toggleConsole()
                 // al cerrar suena el golpe; al abrir, el chasquido del pestillo
@@ -132,6 +135,7 @@ export function Console() {
               }}
               onPointerOver={(e) => {
                 e.stopPropagation()
+                if (useStore.getState().discoEnMano) return
                 useStore.getState().setHover(open ? 'Close the armrest' : 'Open the armrest')
               }}
               onPointerOut={() => useStore.getState().setHover(null)}
@@ -156,7 +160,7 @@ export function Console() {
         hace es mover todo ese trabajo a la CARGA, que es donde el documento lo quiere
         y donde el loader lo tapa.
       */}
-      <group visible={open}>
+      <group visible={open && !discoEnMano}>
         {albums.map((a, i) => (
           <Slot
             key={a.id}

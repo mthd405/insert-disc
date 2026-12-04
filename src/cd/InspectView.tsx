@@ -50,6 +50,7 @@ export function InspectView() {
   const toggleCase = useStore((s) => s.toggleCase)
   const stopInspect = useStore((s) => s.stopInspect)
   const load = useStore((s) => s.load)
+  const setDiscoEnMano = useStore((s) => s.setDiscoEnMano)
 
   const group = useRef<THREE.Group>(null)
   const rot = useRef({ yaw: 0, pitch: 0 })
@@ -80,12 +81,30 @@ export function InspectView() {
       alcanzan: lo que importa es que se vea el gesto de SACARLO, porque si el disco
       aparece exactamente donde estaba no se entiende que ahora es otra cosa.
     */
+    /*
+      SALE HACIA VOS, y lo bastante como para quedar siempre DELANTE de la caja.
+
+      Antes salia siete centimetros y arrancaba exactamente en el ancla de la caja,
+      asi que durante el primer tramo el disco y la caja compartian el mismo plano:
+      el disco atravesaba la tapa, que es el punto G6 del documento. Doce centimetros
+      lo dejan por delante de todo el estuche —que tiene un centimetro de fondo— con
+      margen de sobra para la inclinacion.
+
+      Y arranca YA adelantado, no en el ancla: si arranca en el mismo lugar, el
+      primer cuadro se dibuja atravesado.
+
+      Cinco centimetros y no doce: lo de que no atraviese la caja ya lo resuelve el
+      orden de dibujo (ver Disco.tsx), asi que aca el desplazamiento solo tiene que
+      contar el GESTO de sacarlo. Con doce el disco quedaba a 28 cm de la cara y
+      ocupaba la pantalla entera.
+    */
     disco.current.pos.copy(INSPECT_ANCHOR)
-    disco.current.pos.z += 0.07
+    disco.current.pos.z += 0.05
     disco.current.cerca = false
-    if (discoRef.current) discoRef.current.position.copy(INSPECT_ANCHOR)
+    if (discoRef.current) discoRef.current.position.copy(disco.current.pos)
     setLlevandoDisco(true)
-  }, [])
+    setDiscoEnMano(true)
+  }, [setDiscoEnMano])
 
   const active = view === 'inspect' && !!elegido
 
@@ -180,6 +199,8 @@ export function InspectView() {
         disco.current.llevando = false
         disco.current.cerca = false
         setLlevandoDisco(false)
+        setDiscoEnMano(false)
+        setHover(null)
         el.style.cursor = ''
         return
       }
@@ -236,6 +257,7 @@ export function InspectView() {
       if (disco.current.llevando) {
         disco.current.llevando = false
         setLlevandoDisco(false)
+        setDiscoEnMano(false)
       }
       if (appear.current < 0.01) {
         g.visible = false
@@ -359,8 +381,17 @@ export function InspectView() {
             ella saca el disco, que ademas es lo unico que uno quiere hacer en ese
             momento.
           */
-          onCaseDoubleClick={caseOpen ? agarrarDisco : toggleCase}
-          onDiscDoubleClick={caseOpen ? agarrarDisco : undefined}
+          /*
+            G5: con la caja abierta, el doble clic sobre el DISCO lo saca y sobre
+            cualquier otra parte la CIERRA. Lo que lo hace posible es que el evento
+            trae la lista entera de lo que atraveso el rayo, no solo lo primero: el
+            acrilico de la tapa esta delante del disco, asi que si uno mirara nada
+            mas que el primer impacto, un clic sobre el disco cerraria la caja. Es
+            exactamente lo que pasaba, y por eso en la ronda anterior se habia
+            resuelto haciendo que los dos gestos hicieran lo mismo.
+          */
+          onCaseDoubleClick={caseOpen ? toggleCase : toggleCase}
+          onDiscDoubleClick={caseOpen ? agarrarDisco : toggleCase}
           /*
             El cartel del cursor cambia segun QUE PARTE de la caja estas tocando, que
             es lo que pide la secuencia del documento: cerrada dice como abrirla,

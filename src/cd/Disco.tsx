@@ -1,4 +1,4 @@
-import { forwardRef, useMemo } from 'react'
+import { forwardRef, useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { antiAliasEspecular } from '../shaders/pbr'
 import type { Album } from '../data/albums'
@@ -67,15 +67,41 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         metalness: 1,
         roughness: 0.13,
         roughnessMap: scuff,
-        envMapIntensity: 3.2,
+        // ver G2 en JewelCase: el disco nunca es lo mas brillante del cuadro
+        envMapIntensity: 1.7,
         clearcoat: 1,
         clearcoatRoughness: 0.05,
       })),
     [scuff],
   )
 
+  /*
+    G6: EL DISCO EN LA MANO SE DIBUJA SIEMPRE ADELANTE.
+
+    Mientras lo llevás, el disco pasa por encima de la caja, del volante, del tablero
+    y del equipo. Separarlo en el espacio no alcanza —la caja tiene un centímetro de
+    fondo y además se inclina con el mouse, así que siempre hay un ángulo donde se
+    cruzan— y alejarlo lo suficiente como para que nunca se crucen lo deja tan cerca
+    de la cara que ocupa la pantalla entera.
+
+    La solución es la que pide el documento al pie de la letra: que se DIBUJE
+    adelante. Sin prueba de profundidad y último en la fila, el disco siempre gana.
+    Y es lo correcto también para lo que viene después: al llevarlo hasta la ranura
+    tiene que verse por encima del equipo, no hundirse en el tablero.
+
+    Solo mientras está en la mano. En la caja el disco es un objeto más y se ordena
+    por profundidad como cualquiera.
+  */
+  useLayoutEffect(() => {
+    for (const m of [labelMat, dataMat]) {
+      m.depthTest = !visible
+      m.depthWrite = !visible
+      m.needsUpdate = true
+    }
+  }, [visible, labelMat, dataMat])
+
   return (
-    <group ref={ref} visible={visible}>
+    <group ref={ref} visible={visible} renderOrder={visible ? 9000 : 0}>
       <mesh geometry={geo} position={[0, 0, 0.0006]} material={labelMat} />
       <mesh
         geometry={geo}

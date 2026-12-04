@@ -147,7 +147,18 @@ export function Effects() {
    * no cambia de lente, cambia a qué le presta atención.
    */
   const lens = useMemo(() => {
-    if (view === 'inspect') return { focal: 0.03, bokeh: 5 }
+    /*
+      G1: EN LA MANO VA NITIDO ENTERO.
+
+      Estaba en 0.03 de banda con bokeh 5, que es una banda de tres centimetros: la
+      caja mide doce de alto y esta inclinada, asi que la mitad caia fuera de foco y
+      la portada se leia blanda. El documento es explicito —"nitido entero, sin
+      desenfoque"— y tiene razon por un motivo que no es tecnico: cuando uno levanta
+      un objeto para mirarlo, el ojo lo enfoca ENTERO. El desenfoque de fondo lo pone
+      la distancia a la calle, que son veinte metros, y para eso con un bokeh chico
+      alcanza y sobra.
+    */
+    if (view === 'inspect') return { focal: 0.32, bokeh: 1.6 }
     if (consoleOpen) return { focal: 0.05, bokeh: 2.4 }
     if (openDrawer) return { focal: 0.06, bokeh: 2 }
     /*

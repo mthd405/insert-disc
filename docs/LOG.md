@@ -4,6 +4,75 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque G · el CD en la mano
+
+`src/cd/JewelCase.tsx`, `src/cd/Disco.tsx`, `src/cd/InspectView.tsx`,
+`src/cd/Console.tsx`, `src/cd/GloveBox.tsx`, `src/scene/Effects.tsx`,
+`src/scene/Lighting.tsx`, `src/state/store.ts`.
+Capturas: `capturas/S0-G-antes.jpg` y `capturas/S1-G-caja-abierta.jpg`.
+
+**G4 primero, porque es el que cambia la foto.** "Caja abierta: falta el papel... esa
+parte se ve transparente". Y el papel ESTABA: la contratapa contra el fondo de la base
+y la portada contra la cara interna de la tapa. El problema era de qué lado miran.
+
+Las dos están impresas mirando hacia AFUERA, que es como está en una caja de verdad:
+se leen desde afuera, a través del plástico. Pero con la tapa abierta uno mira la caja
+DESDE ADENTRO, y desde ahí lo único que hay es la cara trasera de un plano, que el
+descarte de caras saca. Por el hueco se veía el tablero.
+
+Lo que faltaba no era la contratapa: era el DORSO de la contratapa — el papel crudo
+que uno ve cuando abre una caja y mira el fondo — y el de la portada, que es la última
+página del librito. Dos planos más, mirando hacia adentro, y la caja deja de ser una
+ventana. Se ve en la comparación: antes el disco flotaba adentro de un marco de
+vidrio, ahora es un estuche.
+
+**G5 · el doble clic distingue el disco de la tapa, sin filtrar por el más cercano.**
+La ronda pasada esto se había resuelto haciendo que los dos gestos hicieran lo mismo,
+y por un motivo razonable: el acrílico de la tapa está delante del disco, así que un
+clic sobre el disco pega primero en el plástico, y filtrar por el objeto más cercano
+haría que dos milímetros de diferencia hicieran cosas distintas.
+
+La salida es que el evento de react-three-fiber trae `intersections`, que es TODO lo
+que el rayo atravesó, en orden. No hay que elegir el más cercano: alcanza con
+preguntar si el disco está en la lista. Si está, se saca el disco; si no, se cierra la
+caja. Sin zonas sensibles de dos milímetros.
+
+**G6 · el disco nunca atraviesa la caja.** Separarlos en el espacio no alcanza: el
+estuche tiene un centímetro de fondo y además se inclina con el mouse, así que siempre
+hay un ángulo donde se cruzan — y alejarlo lo suficiente lo deja a veintiocho
+centímetros de la cara, ocupando la pantalla entera (lo probé: así salía). La solución
+es la que pide el documento al pie de la letra, que se DIBUJE adelante: sin prueba de
+profundidad y último en la fila. Y sirve también para lo que viene después, porque al
+llevarlo hasta la ranura tiene que verse por encima del equipo y no hundirse en el
+tablero. Solo mientras está en la mano; en la caja se ordena por profundidad como
+cualquier objeto.
+
+**G7 · con un disco en la mano no responde nada más.** Entra `discoEnMano` al store.
+El bug que describe el documento era concreto: al pasar el disco por encima del
+apoyabrazos, el clic de soltar le llegaba a la tapa y la volvía a abrir, con el disco
+en el aire y la cámara yéndose a la consola. Un disco en la mano es una mano ocupada.
+
+**G1 · nítido entero.** El foco en inspección estaba en una banda de tres centímetros
+con bokeh 5. La caja mide doce de alto y va inclinada, así que la mitad caía fuera de
+foco y la portada se leía blanda. Pasa a una banda de treinta y dos centímetros con
+bokeh 1,6. La razón no es técnica: cuando uno levanta un objeto para mirarlo, el ojo
+lo enfoca ENTERO; el desenfoque de atrás lo pone la calle, que está a veinte metros.
+
+**G2 · el CD nunca es lo más brillante del cuadro.** Es una regla, no un gusto, y lo
+más brillante es siempre el parabrisas. El acrílico baja de 2,8 a 1,4 de entorno, la
+bandeja de 2,2 a 1,15, la cara de datos del disco de 3,2 a 1,7 y el set de inspección
+de 0,5 a 0,32.
+
+**G3 · la rugosidad sale de un mapa real.** "La textura de la caja parece revoque
+(radial más líneas)" — y era exactamente eso: el mapa procedural dibujaba arcos
+concéntricos y rayas rectas con Canvas 2D. El problema no es que estuviera mal
+dibujado: es que las imperfecciones de una superficie usada NO TIENEN PATRÓN, y
+cualquier cosa que uno dibuje con un bucle lo tiene. Entra la rugosidad de
+`Plastic018A` (ambientCG, CC0), que es plástico gris fotografiado con sus rayones,
+roces y manchones de huellas — el mismo mapa de uso que lleva el interior del auto, a
+otra escala. El relieve procedural se queda pero a la mitad: para un rayón lo que
+importa es que desvíe el reflejo, y eso ya lo hace la rugosidad.
+
 ### Bloque F · las trabas en las transiciones
 
 `src/scene/Medidor.tsx` (nuevo), `src/scene/Precalentar.tsx` (rehecho),

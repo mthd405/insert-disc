@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { antiAliasEspecular } from '../shaders/pbr'
+import { antiAliasEspecular, usePBR } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { surfaces, tile } from '../shaders/surfaces'
 import { albumBack, albumCover, albumSpine, discLabel, scratches } from '../shaders/textures'
@@ -93,7 +93,8 @@ function materialesDelDisco(album: Album) {
           metalness: 1,
           roughness: 0.13,
           roughnessMap: scratches(album.id.charCodeAt(2) * 31),
-          envMapIntensity: 3.2,
+          // ver G2: el disco nunca es lo mas brillante del cuadro
+        envMapIntensity: 1.7,
           clearcoat: 1,
           clearcoatRoughness: 0.05,
         }),
@@ -212,6 +213,15 @@ function artesDe(album: Album) {
 const CLEAR = new Map<string, THREE.MeshPhysicalMaterial>()
 const BANDEJA = new Map<string, THREE.MeshPhysicalMaterial>()
 
+/** sube por los padres hasta encontrar el grupo del disco, si es que lo hay */
+function dentroDelDisco(o: THREE.Object3D | null): boolean {
+  while (o) {
+    if (o.userData?.disco) return true
+    o = o.parent
+  }
+  return false
+}
+
 export function JewelCase({
   album,
   open = 0,
@@ -238,27 +248,44 @@ export function JewelCase({
    * gira. Es lo que hace que al inclinarla los cantos biselados y las marcas de uso
    * enganchen la luz.
    */
+  const pbr = usePBR()
+
   const clearMat = useMemo(() => {
     const yaEsta = CLEAR.get(String(quality))
     if (yaEsta) return yaEsta
     const s = surfaces()
     const m = new THREE.MeshPhysicalMaterial({
       color: '#eef2f6',
-      roughness: 0.07,
+      // sube de 0.07 a 0.20 porque ahora la rugosidad la MODULA el mapa real, cuyo
+      // recorrido util va de 0.38 a 0.56: el resultado cae entre 0.076 y 0.112, que
+      // es un acrilico pulido con el reflejo roto donde esta rayado
+      roughness: 0.2,
       metalness: 0,
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       ior: 1.58,
       /*
-        El relieve de los rayones sube de 0.28 a 0.45 y la rugosidad la aporta el
-        mismo mapa, que ya trae rayas finas, las marcas circulares del disco rozando
-        la tapa y manchones de huellas. Una caja que vivio diez anos en un auto no es
-        un acrilico de vidriera: lo que la delata no es la suciedad sino que el
-        reflejo se ROMPE en pedazos en vez de correr limpio.
+        LA RUGOSIDAD VIENE DE UN MAPA REAL, no de ruido dibujado.
+
+        Es el punto G3 del documento: "la textura de la caja parece revoque (radial
+        más líneas)". Y era exactamente eso — el mapa procedural dibujaba arcos
+        concéntricos y rayas rectas con Canvas 2D, y a esa escala el ojo los lee como
+        un patrón, no como uso. El problema no es que estuviera mal dibujado: es que
+        las imperfecciones de una superficie usada NO TIENEN PATRÓN, y cualquier cosa
+        que uno dibuje con un bucle lo tiene.
+
+        El mapa que entra es la rugosidad de Plastic018A (ambientCG, CC0), que es un
+        plástico gris fotografiado con sus rayones, sus roces y sus manchones de
+        huellas. Es el mismo mapa de uso que lleva el interior del auto, acá a otra
+        escala.
+
+        El relieve se queda en el procedural pero a la mitad: para un rayón lo que
+        importa es que DESVÍE el reflejo, y eso ya lo hace la rugosidad; el relieve
+        solo tiene que insinuar el surco.
       */
       normalMap: s.caseNormal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: s.caseRough,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: tile(pbr.tex.desgaste_rough, 3),
     })
     if (quality === 'high') {
       /*
@@ -278,9 +305,15 @@ export function JewelCase({
       m.transparent = true
       m.opacity = 0.26
       m.depthWrite = false
-      m.envMapIntensity = 2.8
+      /*
+        De 2.8 a 1.4. Es el punto G2 del documento, que es una regla y no un gusto:
+        EL CD NUNCA ES LO MAS BRILLANTE DEL CUADRO. Lo mas brillante es el
+        parabrisas, siempre. Un acrilico a 2.8 contra el set de inspeccion devolvia
+        franjas que se iban al blanco y el disco se convertia en una linterna.
+      */
+      m.envMapIntensity = 1.4
       // el especular se acota: en la referencia el reflejo CORTA limpio sobre la
-      // caja, no la revienta. Nunca puede ser lo mas brillante del cuadro.
+      // caja, no la revienta.
       m.roughness = 0.1
       m.clearcoatRoughness = 0.07
     } else {
@@ -301,7 +334,7 @@ export function JewelCase({
     const listo = antiAliasEspecular(m)
     CLEAR.set(String(quality), listo)
     return listo
-  }, [quality])
+  }, [quality, pbr])
 
   /**
    * La bandeja.
@@ -329,14 +362,14 @@ export function JewelCase({
       clearcoat: 1,
       clearcoatRoughness: 0.1,
       ior: 1.58,
-      envMapIntensity: quality === 'high' ? 2.2 : 0.4,
+      envMapIntensity: quality === 'high' ? 1.15 : 0.35,
       normalMap: tile(s.caseNormal, 2),
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      roughnessMap: tile(s.caseRough, 2),
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      roughnessMap: tile(pbr.tex.desgaste_rough, 5),
     }))
     BANDEJA.set(clave, hecho)
     return hecho
-  }, [album.burned, quality])
+  }, [album.burned, quality, pbr])
 
   const paper = (map: THREE.Texture) =>
     ({ map, roughness: 0.86, metalness: 0 }) as const
@@ -351,14 +384,27 @@ export function JewelCase({
 
   return (
     <group
-      onDoubleClick={
-        onCaseDoubleClick
-          ? (e) => {
-              e.stopPropagation()
-              onCaseDoubleClick()
-            }
-          : undefined
-      }
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        /*
+          QUE TOCASTE: el disco o la caja.
+
+          No alcanza con mirar lo primero que pego el rayo. El acrilico de la tapa
+          esta DELANTE del disco, asi que un doble clic sobre el disco pega primero
+          en el plastico, y si uno se quedara con eso, sacar el disco seria imposible.
+          Pero el evento de react-three-fiber trae `intersections`, que es todo lo
+          que el rayo atraveso en orden: alcanza con preguntar si el disco esta en esa
+          lista.
+
+          Esto es lo que permite cumplir el punto G5 del documento —doble clic en la
+          tapa cierra, doble clic en el disco lo agarra— sin caer en lo que se
+          descarto la ronda pasada, que era filtrar por el objeto mas cercano y hacer
+          que dos milimetros de diferencia hicieran cosas distintas.
+        */
+        const tocoDisco = e.intersections.some((i) => dentroDelDisco(i.object))
+        if (tocoDisco && onDiscDoubleClick) onDiscDoubleClick()
+        else onCaseDoubleClick?.()
+      }}
       onPointerOver={onHoverCase ? (e) => (e.stopPropagation(), onHoverCase(true)) : undefined}
       onPointerOut={onHoverCase ? () => onHoverCase(false) : undefined}
     >
@@ -367,14 +413,7 @@ export function JewelCase({
       <mesh geometry={nodes.case_tray.geometry} material={trayMat} />
       {showDisc && (
         <group
-          onDoubleClick={
-            onDiscDoubleClick
-              ? (e) => {
-                  e.stopPropagation()
-                  onDiscDoubleClick()
-                }
-              : undefined
-          }
+          userData={{ disco: true }}
           onPointerOver={
             onHoverDisc ? (e) => (e.stopPropagation(), onHoverDisc(true)) : undefined
           }
@@ -384,10 +423,27 @@ export function JewelCase({
         </group>
       )}
 
-      {/* la contratapa de papel, apoyada contra el fondo de la base */}
+      {/*
+        LA CONTRATAPA, y su reverso.
+
+        La impresa mira hacia AFUERA, que es como esta en una caja de verdad: se lee
+        desde atras, a traves del plastico de la base. Pero eso significa que desde
+        adelante —o sea con la tapa abierta, que es cuando mas se mira la caja— lo
+        unico que habia ahi era la cara trasera de un plano, que el descarte de caras
+        saca: por el hueco se veia el tablero.
+
+        Es el punto G4 del documento, "esa parte se ve transparente". Lo que falta no
+        es la contratapa: es el DORSO de la contratapa, el papel crudo que uno ve
+        cuando abre una caja y mira el fondo. Un plano mas, mirando hacia adentro, y
+        la caja deja de ser una ventana.
+      */}
       <mesh position={[0, 0, -HALF + WALL - 0.0003]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[W - SPINE * 2 - 0.001, H - 0.007]} />
         <meshStandardMaterial {...paper(back)} />
+      </mesh>
+      <mesh position={[0, 0, -HALF + WALL - 0.0001]}>
+        <planeGeometry args={[W - SPINE * 2 - 0.001, H - 0.007]} />
+        <meshStandardMaterial color="#b9b2a4" roughness={0.94} metalness={0} />
       </mesh>
 
       {/* los dos lomos, que es lo que se lee cuando están paradas en la guantera */}
@@ -406,10 +462,21 @@ export function JewelCase({
       <group ref={lid} position={[HINGE_X, 0, 0]}>
         <group position={[-HINGE_X, 0, 0]}>
           <mesh geometry={nodes.case_lid.geometry} material={clearMat} />
-          {/* la portada, contra la cara interna de la tapa */}
+          {/*
+            EL LIBRITO, contra la cara interna de la tapa, y su contraportada.
+
+            Lo mismo que con la contratapa: la portada mira hacia afuera porque es
+            lo que se lee con la caja cerrada. Con la tapa abierta uno ve el otro
+            lado del librito, que en un disco de verdad es la ultima pagina. Acá va
+            un papel liso: lo que importa es que ahi HAYA papel y no un agujero.
+          */}
           <mesh position={[0, 0, HALF - WALL - 0.0004]}>
             <planeGeometry args={[W - 0.004, H - 0.004]} />
             <meshStandardMaterial {...paper(cover)} />
+          </mesh>
+          <mesh position={[0, 0, HALF - WALL - 0.0006]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[W - 0.004, H - 0.004]} />
+            <meshStandardMaterial color="#c4bdaf" roughness={0.93} metalness={0} />
           </mesh>
         </group>
       </group>

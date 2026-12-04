@@ -54,7 +54,7 @@ export const ENTORNOS: {
   caja recupera lo suyo porque su propio envMapIntensity sube: eso multiplica solo
   para ella.
 */
-export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 0.5 }
+export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 0.32 }
 
 /**
  * El entorno para mirar un disco en la mano.

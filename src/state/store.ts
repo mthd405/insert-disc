@@ -48,6 +48,18 @@ interface State {
   luzConsola: boolean
   toggleLuzConsola: () => void
 
+  /**
+   * Tenés el disco suelto en la mano, yendo hacia el equipo.
+   *
+   * Es el punto G7 del documento: mientras llevás un disco, TODO lo demás deja de
+   * responder menos la ranura. Sin esto, al pasar el disco por encima del
+   * apoyabrazos el clic de soltar le llegaba a la tapa y la volvía a abrir, con el
+   * disco en el aire y la cámara yéndose a la consola. Un disco en la mano es una
+   * mano ocupada: con la otra no estás abriendo nada.
+   */
+  discoEnMano: boolean
+  setDiscoEnMano: (v: boolean) => void
+
   /** la tapa apoyabrazos de la consola, donde vive la colección */
   consoleOpen: boolean
   toggleConsole: () => void
@@ -92,11 +104,13 @@ export const useStore = create<State>((set, get) => ({
   dome: false,
   consoleOpen: false,
   luzConsola: false,
+  discoEnMano: false,
   hoverId: null,
 
   toggleDome: () => set((s) => ({ dome: !s.dome })),
   toggleConsole: () => set((s) => ({ consoleOpen: !s.consoleOpen, hoverId: null })),
   toggleLuzConsola: () => set((s) => ({ luzConsola: !s.luzConsola })),
+  setDiscoEnMano: (discoEnMano) => set({ discoEnMano }),
   setHoverId: (hoverId) => set({ hoverId }),
 
   start: () => set({ started: true }),

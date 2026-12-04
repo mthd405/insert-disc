@@ -27,6 +27,8 @@ export function GloveBox() {
   const [hoverDoor, setHoverDoor] = useState(false)
 
   const openDrawer = useStore((s) => s.openDrawer)
+  // con un disco en la mano no responde nada mas que la ranura (punto G7)
+  const discoEnMano = useStore((s) => s.discoEnMano)
   const toggleDrawer = useStore((s) => s.toggleDrawer)
   const inspect = useStore((s) => s.inspect)
   const setHover = useStore((s) => s.setHover)
@@ -78,7 +80,7 @@ export function GloveBox() {
         cuesta mas de cien milisegundos de CPU cada vez que se abre, y un objeto
         invisible no cuesta nada porque three lo descarta antes de dibujarlo.
       */}
-      <group visible={isOpen}>
+      <group visible={isOpen && !discoEnMano}>
         {albums.map((a, i) => {
           const off = (i - (albums.length - 1) / 2) * 0.0195
           return (
