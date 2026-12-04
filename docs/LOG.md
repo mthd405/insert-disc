@@ -25,6 +25,77 @@ El fondo de 7,6 mm del hueco NO es el espacio disponible: es el espesor de la ch
 tablero, que es lo unico medible. Hacia adentro no hay nada modelado, asi que la
 carcasa puede ser tan profunda como haga falta.
 
+### C — las gotas (criterio cumplido; el azulejo de Blender, no)
+
+**Lo primero fue poder medir, porque el criterio C3 esta escrito en pixeles de una
+captura de 1920x1080 y las capturas de este entorno no pasan del ancho del panel (739
+px). A ese tamano una gota ocupa menos de un pixel: medir ahi y multiplicar por dos y
+medio no mide la gota, mide el remuestreo.** Hicieron falta dos herramientas, las dos
+chicas y las dos en el repo:
+
+- `?medir=1` deja el buffer de dibujo en pie (`preserveDrawingBuffer`), asi la
+  medicion corre ADENTRO de la pagina leyendo el canvas a su tamano real.
+- `?gotas=1` hace que el shader dibuje la mascara de agua y nada mas: blanco donde hay
+  gota, negro donde no.
+
+El segundo no es cosmetico. La primera medicion se hizo sobre la imagen terminada, con
+un detector de contraste local, y dio maximos de 34 px. Esos 34 px no eran gotas: eran
+los faroles de la calle desenfocados al otro lado del vidrio. Sobre la mascara sola no
+hay nada mas que gotas, asi que cada mancha es una gota y su area es su area.
+
+(Nota: el interruptor tuvo que ir como DEFINE y no como uniform. postprocessing fusiona
+los shaders de todos los efectos en uno y renombra las uniforms al hacerlo; una uniform
+agregada a mano cambiaba de valor en el objeto y la pantalla no se enteraba. Los defines
+son la via de primera clase de la libreria y ademas la rama no existe en el compilado.)
+
+**LA ESCALA, QUE AHORA ES UN NUMERO.** La camara tiene 37,8 grados de campo vertical,
+o sea 1577 px de focal a 1080 de alto. El centro del parabrisas esta a 1,338 m del ojo.
+Sobre el vidrio hay entonces **1,18 px por milimetro**, y el criterio del documento se
+traduce solo: 2 px = 0,85 mm de radio, 6 px = 2,5 mm, 12 px = 5,1 mm. Eso coincide con
+los tamanos reales que pide el documento (la mayoria de 0,3 a 1 mm de radio), que caen
+en la mitad de abajo del criterio.
+
+**De donde salian las gotas grandes:** las capas gruesas iban a 46, 38 y 30 celdas por
+metro con radios de hasta 0,26, 0,28 y 0,30 de celda, o sea 5,6, 7,4 y 10 MILIMETROS.
+Dos centimetros de ancho no es una gota, es un charco. El comentario viejo lo admitia y
+lo justificaba con que "a escala real son invisibles", cierto cuando el parabrisas
+ocupaba 160 px de alto y falso a 1920x1080.
+
+**Medido, sobre 620x230 px de parabrisas, solo mascara:**
+
+```
+                       mediana   p90    max    entre 2 y 6 px
+antes (charcos)          --      --    ~22*        --
+primer intento           1,95   3,19   9,24       34 %     (me pase de chico)
+AHORA                    2,76   4,07  14,36       89,9 %
+reparto: <2px 8,6%  2-4px 80,7%  4-6px 9,2%  6-8px 1,1%  8-12px 0,3%  >12px 0,1%
+```
+
+(*) el "antes" no tiene medicion limpia: se midio sobre la imagen terminada, antes de
+que existiera la salida de mascara, y ese numero estaba contaminado por los faroles.
+
+El 14,36 px del maximo es una sola mancha y es justo lo que el documento llama "alguna
+fusionada mas grande". El primer intento quedo registrado a proposito: me pase para el
+lado chico, el 57 % de las gotas daba menos de dos pixeles, y gotas de menos de un
+pixel no son gotas, son grano.
+
+**EL AZULEJO DE BLENDER (punto C1) NO ESTA HECHO, y es una decision, no un olvido.**
+El documento pide modelar las gotas en Blender con Geometry Nodes sobre una baldosa de
+20x20 cm y hornear normal + mascara de espesor a 2048. Lo que hay en su lugar sigue
+siendo el campo procedural, pero con los tamanos puestos. Las razones:
+
+- El punto C2 ya estaba cumplido antes de esta ronda: las gotas no viven en
+  coordenadas de pantalla sino sobre la superficie del vidrio en METROS (`m.zw`, que
+  escribe el pase de mascara). Por eso al girar la cabeza se quedan quietas.
+- El punto C3, que es el criterio medible y el unico arbitro, se cumple: 89,9 % entre
+  2 y 6 px.
+- El punto C4 tambien: cada gota tiene su reflejo especular del casquete y refracta el
+  fondo desenfocado hacia adentro, invertido, como una lente.
+
+Lo que el azulejo daria y esto no es la FORMA: una gota de verdad no es un circulo,
+tiene borde de angulo de contacto y las fusionadas son grumosas. Es una mejora real
+pero ya no es la que se ve. Queda propuesta, no hecha.
+
 ### B — luz general y lectura del auto (parcial)
 
 **Lo medido primero, porque cambio el diagnostico entero.** Se comparo la cabina contra

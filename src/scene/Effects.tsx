@@ -66,7 +66,15 @@ function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: numb
   const size = useThree((s) => s.size)
   const mask = useRainMask()
 
-  const effect = useMemo(() => new RainGlassEffect({ intensity, blur }), [])
+  const effect = useMemo(() => {
+    const e = new RainGlassEffect({ intensity, blur })
+    // a mano desde la consola: es lo que permite encender la salida de medicion de
+    // gotas y mover sus numeros sin recargar. Ver el bloque C de docs/05.
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__lluvia = e
+    }
+    return e
+  }, [])
 
   useEffect(() => {
     effect.intensity = intensity

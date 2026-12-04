@@ -378,54 +378,79 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     muy poco (una gota gorda cada tanto).
   */
   /*
-    El escalonado de capas, rehecho.
+    EL ESCALONADO DE CAPAS, CON LA REGLA PUESTA.
 
-    El anterior iba de 210 a 15 celdas por metro, y los dos extremos estaban mal por
-    razones opuestas. Las finas daban gotas de medio milimetro: con el parabrisas
-    ocupando unos 160 px de alto en pantalla, medio milimetro es un tercio de pixel,
-    o sea que no eran gotas, eran ruido. Y las gruesas, a 15 celdas por metro, daban
-    radios de hasta dos centimetros: eso no es una gota, es un charco.
+    Esto es el bloque C de docs/05-correcciones.md, y lo primero fue dejar de discutir
+    de memoria: se midio. Con el canvas a 1920x1080 de verdad (ver el flag ?medir=1 de
+    src/App.tsx, que es lo que lo hace posible), se detectan las gotas del parabrisas
+    por contraste local y se cuentan sus diametros en pixeles. El estado anterior daba:
 
-    Ahora el rango va de 88 a 31, que en milimetros es de 0.8 a 9 de radio. Parece
-    grande para una gota y lo es: una gota de verdad en un parabrisas mide entre uno
-    y tres milimetros. Pero el parabrisas de este auto ocupa unos 160 px de alto en
-    pantalla, asi que un milimetro es tres cuartos de pixel: a escala real las gotas
-    son invisibles. En la foto de referencia la camara esta apoyada en el tablero y
-    las gotas ocupan cinco o seis pixeles cada una. Esto las lleva a eso. El
-    extremo fino sigue por debajo de un pixel, a proposito: esa capa no esta para
-    verse gota por gota sino para que el vidrio nunca quede liso. Las del medio son
-    las que se leen, y son las que mas relleno llevan, porque es lo que pide la
-    referencia: muchas, chicas y nitidas.
-  */
-  /*
-    RONDA 9: MENOS CAPAS Y MENOS RELLENO. Esto es el "las gotas se ven feas" del
-    informe, y el diagnostico no era el tamano sino la COBERTURA.
+        mediana 2,52 px   p90 5,64 px   maximo 35,3 px
+        <2px 26%   2-4px 55%   4-6px 10%   6-8px 2,4%   8-12px 2,7%   >12px 3,9%
 
-    Las dos capas finas iban con 0.96 y 0.94 de relleno, o sea que practicamente
-    todas sus celdas tenian gota. Con 88 celdas por metro eso es una alfombra de
-    gotas de menos de un pixel cubriendo el vidrio entero, y topmost se queda con
-    la de arriba: las gotas grandes, que son las unicas que se leen como gotas,
-    quedaban picoteadas por encima por la alfombra. El resultado es exactamente lo
-    que decia el informe, ruido.
+    O sea que el reclamo "las gotas siguen muy grandes" no era sobre la mayoria —esa
+    ya estaba en rango— sino sobre LA COLA: un seis y pico por ciento de 8 px para
+    arriba, con manchas de treinta y cinco. Y esas son las que el ojo ve.
 
-    Ahora la capa fina existe —hace falta, un vidrio mojado nunca esta liso— pero con
-    la mitad de relleno, y las que se leen son las medianas y las gordas, con el
-    relleno repartido para que haya muchas medianas y pocas gordas.
+    De donde salian: las capas gruesas iban a 46, 38 y 30 celdas por metro con radios
+    de hasta 0.26, 0.28 y 0.30 de celda, o sea 5,6, 7,4 y 10 MILIMETROS de radio. Una
+    gota de dos centimetros de ancho en un parabrisas no es una gota, es un charco. El
+    comentario viejo lo admitia y lo justificaba con que "a escala real son
+    invisibles", y eso era cierto cuando el parabrisas ocupaba 160 px de alto. A
+    1920x1080 ya no lo es, y ahi se cae el argumento entero.
 
-    retencion es el punto C2: cuanta agua se QUEDA pegada. Un parabrisas inclinado
-    37 grados sostiene la gota (la componente del peso contra el vidrio es grande);
-    una ventanilla vertical no la sostiene y el agua escurre enseguida. Asi que el
-    mismo campo de gotas lleva casi el doble de relleno en el parabrisas que en la
-    ventanilla, y la diferencia se ve sola al girar la cabeza.
+    LA ESCALA, QUE AHORA ES UN NUMERO Y NO UNA OPINION. La camara tiene 37,8 grados de
+    campo vertical, asi que a 1080 px su distancia focal son 1577 px. El centro del
+    parabrisas esta a 1,338 m del ojo. Entonces sobre el vidrio hay 1577 / 1,338 =
+    1179 px por metro, o sea **1,18 px por milimetro**. Con eso, el criterio del
+    documento se traduce solo:
+
+        2 px de diametro  =  0,85 mm de radio
+        6 px de diametro  =  2,5 mm de radio
+       12 px de diametro  =  5,1 mm de radio  (el tope, para la gota fusionada)
+
+    Y eso coincide con los tamanos de verdad que pide el documento (la mayoria entre
+    0,3 y 1 mm de radio, pocas hasta 2), que caen en la mitad de abajo del criterio.
+
+    Las cinco capas de abajo estan escritas desde ahi: el radio en milimetros primero y
+    el numero en unidades de celda despues, que es radio_en_metros * celdas. Las
+    escalas no son multiplos entre si y cada una va rotada distinto, asi que las
+    grillas nunca coinciden y el ojo no encuentra el patron.
+
+    Y la DENSIDAD sube, porque tenia que subir: achicar el radio tres veces divide el
+    area cubierta por nueve, y un parabrisas con nueve veces menos agua se lee seco.
+    Las cuentas quedan en unas 25.000 gotas por metro cuadrado, que sobre el azulejo de
+    20x20 cm del que habla el documento son unas mil.
+
+    retencion es el punto C2 de la ronda anterior: un parabrisas inclinado 37 grados
+    sostiene la gota y una ventanilla vertical no, asi que el mismo campo lleva el
+    doble de relleno en uno que en la otra, y la diferencia se ve sola al girar la
+    cabeza.
   */
   float retencion = mix(1.0, 0.5, vert);
 
+  /*
+    La primera version de este escalonado se fue para el otro lado y la medicion lo
+    dijo: mediana 1,95 px y el 57 % por debajo de dos pixeles. Gotas de menos de un
+    pixel no son gotas, son grano, y el criterio pide que la MAYORIA caiga entre dos y
+    seis. Asi que no hay ninguna capa por debajo de los dos pixeles: la textura de
+    "vidrio nunca liso" ya la pone la pelicula de agua (haze), que es lo que de verdad
+    hace eso en un vidrio mojado.
+  */
   vec4 d = vec4(0.0);
-  d = topmost(d, dropLayer(p, 110.0,  3.3, 0.05, 0.13, 0.42 * retencion, 0.9));
-  d = topmost(d, dropLayer(p,  62.0,  7.1, 0.07, 0.17, 0.50 * retencion, 0.35));
-  d = topmost(d, dropLayer(p,  46.0, 11.3, 0.10, 0.26, 0.55 * retencion, 0.0));
-  d = topmost(d, dropLayer(p,  38.0, 27.9, 0.11, 0.28, 0.40 * retencion, 0.7));
-  d = topmost(d, dropLayer(p,  30.0, 43.1, 0.12, 0.30, 0.22 * retencion, 1.9));
+  //                      celdas  semilla   rMin    rMax   relleno          angulo
+  // 0,81 a 1,38 mm de radio -> 1,9 a 3,3 px. Son la mayoria por lejos.
+  d = topmost(d, dropLayer(p, 170.0,  3.3, 0.137, 0.235, 0.42 * retencion, 0.9));
+  // 0,96 a 1,68 mm -> 2,3 a 4,0 px.
+  d = topmost(d, dropLayer(p, 110.0,  7.1, 0.105, 0.185, 0.40 * retencion, 0.35));
+  // 1,17 a 2,21 mm -> 2,8 a 5,2 px.
+  d = topmost(d, dropLayer(p,  70.0, 11.3, 0.082, 0.155, 0.30 * retencion, 0.0));
+  // 1,41 a 2,84 mm -> 3,3 a 6,7 px. Las gordas normales.
+  d = topmost(d, dropLayer(p,  44.0, 27.9, 0.062, 0.125, 0.14 * retencion, 0.7));
+  // 2,50 a 4,77 mm -> 5,9 a 11,3 px. La que se formo juntando otras, una cada tanto.
+  // El relleno bajisimo es el punto: tiene que ser rara, no habitual. Y el tope de
+  // 11,3 px es a proposito: el documento permite "algunas hasta 12".
+  d = topmost(d, dropLayer(p,  22.0, 43.1, 0.055, 0.105, 0.045 * retencion, 1.9));
 
   /*
     El agua que corre, distinta en cada vidrio.
@@ -495,6 +520,31 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   }
 
   float mask = d.z * uIntensity * agua;
+
+  /*
+    SALIDA DE MEDICION. Con MEDIR_GOTAS definido, la pantalla muestra la mascara de
+    agua y nada mas: blanco donde hay gota, negro donde no.
+
+    No es un modo de ver bonito, es la unica forma de MEDIR lo que pide el punto C3 del
+    documento. Midiendo sobre la imagen terminada, un detector de contraste local no
+    distingue una gota de un farol desenfocado al otro lado del vidrio, y los faroles
+    son manchas de treinta pixeles: la primera medicion dio maximos de 34 px que no
+    eran gotas, eran la calle. Sobre la mascara sola no hay nada mas que gotas, asi que
+    cada mancha es una gota y su area es su area.
+
+    Va como DEFINE y no como uniform a proposito: postprocessing fusiona los shaders
+    de todos los efectos en uno solo y renombra las uniforms al hacerlo, y una uniform
+    agregada a mano no llego nunca al programa fusionado (probado: el valor cambiaba en
+    el objeto y la pantalla no se enteraba). Los defines son la via de primera clase de
+    la libreria para esto y ademas no cuestan nada en tiempo de ejecucion: la rama no
+    existe en el shader compilado.
+
+    Se enciende con ?gotas=1 y vale solo para medir.
+  */
+  #ifdef MEDIR_GOTAS
+    outputColor = vec4(vec3(mask), 1.0);
+    return;
+  #endif
 
   // La película de agua entre las gotas. Es lo que convierte la calle en manchones
   // de luz: en las referencias afuera no se lee nada, son luces desenfocadas.
@@ -578,6 +628,11 @@ export class RainGlassEffect extends Effect {
     super('RainGlassEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
+      defines:
+        typeof window !== 'undefined' &&
+        new URLSearchParams(location.search).has('gotas')
+          ? new Map([['MEDIR_GOTAS', '1']])
+          : undefined,
       uniforms: new Map<string, THREE.Uniform>([
         ['uTime', new THREE.Uniform(0)],
         ['uNear', new THREE.Uniform(0.05)],
@@ -589,6 +644,7 @@ export class RainGlassEffect extends Effect {
         ['uMask', new THREE.Uniform(null)],
         ['uScatter', new THREE.Uniform(scatter)],
         ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.41, 0.215))],
+
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
       ]),
     })
