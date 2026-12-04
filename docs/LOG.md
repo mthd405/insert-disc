@@ -116,6 +116,46 @@ pulido; lo que lo ensucia es el agua, que la pone el pase de lluvia— y la opac
 se queda, porque esa es el TINTE y es independiente del reflejo. Antes las dos cosas
 estaban mezcladas en el mismo numero.
 
+### La tapa del apoyabrazos: de interpolacion a fisica
+
+Era un acercamiento exponencial al objetivo, `x += (destino - x) * k`, y eso se lee mal
+por una razon concreta: **un exponencial tiene su velocidad maxima en el primer cuadro
+y de ahi solo frena**, asintotico, sin llegar nunca. O sea que arranca de golpe —como
+si la tapa ya viniera lanzada— y despues se arrastra. Ninguna de las dos mitades es lo
+que hace una tapa.
+
+Ahora son dos modelos distintos, porque abrir y cerrar no son la misma cosa:
+
+- **Abrir** es un resorte amortiguado: parte de cero, la mano la acelera y se apoya
+  contra el tope.
+- **Cerrar es una CAIDA**, no un resorte. Esto lo corrigio la medicion: primero lo
+  escribi como un resorte sobreamortiguado y al muestrear el angulo salio
+  `2,50 - 1,49 - 0,64 - 0,42 - 0,21 - 0,11`, o sea FRENANDO sobre el final. Un resorte
+  sobreamortiguado se arrastra hacia su destino exactamente igual que el exponencial
+  que acababa de sacar: cambia la formula y no cambia el defecto. Con aceleracion
+  constante los pasos quedan `0,08 - 0,17 - 0,26 - 0,37`, acelerando hasta el marco.
+
+Los dos extremos son topes de verdad: al llegar se recorta el valor y se mata la
+velocidad, si no el subamortiguado abriria mas que abierto y la caida seguiria de largo.
+Y el paso se parte en trozos de 1/120 s, porque un resorte integrado con el paso de un
+cuadro largo —una pestana que vuelve del fondo— se vuelve inestable y la tapa sale
+disparada.
+
+**Los numeros salen de simular la integracion FUERA del navegador**, porque el panel
+incrustado estrangula el loop a un cuadro por segundo y cualquier medicion de tiempo
+desde adentro mide la politica de ahorro del navegador, no la animacion. Como la
+animacion es una integracion pura, simularla da la curva exacta:
+
+```
+rigidez  zeta   llega     velocidad al llegar
+   150   0.62   216 ms          0.0255     golpea, y abre demasiado rapido
+    85   0.70   350 ms          0.0054     <- esta
+    85   0.90   650 ms          0.0009     se arrastra sobre el final
+    60   1.00  1033 ms          0.0004     asintotico, el defecto de antes
+```
+
+Abrir 350 ms y cerrar 366 ms: duran casi lo mismo y se leen distinto, que es el punto.
+
 ### Anisotropia en los lightmaps: probada, medida y descartada
 
 Los lightmaps vienen adentro del glb y nadie les tocaba el filtrado, asi que quedaban

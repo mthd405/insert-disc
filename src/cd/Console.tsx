@@ -100,19 +100,101 @@ export function Console() {
 
   const lid = useRef<THREE.Group>(null)
   const openRef = useRef(0)
+  const vel = useRef(0)
   const { tapa, material } = useConsoleParts()
 
   useFrame((_, dt) => {
     if (!lid.current) return
     /*
-      La tapa tiene peso. Se abre con un amortiguado que arranca decidido y frena
-      sobre el final, como una tapa con bisagra de verdad; cerrar es más rápido que
-      abrir, porque la gravedad ayuda. Una interpolación lineal se lee a animación
-      de menú al instante.
+      ===========================================================================
+      LA TAPA ES UN RESORTE CON FRENO, NO UNA INTERPOLACION
+      ===========================================================================
+
+      Antes era un acercamiento exponencial al objetivo: `x += (destino - x) * k`. Eso
+      se lee mal y vale decir por que, porque es el error mas comun en animacion de
+      interfaz. Un exponencial tiene su velocidad MAXIMA en el primer cuadro y de ahi
+      solo frena, asintotico, sin llegar nunca. O sea: arranca de golpe —como si la
+      tapa ya viniera lanzada— y despues se arrastra. Ninguna de las dos mitades es lo
+      que hace una tapa.
+
+      Una tapa con bisagra hace lo contrario en la primera mitad: parte de cero, la
+      mano la ACELERA, y recien despues decide como termina. Eso es un resorte con
+      amortiguacion, que son dos lineas de integracion y tiene la forma correcta
+      gratis.
+
+      Y las dos direcciones no son iguales, porque no lo son en el mundo:
+
+      ABRIR va subamortiguado (zeta 0.62). La tapa sube, pasa un poco de largo y se
+      asienta contra su tope. Ese pasarse apenas y volver es lo que hace que se lea
+      como una pieza con masa y no como un valor animandose.
+
+      CERRAR NO ES UN RESORTE: ES UNA CAIDA. Y esto lo corrigio la medicion, porque
+      primero lo escribi como un resorte sobreamortiguado y al muestrear el angulo salio
+      2,50 - 1,49 - 0,64 - 0,42 - 0,21 - 0,11, o sea FRENANDO sobre el final. Un resorte
+      sobreamortiguado se arrastra hacia su destino exactamente igual que el exponencial
+      que acabo de sacar: cambia la formula y no cambia el defecto.
+
+      Una tapa que se cierra hace lo contrario: la gravedad la acelera todo el camino y
+      se detiene de golpe contra el marco. Asi que la bajada va con aceleracion
+      constante, sin resorte y sin freno, y el tope hace el resto. El golpe ya lo pone
+      el audio; lo que faltaba era que la imagen llegara acelerando.
+
+      Los dos extremos son TOPES de verdad: al llegar se recorta el valor y se mata la
+      velocidad. Sin eso, el subamortiguado abriria mas que abierto, la tapa
+      atravesaria su propia bisagra, y la caida seguiria de largo.
     */
-    const target = open ? 1 : 0
-    const k = 1 - Math.pow(open ? 0.006 : 0.0015, dt)
-    openRef.current += (target - openRef.current) * k
+    /*
+      Los numeros salen de simular esta misma integracion fuera del navegador, porque
+      aca el panel estrangula el loop de render a un cuadro por segundo y cualquier
+      medicion de tiempo desde adentro mide la politica de ahorro del navegador. Como
+      la animacion es una integracion pura, simularla da la curva exacta.
+
+      Barrido de rigidez y amortiguacion, mirando cuanto tarda en llegar y a que
+      velocidad LLEGA (que es lo que decide si se apoya o si golpea):
+
+          rigidez  zeta   llega     velocidad al llegar
+             150   0.62   216 ms          0.0255     golpea, y abre demasiado rapido
+              85   0.70   350 ms          0.0054     <- esta
+              85   0.90   650 ms          0.0009     se arrastra sobre el final
+              60   1.00  1033 ms          0.0004     asintotico, el defecto de antes
+    */
+    const destino = 1
+    const rigidez = 85
+    const zeta = 0.7
+    const amortiguacion = 2 * zeta * Math.sqrt(rigidez)
+    /*
+      La caida, en unidades de "tapa abierta" por segundo al cuadrado. 14 es lo que
+      hace que el recorrido entero dure algo menos de cuatro decimas, que es lo que
+      tarda una tapa de apoyabrazos en caer de verdad.
+    */
+    const GRAVEDAD = 14
+
+    /*
+      El paso se parte en trozos de 1/120 s como maximo. Un resorte integrado con el
+      paso de un cuadro largo —una pestana que vuelve del fondo, una maquina que se
+      traba— se vuelve inestable y la tapa sale disparada. Partirlo cuesta nada y
+      elimina la clase entera de problema.
+    */
+    let resto = Math.min(dt, 0.1)
+    while (resto > 0) {
+      const h = Math.min(resto, 1 / 120)
+      const a = open
+        ? rigidez * (destino - openRef.current) - amortiguacion * vel.current
+        : -GRAVEDAD
+      vel.current += a * h
+      openRef.current += vel.current * h
+      resto -= h
+    }
+
+    // los topes, que son el marco y la bisagra
+    if (openRef.current > 1) {
+      openRef.current = 1
+      if (vel.current > 0) vel.current = 0
+    } else if (openRef.current < 0) {
+      openRef.current = 0
+      if (vel.current < 0) vel.current = 0
+    }
+
     lid.current.rotation.x = openRef.current * ABIERTA
   })
 
