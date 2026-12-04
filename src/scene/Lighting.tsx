@@ -43,7 +43,10 @@ function EnvironmentProbe() {
     scene.environment = null
     cam.update(gl, scene)
     scene.environment = rt.texture
-    scene.environmentIntensity = 0.95
+    // Ojo con este numero: la sonda captura la ciudad ENTERA, asi que cada vez que
+    // se agrega algo brillante afuera, el interior se aclara solo. Con la vidriera
+    // nueva, 0.95 pintaba de naranja hasta el techo.
+    scene.environmentIntensity = 0.5
     if (prev) prev.dispose?.()
     done.current = true
   })

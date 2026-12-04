@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { audio } from '../audio/AudioEngine'
 
 /**
  * Lo que se mueve alrededor: autos que pasan y gente con paraguas en la vereda.
@@ -28,6 +29,7 @@ interface CarCfg {
 function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
   const group = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
+  const sono = useRef(false)
 
   useFrame((state) => {
     if (!group.current) return
@@ -39,6 +41,20 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
     // rebote de suspensión sobre el pavimento roto
     group.current.position.y = Math.sin(t * 90) * 0.012 + cfg.height / 2
     group.current.rotation.x = Math.sin(t * 73) * 0.006
+
+    /*
+      El sonido se dispara cuando el auto entra en el tramo cercano, no cuando ya
+      esta al lado: un auto se escucha ANTES de verse pasar, y si el audio arranca
+      en el punto mas cercano se pierde justo la parte que el oido usa para saber
+      que algo se acerca.
+      `sono` evita repetirlo mientras sigue adentro del tramo.
+      */
+    const lejos = Math.abs(z) > 26
+    if (lejos) sono.current = false
+    else if (!sono.current && Math.abs(z) < 24) {
+      sono.current = true
+      audio.passBy(cfg.lane < -3 ? -1 : 1, cfg.speed * 26, Math.abs(cfg.lane) / 4)
+    }
 
     if (light.current) {
       // la luz solo existe cuando el auto está cerca: no gastamos una luz en algo a 50 m

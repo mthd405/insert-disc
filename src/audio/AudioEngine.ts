@@ -381,6 +381,72 @@ export class AudioEngine {
     src.start(t)
   }
 
+  /**
+   * Un auto que pasa.
+   *
+   * El efecto Doppler no es un adorno: es la única razón por la que el oído sabe que
+   * algo pasó AL LADO y no de frente. Mientras se acerca, las ondas llegan apretadas
+   * y el sonido sube; cuando se aleja, se estiran y baja. El salto ocurre justo en el
+   * punto más cercano, y es brusco: por eso el barrido de frecuencia está partido en
+   * dos tramos con un quiebre en el medio y no es una rampa suave.
+   *
+   * El sonido en sí son dos capas, que es de lo que está hecho un auto pasando sobre
+   * asfalto mojado: el ruido de los neumáticos desplazando agua (ruido de banda ancha,
+   * agudo) y el motor (ruido grave, filtrado bajo). En lluvia la primera domina.
+   *
+   * `lado` va de -1 a 1 y es por dónde pasa. La panoramización recorre el estéreo
+   * durante la pasada, que es lo que termina de ubicarlo en el espacio.
+   */
+  passBy(lado = -1, velocidad = 1, lejania = 1) {
+    const c = this.ctx
+    if (!c) return
+    const t = c.currentTime
+    const dur = 1.9 / velocidad
+    const cerca = t + dur * 0.45        // el momento del paso
+
+    const g = c.createGain()
+    const pan = c.createStereoPanner()
+    g.connect(pan).connect(this.master)
+
+    // sube al acercarse y cae al alejarse, con el pico en el punto mas cercano
+    const vol = 0.085 / (0.6 + lejania)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, cerca)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+
+    // la panoramica cruza: se acerca por un lado y se va por el otro
+    pan.pan.setValueAtTime(lado * 0.85, t)
+    pan.pan.linearRampToValueAtTime(-lado * 0.85, t + dur)
+
+    // neumaticos sobre agua
+    const neu = c.createBufferSource()
+    neu.buffer = this.noiseBuffer(dur + 0.3)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 0.7
+    bp.frequency.setValueAtTime(900, t)
+    bp.frequency.linearRampToValueAtTime(1500, cerca)      // acercandose: sube
+    bp.frequency.linearRampToValueAtTime(620, t + dur)     // alejandose: cae
+    neu.connect(bp).connect(g)
+
+    // motor
+    const mot = c.createBufferSource()
+    mot.buffer = this.noiseBuffer(dur + 0.3)
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(210, t)
+    lp.frequency.linearRampToValueAtTime(330, cerca)
+    lp.frequency.linearRampToValueAtTime(150, t + dur)
+    const mg = c.createGain()
+    mg.gain.value = 0.55
+    mot.connect(lp).connect(mg).connect(g)
+
+    neu.start(t)
+    mot.start(t)
+    neu.stop(t + dur + 0.2)
+    mot.stop(t + dur + 0.2)
+  }
+
   dispose() {
     if (this.dropTimer) clearTimeout(this.dropTimer)
     this.rainNodes.forEach((n) => {

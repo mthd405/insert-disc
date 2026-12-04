@@ -2,6 +2,7 @@ import { Interior } from './Interior'
 import { City } from './City'
 import { DriverCamera } from './DriverCamera'
 import { Effects } from './Effects'
+import { DashDetails, HojaEnElVidrio } from './DashDetails'
 import { Gauges } from './Gauges'
 import { Glass } from './Glass'
 import { Lighting } from './Lighting'
@@ -28,6 +29,8 @@ export function Scene() {
       <Interior />
       <Glass />
       <Gauges />
+      <DashDetails />
+      <HojaEnElVidrio />
 
       {/*
         La guantera y la visera quedan afuera: el modelo del Jaguar no tiene hueco de

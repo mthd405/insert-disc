@@ -61,10 +61,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     antes en la cadena: acá solo hay que tenir de rojo lo que el bloom ya esparcio.
   */
   float jitter = hash12(uv * 311.7) * 6.2831;
-  for (int i = 0; i < 24; i++) {
+  for (int i = 0; i < 16; i++) {
     float fi = float(i);
     float ang = jitter + fi * 2.39996;        // angulo aureo: espiral sin patron
-    float rad = sqrt((fi + 0.5) / 24.0) * uRadius;
+    float rad = sqrt((fi + 0.5) / 16.0) * uRadius;
     vec2 off = vec2(cos(ang), sin(ang)) * rad;
     off.x /= uAspect.x;
     vec3 sm = texture2D(inputBuffer, uv + off).rgb;

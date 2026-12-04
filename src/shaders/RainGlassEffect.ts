@@ -274,7 +274,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // La película de agua entre las gotas. Es lo que convierte la calle en manchones
   // de luz: en las referencias afuera no se lee nada, son luces desenfocadas.
   vec3 wet = haze(uv, 4.6 * uBlur);
-  vec3 lens = haze(uv + d.xy * uIntensity, 0.9);
+  // adentro de la gota la imagen va NITIDA: es una lente, no un vidrio esmerilado.
+  // Ademas se ahorran nueve muestras por pixel sobre toda la pantalla.
+  vec3 lens = texture2D(inputBuffer, uv + d.xy * uIntensity).rgb;
 
   vec3 col = mix(wet, lens, mask);
 

@@ -60,8 +60,13 @@ function Asphalt() {
         `mirror` es la mezcla del reflejo — en 0 el material no refleja nada y la calle
         queda negra, que es justamente lo que no queremos.
       */}
+      {/*
+        El reflejo del asfalto renderiza la escena entera otra vez. A 512 costaba casi
+        un tercio del frame para algo que despues pasa por el desenfoque de la lente,
+        por la bruma del parabrisas y por el grano: a 256 no se distingue.
+      */}
       <MeshReflectorMaterial
-        resolution={512}
+        resolution={256}
         mixBlur={0.85}
         mixStrength={10}
         blur={[300, 90]}
@@ -230,6 +235,50 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
   )
 }
 
+/**
+ * La vidriera de enfrente, y el farol de la vereda de la izquierda.
+ *
+ * Son la fuente grande y cercana que faltaba. En la foto de referencia el parabrisas
+ * esta lleno de luz porque hay algo brillante a pocos metros, y mi calle solo tenia
+ * luces chicas y lejanas: por mas que subiera el bloom, no habia de donde sacar luz.
+ *
+ * Clave: van SIN pointLight. Son geometria emisiva y nada mas.
+ *
+ * Una luz de verdad aca entraria por el parabrisas y volveria a lavar el tablero de
+ * naranja, que es justo el problema que costo tres iteraciones arreglar. Lo que se
+ * necesita no es que iluminen la cabina: se necesita que esten BRILLANTES EN EL
+ * CUADRO, para que el bloom las esparza y, sobre todo, para que la pelicula de agua
+ * del parabrisas las disperse. El brillo del vidrio sale de ahi, no de la calle.
+ */
+function Vidriera({ position, size, color, scale = 1 }: {
+  position: [number, number, number]
+  size: [number, number]
+  color: [number, number, number]
+  scale?: number
+}) {
+  return (
+    <group position={position}>
+      {/* el vidrio iluminado */}
+      <mesh>
+        <planeGeometry args={size} />
+        <meshBasicMaterial color={color.map((c) => c * scale) as unknown as THREE.ColorRepresentation} />
+      </mesh>
+      {/* el marco, que la recorta y le da escala de local */}
+      <mesh position={[0, 0, -0.04]}>
+        <planeGeometry args={[size[0] + 0.3, size[1] + 0.3]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* los montantes: sin ellos es un rectangulo de luz y no una vidriera */}
+      {[-0.32, 0.32].map((f) => (
+        <mesh key={f} position={[size[0] * f, 0, 0.01]}>
+          <planeGeometry args={[0.06, size[1]]} />
+          <meshStandardMaterial color="#09090b" roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function Neon({
   text,
   color,
@@ -322,6 +371,19 @@ export function City() {
       ))}
 
       {/* faroles de sodio. Solo los dos más cercanos tienen luz real */}
+      {/*
+        El farol de la vereda de enfrente, cerca y adelante. Es el que cae arriba a la
+        izquierda del cuadro, como en la referencia. Va emisivo y sin luz propia por lo
+        mismo que la vidriera.
+      */}
+      <group position={[-5.6, 0, -6.5]} rotation={[0, Math.PI, 0]}>
+        <Streetlight z={0} />
+      </group>
+
+      {/* la vidriera de un local abierto, enfrente y a la izquierda */}
+      <Vidriera position={[-6.2, 2.1, -12.5]} size={[3.8, 2.6]} color={[1.75, 1.22, 0.7]} />
+      <Vidriera position={[-6.0, 2.0, -19.0]} size={[2.6, 2.0]} color={[1.35, 1.05, 0.75]} />
+
       <Streetlight z={-9} lit />
       <Streetlight z={-23} lit />
       <Streetlight z={-37} />

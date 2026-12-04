@@ -283,3 +283,43 @@ Lo bueno de que la dispersión viva adentro del pase de lluvia es que está reco
 la máscara de vidrio: sube el brillo del parabrisas **sin tocar el tablero**. Eso
 permitió bajar el farol de sodio de 72 a 54 y matar la banda ámbar del punto 3 en la
 misma pasada.
+
+---
+
+## Ronda 2 — la fuente que faltaba, detalles y audio
+`94-final-vidriera-y-leds.jpg`
+
+**La vidriera de enfrente.** Era la brecha más grande y resultó ser simple: la calle no
+tenía ninguna fuente grande y cercana, solo luces chicas y lejanas, así que por más que
+subiera el bloom no había de dónde sacar luz. Puse una vidriera iluminada y un farol en
+la vereda de la izquierda, a unos seis metros.
+
+Lo importante: **van sin `pointLight`, solo geometría emisiva**. Una luz de verdad ahí
+entraría por el parabrisas y volvería a lavar el tablero de naranja, que es el problema
+que costó tres iteraciones arreglar. Lo que hace falta no es que iluminen la cabina
+sino que estén brillantes EN EL CUADRO, para que el bloom las esparza y la película de
+agua las disperse.
+
+**Me mordió la sonda de entorno.** Al agregar la vidriera, el primer render salió con
+todo el interior naranja. La sonda captura la ciudad entera una vez y la usa como
+reflejo: cada cosa brillante que se agrega afuera aclara el interior sola. Bajé
+`environmentIntensity` de 0.95 a 0.5. Vale tenerlo presente para la próxima.
+
+**Los detalles de la foto.** Tres LEDs rojos minúsculos en el tablero —ocupan diez
+píxeles y son de lo primero que ve el ojo, porque son los únicos rojos puros del
+cuadro— y la hoja pegada al parabrisas, corrida a propósito para que quede a contraluz
+contra la vidriera. Es el accidente que una escena generada nunca tiene.
+
+**Audio de los autos que pasan, con doppler.** El barrido de frecuencia está partido en
+dos tramos con un quiebre en el punto más cercano, no es una rampa suave: ese salto
+brusco es precisamente lo que el oído usa para saber que algo pasó al lado y no de
+frente. Dos capas: neumáticos desplazando agua y motor. El sonido arranca cuando el
+auto entra en el tramo cercano, no cuando ya está al lado, porque un auto se escucha
+antes de verse pasar.
+
+**Rendimiento: no lo pude medir.** Dio 30 fps clavados dos veces, pero el panel del
+navegador estaba oculto y en segundo plano limita a 30: la medición no significa nada.
+Igual bajé el reflejo del asfalto de 512 a 256 (renderiza la escena entera otra vez, y
+después pasa por el desenfoque, la bruma y el grano: no se distingue), saqué nueve
+muestras por píxel del interior de las gotas y el halo pasó de 24 a 16 muestras.
+**Convendría que midas los fps con la ventana en primer plano.**
