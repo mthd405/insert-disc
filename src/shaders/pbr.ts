@@ -247,7 +247,28 @@ if ( uDesgaste > 0.0 ) {
   roughnessFactor *= mix( 1.0 - uDesgaste * 0.75, 1.0 + uDesgaste * 0.3, dg );
 }
 roughnessFactor = clamp( roughnessFactor, 0.015, 1.0 );
+
 `
+
+/*
+  ACA ESTUVO EL ANTIALIAS ESPECULAR DEL INTERIOR, Y SE FUE PORQUE NO HACIA NADA.
+
+  La idea era buena y el diagnostico era malo. Las aletas de las rejillas del tablero
+  y el canto de arriba del tablero salen en la captura como LINEAS PUNTEADAS —tramos
+  encendidos y tramos negros a lo largo de un borde que deberia ser continuo— y eso
+  parece parpadeo especular de geometria fina, que es justo lo que el GSAA arregla en
+  los biseles de la caja de CD.
+
+  Medido: la energia de alta frecuencia en esas zonas se movio entre -0,1 % y +3,2 %,
+  o sea nada, y del lado malo. Y mirando las dos capturas pegadas una encima de la
+  otra, las rejillas quedan identicas.
+
+  Por que no servia: el problema no es el BRILLO de la aleta, es su COBERTURA. El
+  pixel no esta decidiendo mal cuanta luz refleja; esta decidiendo si la aleta esta o
+  no esta. Ensanchar el lobulo especular no agrega informacion que nunca se muestreo.
+
+  Lo que si lo arregla es muestrear mas, y esta en DPR de src/App.tsx.
+*/
 
 const FRAG_NORMAL = /* glsl */ `
 normal = normalize( ( viewMatrix * vec4(

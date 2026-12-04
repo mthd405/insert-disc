@@ -6,6 +6,53 @@ import { Scene } from './scene/Scene'
 import { Cargando } from './ui/Cargando'
 import { Hud } from './ui/Hud'
 
+/**
+ * CUANTOS PIXELES SE DIBUJAN DE VERDAD POR CADA PIXEL DE PANTALLA.
+ *
+ * El piso sube de 1,25 a 1,5, y el motivo es un argumento viejo que resulto estar mal.
+ *
+ * El comentario de `multisampling={0}` en scene/Effects.tsx dice, para justificar que
+ * la escena se dibuje sin MSAA: "con dpr en 2 la escena ya se renderiza al doble de
+ * pixeles, que es supermuestreo de hecho". El problema es que `dpr` no lo elegimos
+ * nosotros: R3F toma el de la PANTALLA y lo recorta a este rango. En un monitor comun
+ * de 1080p, `devicePixelRatio` vale 1, asi que el piso de 1,25 es lo que se usa. El
+ * "dpr en 2" del que hablaba el comentario solo pasa en pantallas Retina.
+ *
+ * O sea que la escena venia sin MSAA Y casi sin supermuestreo, y eso es exactamente
+ * lo que Santi describio: "el Selection Tool tiene como poca resolucion y se ve el
+ * escalonado", y despues "se ven algunos artifacts todavia" en la periferia. En la
+ * captura se ven como lineas punteadas a lo largo de las aletas de las rejillas y del
+ * canto del tablero: geometria mas fina que un pixel, que el rasterizador toma o deja.
+ *
+ * Y no se arregla con filtros. Probe las dos cosas que parecian:
+ *
+ *   SMAA (ronda 12): medido, 0,13632 contra 0,13492 en el decil de bordes mas duros.
+ *   Nada, y del lado malo. Es logico: un filtro de pantalla suaviza un borde que YA
+ *   se muestreo, no puede recuperar una aleta que nunca entro en ningun pixel.
+ *
+ *   Antialias especular por varianza de la normal (GSAA): tambien medido, tambien
+ *   nada. Lo mire ademas a ojo, con las dos capturas al lado: las rejillas quedan
+ *   igual de punteadas. Tiene sentido, porque el problema no es el brillo, es la
+ *   COBERTURA: el pixel no esta decidiendo mal cuanta luz refleja la aleta, esta
+ *   decidiendo si la aleta esta o no esta.
+ *
+ * Lo unico que resuelve cobertura es muestrear mas. MSAA esta descartado —N8AO no
+ * puede leer la profundidad de un buffer multimuestreado y el cuadro sale negro— asi
+ * que queda el supermuestreo, que es esto.
+ *
+ * EL COSTO, QUE ES REAL: 1,5 contra 1,25 son un 44 % mas de pixeles. Se puede pisar
+ * con `?dpr=1.25` para volver atras, o `?dpr=2` para ver cuanto mas se gana, sin
+ * recompilar. No subo mas por defecto porque el salto a 2 son 2,56 veces los pixeles
+ * de antes y eso ya no lo puedo medir desde aca: el panel del navegador estrangula el
+ * dibujado a un cuadro por segundo, asi que cualquier numero de rendimiento que
+ * sacara seria inventado.
+ */
+const DPR = (() => {
+  if (typeof window === 'undefined') return [1.5, 2] as [number, number]
+  const v = parseFloat(new URLSearchParams(location.search).get('dpr') ?? '')
+  return Number.isFinite(v) ? ([v, v] as [number, number]) : ([1.5, 2] as [number, number])
+})()
+
 export function App() {
   useAudio()
 
@@ -14,7 +61,7 @@ export function App() {
       <Canvas
         // mas pixeles de verdad: el resto de la cadena solo puede conservar
         // detalle, no inventarlo
-        dpr={[1.25, 2]}
+        dpr={DPR}
         gl={{
           // el antialias del contexto no se usa cuando hay EffectComposer: lo
           // resuelve el `multisampling` del composer, que es donde hay que subirlo
