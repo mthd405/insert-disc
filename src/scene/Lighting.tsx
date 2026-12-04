@@ -60,10 +60,11 @@ function HeadUnitGlow() {
   useFrame((state) => {
     if (!light.current) return
     const t = state.clock.elapsedTime
-    // Un display de equipo alumbra el tablero que tiene al lado, no el auto entero.
-    // Con decay cuadrático y 1 m de alcance, cualquier valor por encima de 0.5 pinta
-    // toda la cabina de verde.
-    const target = power ? (playing ? 0.34 : 0.26) : 0
+    // Un display alumbra el tablero que tiene AL LADO, no el auto entero. Con el
+    // equipo en el centro del tablero y el apoyabrazos a 30 cm, cualquier valor por
+    // encima de 0.1 pinta de verde la consola, la tapa y la palanca. Ya me paso dos
+    // veces: es el error mas facil de cometer con una luz puntual en un espacio chico.
+    const target = power ? (playing ? 0.055 : 0.04) : 0
     // el display de un equipo viejo no es estable, late apenas
     const flick = power ? 1 + Math.sin(t * 7.3) * 0.03 + Math.sin(t * 23.1) * 0.015 : 1
     light.current.intensity += (target * flick - light.current.intensity) * 0.08
@@ -72,10 +73,10 @@ function HeadUnitGlow() {
   return (
     <pointLight
       ref={light}
-      position={[0, 0.78, -0.22]}
+      position={[0.15, 0.52, -0.28]}
       color="#4fe39a"
       intensity={0}
-      distance={0.55}
+      distance={0.3}
       decay={2}
     />
   )

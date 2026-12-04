@@ -8,9 +8,9 @@
  *   3. el audio en       public/audio/<id>/<n>.mp3
  *   4. borrar `palette` — solo se usa para generar la tapa falsa
  *
- * `where` define de dónde se saca el disco. La colección ordenada vive en el
- * compartimento de la consola central, parada en fila; en la guantera quedan unos
- * pocos sueltos, tirados como en un auto de verdad.
+ * Los 19 discos viven en el compartimento de la consola central, parados en fila.
+ * Son 19 y no un número redondo porque es lo que entra: el hueco mide 198 mm y cada
+ * caja tiene 10 mm de lomo.
  */
 
 export type AlbumSource = 'console' | 'glovebox' | 'visor'
@@ -232,38 +232,6 @@ export const ALBUMS: Album[] = [
     palette: ['#2e2414', '#f5edd9', '#e6c04a'],
     wear: 0.26,
     tracks: [t('Último verano', 256), t('Balneario', 212), t('Fogón', 243), t('Marzo', 198)],
-  },
-  {
-    id: 'g01',
-    title: 'Sin Tapa',
-    artist: 'Desconocido',
-    year: 1996,
-    where: 'glovebox',
-    burned: true,
-    palette: ['#2b2b2b', '#dcdcdc', '#8c8c8c'],
-    wear: 0.95,
-    tracks: [t('Pista 1', 217), t('Pista 2', 243), t('Pista 3', 196)],
-  },
-  {
-    id: 'g02',
-    title: 'Simples 92-95',
-    artist: 'Varios',
-    year: 1995,
-    where: 'glovebox',
-    palette: ['#391b12', '#f0e2d2', '#cf6b35'],
-    wear: 0.8,
-    tracks: [t('Lado A', 234), t('Lado B', 251), t('Bonus', 188)],
-  },
-  {
-    id: 'g03',
-    title: 'Mixtape — Sin nombre',
-    artist: 'Grabado en casa',
-    year: 2001,
-    where: 'glovebox',
-    burned: true,
-    palette: ['#143d2a', '#101010', '#7fd69b'],
-    wear: 1.0,
-    tracks: [t('Pista 1', 265), t('Pista 2', 207), t('Pista 3', 232)],
   },
 ]
 

@@ -267,3 +267,44 @@ canvas {
 .tray-btns button.primary:hover {
   background: var(--sodio);
 }
+
+/* ------------------------------------------------------------------ créditos */
+/* El modelo del interior es CC BY 4.0: la atribución es condición de uso, no
+   cortesía. Discreto para no competir con la escena, pero sin esconderlo. */
+.creditos {
+  position: fixed;
+  left: 18px;
+  bottom: 14px;
+  z-index: 20;
+}
+.creditos-link {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: rgba(226, 216, 196, 0.3);
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.creditos-link:hover {
+  color: rgba(226, 216, 196, 0.72);
+}
+.creditos-panel {
+  position: absolute;
+  left: 0;
+  bottom: 26px;
+  width: 310px;
+  padding: 14px 16px;
+  background: rgba(8, 9, 11, 0.9);
+  border: 1px solid rgba(226, 216, 196, 0.12);
+  color: rgba(226, 216, 196, 0.62);
+  font-size: 11px;
+  line-height: 1.55;
+  backdrop-filter: blur(6px);
+}
+.creditos-panel p { margin: 0 0 9px; }
+.creditos-panel p:last-child { margin-bottom: 0; }
+.creditos-panel a { color: rgba(226, 216, 196, 0.85); }

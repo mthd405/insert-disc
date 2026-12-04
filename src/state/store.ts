@@ -106,6 +106,9 @@ export const useStore = create<State>((set, get) => ({
       caseOpen: false,
       caseFlipped: false,
       openDrawer: null,
+      // al poner el disco se cierra el apoyabrazos: tenes una mano ocupada
+      consoleOpen: false,
+      hoverId: null,
       power: true,
       playing: true,
       trackIndex: 0,

@@ -61,7 +61,7 @@ export function Gauges() {
 
     const g = 0.012 * lit.current
     if (glow.current) glow.current.intensity = g
-    const o = 0.08 + lit.current * 0.42
+    const o = 0.06 + lit.current * 0.3
     mats.speed.opacity = o
     mats.tach.opacity = o
   })

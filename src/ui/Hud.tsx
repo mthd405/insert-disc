@@ -158,7 +158,56 @@ export function Hud() {
 
       {view === 'cabin' && (
         <div className="tip">
-          mové el mouse para mirar · <b>C</b> discos · <b>G</b> guantera
+          mové el mouse para mirar · <b>C</b> discos · <b>espacio</b> play
+        </div>
+      )}
+
+      <Creditos />
+    </div>
+  )
+}
+
+/**
+ * Créditos.
+ *
+ * El interior del auto es un modelo de Gerhald bajo CC BY 4.0, y esa licencia PIDE
+ * atribución: no es una cortesía, es la condición de uso. Va discreto abajo a la
+ * izquierda para no competir con la escena, pero visible sin tener que buscarlo.
+ */
+function Creditos() {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="creditos">
+      <button className="creditos-link" onClick={() => setAbierto((v) => !v)}>
+        créditos
+      </button>
+      {abierto && (
+        <div className="creditos-panel">
+          <p>
+            <b>Noche de lluvia — 1994</b>
+            <br />
+            Escena interactiva. Buenos Aires, algún martes a la madrugada.
+          </p>
+          <p>
+            Interior del auto: <b>&ldquo;Car interior&rdquo;</b> de{' '}
+            <a href="https://sketchfab.com/Gerhald" target="_blank" rel="noreferrer noopener">
+              Gerhald
+            </a>
+            , bajo{' '}
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              CC BY 4.0
+            </a>
+            . Reescalado, reorientado, separado por zonas y con la luz horneada para
+            esta escena.
+          </p>
+          <p>
+            Todo lo demás —cajas de CD, tapas, lomos, lluvia, sonido— está generado por
+            código. No se descarga una sola textura ni un solo sample.
+          </p>
         </div>
       )}
     </div>

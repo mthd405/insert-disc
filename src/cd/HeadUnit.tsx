@@ -13,9 +13,15 @@ import { useStore } from '../state/store'
  * de un LCD de verdad, y evita depender de una fuente externa.
  */
 
-const UNIT_X = 0
-const UNIT_Y = 0.765
-const UNIT_Z = -0.344
+/*
+  El hueco DIN en el centro del tablero del Jaguar, medido sobre el modelo: la zona
+  central va de X -0.069 a 0.365 con la cara mirando al conductor en Z -0.344. Antes
+  estaba en Y 0.765, que era la altura del tablero del proxy; acá el tablero entero
+  termina en 0.632.
+*/
+const UNIT_X = 0.15
+const UNIT_Y = 0.502
+const UNIT_Z = -0.341
 const W = 0.178
 const H = 0.05
 
@@ -179,13 +185,13 @@ function Button({
           roughness={0.52}
           metalness={0.1}
           emissive={active ? '#2a6a48' : '#000000'}
-          emissiveIntensity={active ? 0.6 : 0}
+          emissiveIntensity={active ? 0.25 : 0}
         />
       </RoundedBox>
       {label && (
         <mesh position={[0, 0, 0.0028]}>
           <planeGeometry args={[size[0] * 0.6, size[1] * 0.45]} />
-          <meshBasicMaterial color={hovered ? '#9effc8' : '#4a6a58'} toneMapped={false} transparent opacity={0.9} />
+          <meshBasicMaterial color={hovered ? '#6fbe92' : '#35493e'} transparent opacity={0.8} />
         </mesh>
       )}
     </group>
@@ -238,7 +244,13 @@ export function HeadUnit() {
       {/* display */}
       <mesh position={[-0.028, 0.009, 0.0146]}>
         <planeGeometry args={[0.1, 0.021]} />
-        <meshBasicMaterial map={lcd} toneMapped={false} />
+        {/*
+          El display va con toneMapped activo y opacidad baja. Con toneMapped={false}
+          el LCD se saltea el ACES y queda en verde puro saturado, que a 30 cm del
+          tablero mancha media consola. Un LCD de equipo viejo es tenue: se lee porque
+          todo lo demas esta oscuro, no porque brille.
+        */}
+        <meshBasicMaterial map={lcd} transparent opacity={0.34} />
       </mesh>
       {/* el vidrio del display */}
       <mesh position={[-0.028, 0.009, 0.0152]}>
@@ -306,7 +318,7 @@ export function HeadUnit() {
         <group ref={knob} position={[0, 0, 0.005]}>
           <mesh position={[0, 0.008, 0]}>
             <boxGeometry args={[0.0018, 0.007, 0.001]} />
-            <meshBasicMaterial color={power ? '#6effb0' : '#333'} toneMapped={false} />
+            <meshBasicMaterial color={power ? '#45a877' : '#222'} />
           </mesh>
         </group>
       </group>
