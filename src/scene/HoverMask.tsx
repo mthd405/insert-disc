@@ -49,6 +49,24 @@ export function haySenalado() {
   return senalado !== null
 }
 
+/*
+  A mano desde la consola, en desarrollo, y por una razón que costó rato entender.
+
+  `senalado` es una variable de MÓDULO. Si uno la toca desde la consola con un
+  `import('/src/scene/HoverMask.tsx')`, lo que recibe no es necesariamente el módulo que
+  está usando la aplicación: en cuanto hubo una recarga en caliente, Vite sirve el
+  módulo con otra URL (`?t=…`) y conviven dos copias, cada una con SU variable. Uno
+  marca un objeto en una copia y el pase lee la otra, que sigue vacía. Desde afuera eso
+  se ve igual que un efecto que no anda.
+
+  Colgándolo del window desde adentro, la consola toca siempre la copia viva.
+*/
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  const w = window as unknown as Record<string, unknown>
+  w.__marcarSenalado = marcarSenalado
+  w.__haySenalado = haySenalado
+}
+
 const vertSilueta = /* glsl */ `
 void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -70,6 +88,21 @@ export function useHoverMask() {
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
       generateMipmaps: false,
+      /*
+        MULTIMUESTREO, y es lo que saca el escalonado.
+
+        La silueta sale de dibujar un objeto en blanco sobre negro, asi que su borde es
+        un salto de 0 a 1: un escalon de un pixel, duro. El pase saca el contorno del
+        GRADIENTE de esa mascara, de modo que un escalon duro da un contorno duro —y
+        encima, al estar la mascara a menor resolucion que la pantalla, el escalon
+        venia agrandado—. Eso es el "se ve el escalonado".
+
+        Con cuatro muestras por pixel el borde deja de ser 0 o 1 y pasa a ser COBERTURA:
+        un pixel que la silueta cruza por la mitad vale 0,5. El gradiente de eso es
+        suave, y el contorno sale con el canto limpio sin tener que desenfocarlo —que
+        era la otra salida y es peor, porque un contorno desenfocado se lee a sombra.
+      */
+      samples: 4,
     })
     const mat = new THREE.ShaderMaterial({
       vertexShader: vertSilueta,
@@ -83,13 +116,20 @@ export function useHoverMask() {
   }, [])
 
   /*
-    Un cuarto de resolución, no la mitad como la lluvia. La máscara acá no se ve: de
-    ella sale un borde de poco más de un píxel, y ese borde lo dibuja el pase leyendo
-    el GRADIENTE, no el contorno literal. Un cuarto alcanza de sobra y cuesta la
-    dieciseisava parte.
+    RESOLUCION COMPLETA, no un cuarto.
+
+    Estuvo a un cuarto con el argumento de que la mascara no se ve y de ella solo sale
+    un borde de un pixel. El argumento es falso y se nota: el borde se saca del
+    gradiente de la mascara, asi que su ancho y su nitidez son los de la mascara, no
+    los de la pantalla. A un cuarto, un contorno de "1,3 px" media en realidad cinco
+    pixeles de pantalla y tenia el escalon de la grilla gruesa. Por eso el contorno se
+    veia pixelado mientras todo lo demas no.
+
+    Cuesta un render de UN objeto, sin texturas, con un shader de dos lineas. Es de lo
+    mas barato que hace esta escena, y cuando no hay nada señalado ni siquiera se hace.
   */
   useMemo(() => {
-    rt.setSize(Math.max(2, Math.floor(size.width / 4)), Math.max(2, Math.floor(size.height / 4)))
+    rt.setSize(Math.max(2, Math.floor(size.width)), Math.max(2, Math.floor(size.height)))
   }, [rt, size.width, size.height])
 
   /*

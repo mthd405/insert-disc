@@ -74,27 +74,30 @@ function Film() {
 function Contorno() {
   const size = useThree((s) => s.size)
   const mask = useHoverMask()
-  const effect = useMemo(() => {
-    const e = new ContornoEffect()
-    /*
-      A mano en desarrollo. Sirve para apagar el rayado cuando la mascara de silueta se
-      usa para MEDIR y no para mostrar: ahi lo que se quiere es la silueta pelada, y el
-      rayado encima falsearia cualquier medida de brillo. Ver el punto F1.
-    */
-    if (import.meta.env.DEV && typeof window !== 'undefined') {
-      ;(window as unknown as Record<string, unknown>).__contorno = e
-    }
-    return e
-  }, [])
+  const effect = useMemo(() => new ContornoEffect(), [])
   const fuerza = useRef(0)
   const congelado = useRef(false)
 
+  /*
+    El efecto queda a mano en desarrollo desde un EFECTO y no desde el `useMemo`.
+
+    Parece un detalle y no lo es: en modo estricto React invoca el cuerpo del render
+    (y con el los `useMemo`) DOS VECES y se queda con una de las dos instancias. Si el
+    global se escribe durante el render, uno termina mirando la instancia descartada:
+    sus uniforms nunca cambian, y desde afuera eso se ve igual que un efecto roto.
+    Pase un rato largo creyendo que el contorno no andaba por eso.
+
+    Un `useEffect` corre en el commit, o sea una sola vez y sobre la instancia viva.
+  */
   useEffect(() => {
     effect.mask = mask
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__contorno = effect
+    }
   }, [effect, mask])
 
   useEffect(() => {
-    effect.setMaskSize(Math.floor(size.width / 4), Math.floor(size.height / 4))
+    effect.setMaskSize(Math.floor(size.width), Math.floor(size.height))
   }, [effect, size.width, size.height])
 
   useFrame((_, dt) => {

@@ -79,6 +79,41 @@ tenue aunque este apagado —como cualquier equipo de auto a oscuras, el mismo c
 que ya usaba el interruptor del compartimento— y el bisel aclara un poco para devolver
 la calle. Captura: `capturas/R5-estereo-visible.jpg`.
 
+## Ronda 12 — nitidez, artefactos y pulido
+
+### El escalonado del contorno de seleccion
+
+La mascara de silueta se dibujaba a UN CUARTO de resolucion, con el argumento de que
+"la mascara no se ve, de ella solo sale un borde de un pixel". El argumento es falso y
+se notaba: el borde se saca del GRADIENTE de la mascara, asi que su ancho y su nitidez
+son los de la mascara y no los de la pantalla. A un cuarto, un contorno de "1,3 px"
+media cinco pixeles de pantalla y traia el escalon de la grilla gruesa.
+
+Ahora va a resolucion completa y con cuatro muestras por pixel. El multimuestreo es la
+otra mitad: la silueta sale de dibujar un objeto blanco sobre negro, o sea un salto de
+0 a 1; con cobertura, un pixel que la silueta cruza por la mitad vale 0,5 y el gradiente
+de eso es suave. Asi el canto queda limpio sin tener que desenfocarlo, que era la otra
+salida y es peor —un contorno desenfocado se lee a sombra—.
+
+Cuesta un render de UN objeto sin texturas con un shader de dos lineas, y cuando no hay
+nada señalado ni siquiera eso.
+
+### Dos trampas de desarrollo que costaron un buen rato y vuelven
+
+Mientras buscaba por que el contorno no aparecia, el problema no estaba en el contorno:
+estaba en COMO lo miraba. Las dos quedan anotadas porque las dos se repiten.
+
+1. **Un global escrito en el `useMemo` apunta a la instancia descartada.** En modo
+   estricto React invoca el cuerpo del render dos veces y se queda con una de las dos
+   instancias. Si el global se escribe durante el render, uno termina inspeccionando la
+   que se tiro: sus uniforms nunca cambian, y desde afuera eso se ve igual que un efecto
+   roto. Va en un `useEffect`, que corre en el commit y una sola vez.
+2. **`import()` desde la consola no trae el modulo que usa la aplicacion.** En cuanto
+   hubo una recarga en caliente, Vite sirve el modulo con otra URL (`?t=…`) y conviven
+   dos copias, cada una con sus variables de modulo. Uno marca un objeto en una copia y
+   el pase lee la otra, que sigue vacia. Por eso `marcarSenalado` y `haySenalado` se
+   cuelgan del window DESDE ADENTRO del modulo.
+
 ## El enchufe de la radio, probado con un archivo de verdad
 
 Santi modela la radio el. Antes de que lo haga, el enchufe del punto D3 se probo con
