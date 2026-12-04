@@ -290,8 +290,6 @@ export function HeadUnit() {
 
   const leyendo = useStore((s) => s.leyendo)
   const terminarLectura = useStore((s) => s.terminarLectura)
-  const rainVolume = useStore((s) => s.rainVolume)
-  const setRainVolume = useStore((s) => s.setRainVolume)
 
   /*
     LA ESPERA DE LECTURA. Punto H1 del documento.
@@ -501,16 +499,18 @@ export function HeadUnit() {
         van los cuatro controles que pide el punto H3: el volumen de la música y el
         de la lluvia, cada uno con su menos y su más.
 
-        Que la lluvia tenga su propio volumen no es un extra: es la mitad de para qué
-        existe esta escena. Uno baja la lluvia para escuchar el disco, o baja el
-        disco para escuchar la lluvia, y las dos cosas son formas de estar adentro
-        del auto. Dejarlo solo en el teclado sería esconderlo.
+        LA LLUVIA YA NO ESTA ACA (punto G3). Tenia sus dos botones al lado de los de
+        la musica, y era la decision equivocada por una razon de categoria: la radio
+        es un objeto del auto, y un objeto del auto no manda sobre la lluvia que cae
+        afuera. Mientras los cuatro botones estaban juntos, el equipo parecia controlar
+        el clima.
+
+        El ambiente se controla desde la barra de abajo de la pantalla, que es
+        interfaz y no mundo. La radio se queda con lo suyo: el volumen de la musica.
       */}
       {([
         ['vol -', 'Music volume down', () => setVolume(volume - 0.08)],
         ['vol +', 'Music volume up', () => setVolume(volume + 0.08)],
-        ['rain -', 'Rain volume down', () => setRainVolume(rainVolume - 0.1)],
-        ['rain +', 'Rain volume up', () => setRainVolume(rainVolume + 0.1)],
       ] as const).map(([label, hint, onClick], i) => (
         <Button
           key={label}

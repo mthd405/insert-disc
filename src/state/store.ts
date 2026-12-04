@@ -150,7 +150,19 @@ export const useStore = create<State>((set, get) => ({
   caseFlipped: false,
   loadedId: null,
   leyendo: false,
-  rainVolume: 0.75,
+  /*
+    G1: la lluvia arranca BAJA.
+
+    Estaba en 0,75 y era lo primero que se escuchaba al entrar, por encima de la
+    musica. Y esta al reves de lo que la escena quiere decir: la lluvia es el lugar
+    donde estas, no lo que estas haciendo. Un ambiente que tapa es un ambiente que
+    pide atencion, y lo que uno queria era poder quedarse.
+
+    0,3 la deja presente —se oye el repiqueteo en el techo, que es la mitad del clima—
+    y por debajo de un disco a volumen normal. El que la quiera mas fuerte la sube
+    desde la barra de abajo; el que no, no tiene que hacer nada.
+  */
+  rainVolume: 0.3,
   mute: typeof window !== 'undefined' && localStorage.getItem('mthd_mute') === '1',
   progreso: 0,
   power: false,

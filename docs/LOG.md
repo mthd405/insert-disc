@@ -70,6 +70,36 @@ El instrumento para hacerla bien quedo escrito —la mascara de silueta de
 diferencias ni animacion de por medio— pero leerla con `readRenderTargetPixels` me
 devolvio la mascara vacia y no termine de ver por que. Queda ahi, a medio camino.
 
+### G — los controles de sonido
+
+**G1. La lluvia arranca en 0,3 y no en 0,75.** Era lo primero que se escuchaba al
+entrar, por encima de la musica, y eso esta al reves de lo que la escena dice: la
+lluvia es el LUGAR donde estas, no lo que estas haciendo. Un ambiente que tapa es un
+ambiente que pide atencion, y lo que uno queria era poder quedarse. A 0,3 se sigue
+oyendo el repiqueteo en el techo —que es la mitad del clima— por debajo de un disco a
+volumen normal.
+
+**G2. La barra, abajo del todo, centrada, y solo eso.** Mismo lenguaje que el cartel
+del cursor: mono chiquito, fondo oscuro translucido, un borde de un pixel. Son las dos
+unicas cosas de la pantalla que no son el auto, asi que tienen que sonar a la misma voz.
+El control esta dibujado a mano porque el del sistema trae su propio azul de marca, y un
+acento azul brillante en una cabina a oscuras se lee a notificacion de otro programa: la
+via es una linea de un pixel y el pulgar un rectangulo de 2 x 10, que es el cursor de
+texto de la misma familia. Sin numero: un porcentaje invita a buscar el valor correcto y
+aca no hay valor correcto, hay el que te deja quedarte.
+
+Es un `input type="range"` de verdad y no un div con eventos: asi anda con teclado y con
+lector de pantalla sin escribir una linea, y el arrastre lo resuelve el navegador —
+incluido todo lo que el punto E2 enseño que hay que resolver cuando uno se lo escribe a
+mano. El cartel de ayuda subio 1,6 rem: con los dos a la misma altura se pisaban en una
+ventana angosta, y el documento dice que abajo va la barra y solo eso.
+
+**G3. La lluvia se fue de la radio.** Tenia dos botones al lado de los de la musica, y
+era un error de categoria: la radio es un objeto del auto, y un objeto del auto no manda
+sobre la lluvia que cae afuera. Mientras los cuatro botones estaban juntos, el equipo
+parecia controlar el clima. El ambiente se controla desde la interfaz; la radio se queda
+con lo suyo.
+
 ### F2 — la camara se acerca a la radio
 
 Antes el frente del equipo ocupaba el 21 % del ancho del cuadro: alcanza para saber

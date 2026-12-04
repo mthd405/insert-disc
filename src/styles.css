@@ -214,9 +214,13 @@ canvas {
   color: rgba(238, 235, 229, 0.46);
 }
 
+/*
+  El cartel de ayuda sube. El documento (G2) dice que abajo va la barra de ambiente y
+  SOLO eso; con los dos a la misma altura, en una ventana angosta se pisan.
+*/
 .tip {
   position: absolute;
-  bottom: 1.3rem;
+  bottom: 2.9rem;
   right: 2rem;
   font-family: var(--mono);
   font-size: 0.63rem;
@@ -455,4 +459,107 @@ canvas {
   color: rgba(242, 238, 230, 0.95);
   border-color: rgba(255, 255, 255, 0.22);
   background: rgba(8, 8, 10, 0.72);
+}
+
+/*
+  La barra de sonido ambiente. Ver `BarraDeAmbiente` en src/ui/Hud.tsx.
+
+  Mismo lenguaje que el cartel del cursor: mono chiquito, fondo oscuro translucido con
+  desenfoque y un borde de un pixel. Son las dos unicas cosas de la pantalla que no son
+  el auto, asi que tienen que sonar a la misma voz.
+
+  Abajo, centrada y chica. Centrada y no en una esquina porque no es un control
+  escondido: es lo unico que la interfaz ofrece, y esconderlo seria pedirle al que entra
+  que lo busque justo en el momento en que le molesta el ruido. Chica porque tampoco es
+  el tema.
+*/
+.ambiente {
+  position: fixed;
+  left: 50%;
+  bottom: 1.05rem;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.6rem;
+  background: rgba(8, 8, 10, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 2px;
+  backdrop-filter: blur(3px);
+  /* se apaga sola cuando no la usas, como todo lo demas de la interfaz */
+  opacity: 0.34;
+  transition: opacity 0.2s ease;
+}
+
+.ambiente:hover,
+.ambiente:focus-within {
+  opacity: 1;
+}
+
+/* con el sonido cortado, el control dice que no hace nada */
+.ambiente[data-mudo="true"] {
+  opacity: 0.18;
+}
+
+.ambiente-nombre {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.13em;
+  text-transform: lowercase;
+  color: rgba(238, 235, 229, 0.62);
+}
+
+/*
+  El control.
+
+  `appearance: none` y se dibuja a mano, porque el control del sistema trae su propio
+  color de marca —azul en Windows, azul en Chrome— y un acento azul brillante en una
+  cabina a oscuras es lo mas parecido a una notificacion de otro programa.
+
+  La via es una LINEA de un pixel y no una barra: el resto de esta interfaz esta hecho
+  de lineas de un pixel y de texto mono, y una barra gruesa con relleno la delata como
+  pegada de otro lado. El pulgar es un rectangulo de 2 x 10, que es el cursor de texto
+  de la misma familia.
+*/
+.ambiente-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 92px;
+  height: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ambiente-slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ambiente-slider::-moz-range-track {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ambiente-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 2px;
+  height: 10px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(240, 237, 230, 0.92);
+}
+
+.ambiente-slider::-moz-range-thumb {
+  width: 2px;
+  height: 10px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(240, 237, 230, 0.92);
+}
+
+.ambiente-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px rgba(240, 237, 230, 0.35);
 }

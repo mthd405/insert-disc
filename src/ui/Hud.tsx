@@ -138,6 +138,7 @@ export function Hud() {
       )}
 
       <Mudo />
+      <BarraDeAmbiente />
 
       {view === 'cabin' && (
         <div className="tip">
@@ -171,6 +172,51 @@ export function Hud() {
  * son sesenta cambios por segundo, y hacer que React vuelva a dibujar sesenta veces
  * por segundo para mover un div es pagar carísimo por nada.
  */
+/**
+ * La barra de sonido ambiente. Punto G2.
+ *
+ * Abajo del todo, centrada, y SOLO esto. Es la tentación obvia de una barra de abajo:
+ * una vez que existe, le caben el volumen de la música, el play, el disco que suena,
+ * la hora. Y cada cosa que se le agrega la convierte un poco más en un reproductor con
+ * una escena de fondo, que es justo lo contrario de lo que esto es. La música se maneja
+ * desde la radio porque la radio está en el auto; la lluvia no está en el auto, está
+ * afuera, y por eso es lo único que vive en la interfaz.
+ *
+ * El estilo es el del cartel del cursor —mono, fondo oscuro translúcido, un borde de un
+ * píxel— porque son las dos únicas cosas de la pantalla que no son el auto, y tienen
+ * que leerse como la misma voz.
+ *
+ * Es un `input type="range"` de verdad y no un div con un `pointerdown`: así anda con
+ * el teclado y con lector de pantalla sin escribir una línea, y el arrastre lo resuelve
+ * el navegador, incluido todo lo que el punto E2 enseñó que hay que resolver cuando uno
+ * se lo escribe a mano.
+ */
+function BarraDeAmbiente() {
+  const rainVolume = useStore((s) => s.rainVolume)
+  const setRainVolume = useStore((s) => s.setRainVolume)
+  const mute = useStore((s) => s.mute)
+
+  return (
+    <div className="ambiente" data-mudo={mute}>
+      <span className="ambiente-nombre">rain</span>
+      <input
+        className="ambiente-slider"
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={rainVolume}
+        aria-label="Rain volume"
+        onChange={(e) => setRainVolume(parseFloat(e.target.value))}
+      />
+      {/*
+        El número no está. Un porcentaje invita a buscar el valor correcto, y acá no
+        hay valor correcto: hay el que te deja quedarte. La barra ya dice cuánto.
+      */}
+    </div>
+  )
+}
+
 function CartelDelCursor() {
   const hover = useStore((s) => s.hover)
   const ref = useRef<HTMLDivElement>(null)
