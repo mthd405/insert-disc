@@ -19,6 +19,26 @@ interface State {
 
   /** el disco que está adentro del stereo */
   loadedId: string | null
+  /**
+   * El equipo está LEYENDO el disco.
+   *
+   * Punto H1 del documento. Un reproductor de CD de los 90 no arranca cuando el disco
+   * entra: el motor lo acelera, el láser busca el TOC y recién después suena. Son uno
+   * o dos segundos en los que la pantalla dice READING y no pasa nada más, y esa
+   * espera es la mitad de lo que hace que poner un disco se SIENTA como poner un
+   * disco. Sin ella, meter el CD y que empiece a sonar en el mismo cuadro se lee a
+   * botón de interfaz.
+   */
+  leyendo: boolean
+  terminarLectura: () => void
+
+  /**
+   * Cuánto suena la lluvia, aparte de la música. Es un control de verdad del equipo
+   * (punto H3): uno baja la lluvia para escuchar el disco, o baja el disco para
+   * escuchar la lluvia, y las dos cosas son formas de estar ahí adentro.
+   */
+  rainVolume: number
+  setRainVolume: (v: number) => void
   power: boolean
   playing: boolean
   trackIndex: number
@@ -95,6 +115,8 @@ export const useStore = create<State>((set, get) => ({
   caseOpen: false,
   caseFlipped: false,
   loadedId: null,
+  leyendo: false,
+  rainVolume: 0.75,
   power: false,
   playing: false,
   trackIndex: 0,
@@ -138,12 +160,17 @@ export const useStore = create<State>((set, get) => ({
       consoleOpen: false,
       hoverId: null,
       power: true,
-      playing: true,
+      // no arranca sonando: primero lee. Ver `leyendo`.
+      leyendo: true,
+      playing: false,
       trackIndex: 0,
       elapsed: 0,
     }),
 
-  eject: () => set({ loadedId: null, playing: false, trackIndex: 0, elapsed: 0 }),
+  terminarLectura: () => set((s) => (s.loadedId ? { leyendo: false, playing: true } : {})),
+  setRainVolume: (v) => set({ rainVolume: Math.min(1, Math.max(0, v)) }),
+
+  eject: () => set({ loadedId: null, playing: false, leyendo: false, trackIndex: 0, elapsed: 0 }),
 
   togglePower: () =>
     set((s) => {

@@ -90,6 +90,7 @@ function useLcdTexture() {
   const trackIndex = useStore((s) => s.trackIndex)
   const elapsed = useStore((s) => s.elapsed)
   const volume = useStore((s) => s.volume)
+  const leyendo = useStore((s) => s.leyendo)
 
   const frame = useRef(0)
 
@@ -113,7 +114,22 @@ function useLcdTexture() {
     const ON = '#6effb0'
     const DIM = 'rgba(110,255,176,0.22)'
 
-    if (!album) {
+    if (leyendo) {
+      /*
+        READING, con los puntos que avanzan.
+
+        Lo que esta pasando de verdad: el motor acelera el disco y el laser lee el
+        indice. En un equipo de los 90 eso tarda uno o dos segundos y la pantalla lo
+        dice. La animacion de los puntos no es decoracion — es la diferencia entre
+        "esta haciendo algo" y "se colgo".
+      */
+      const puntos = '.'.repeat(1 + (Math.floor(state.clock.elapsedTime * 3) % 3))
+      ctx.fillStyle = ON
+      ctx.font = 'bold 48px "Courier New", monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('READING' + puntos, W / 2, Hh / 2)
+    } else if (!album) {
       ctx.fillStyle = ON
       ctx.font = 'bold 54px "Courier New", monospace'
       ctx.textAlign = 'center'
@@ -127,7 +143,8 @@ function useLcdTexture() {
       ctx.font = 'bold 40px "Courier New", monospace'
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
-      ctx.fillText(`TR ${String(trackIndex + 1).padStart(2, '0')}`, 16, 12)
+      // "TRACK 01" y no "TR 01": lo pide el documento en H2 y ademas entra
+      ctx.fillText(`TRACK ${String(trackIndex + 1).padStart(2, '0')}`, 16, 12)
       ctx.textAlign = 'right'
       ctx.fillText(fmt(elapsed), W - 16, 12)
 
@@ -266,6 +283,29 @@ export function HeadUnit() {
   const setVolume = useStore((s) => s.setVolume)
   const setHover = useStore((s) => s.setHover)
 
+  const leyendo = useStore((s) => s.leyendo)
+  const terminarLectura = useStore((s) => s.terminarLectura)
+  const rainVolume = useStore((s) => s.rainVolume)
+  const setRainVolume = useStore((s) => s.setRainVolume)
+
+  /*
+    LA ESPERA DE LECTURA. Punto H1 del documento.
+
+    Un segundo y ocho décimas. No es un número elegido al azar: es lo que tarda un
+    lector de CD de los 90 en acelerar el disco a 500 rpm y leer el índice. Lo que
+    importa no es el número exacto sino que HAYA espera, porque es lo que separa
+    poner un disco de apretar un botón.
+
+    Se limpia el temporizador al desmontar y al cambiar de disco: si alguien mete un
+    disco y expulsa antes de que termine, el viejo temporizador no tiene que llegar a
+    ponerlo a sonar.
+  */
+  useEffect(() => {
+    if (!leyendo) return
+    const t = setTimeout(() => terminarLectura(), 1800)
+    return () => clearTimeout(t)
+  }, [leyendo, loadedId, terminarLectura])
+
   const knob = useRef<THREE.Group>(null)
   useFrame(() => {
     if (knob.current) knob.current.rotation.z = -volume * Math.PI * 1.4 + Math.PI * 0.7
@@ -383,35 +423,53 @@ export function HeadUnit() {
       <Button
         position={[0.0255, -0.0145, 0.0146]}
         label="prev"
-        hint="Tema anterior"
+        hint="Previous track"
         onClick={prev}
       />
       <Button
         position={[0.0445, -0.0145, 0.0146]}
         label="play"
-        hint={playing ? 'Pausa' : 'Reproducir'}
+        hint={playing ? 'Pause' : 'Play'}
         onClick={togglePlay}
         active={playing}
       />
       <Button
         position={[0.0635, -0.0145, 0.0146]}
         label="next"
-        hint="Tema siguiente"
+        hint="Next track"
         onClick={next}
       />
       <Button
         position={[0.0445, 0.019, 0.0146]}
         size={[0.012, 0.007]}
-        hint="Expulsar el disco"
+        hint="Eject"
         onClick={eject}
       />
 
-      {/* presets 1 a 6, decorativos como en todo equipo */}
-      {Array.from({ length: 6 }).map((_, i) => (
-        <mesh key={i} position={[-0.072 + i * 0.0168, -0.0215, 0.0146]}>
-          <boxGeometry args={[0.012, 0.004, 0.003]} />
-          <meshStandardMaterial color="#17171c" roughness={0.5} metalness={0.2} />
-        </mesh>
+      {/*
+        La fila de abajo. Donde en un equipo de verdad van los presets de radio, acá
+        van los cuatro controles que pide el punto H3: el volumen de la música y el
+        de la lluvia, cada uno con su menos y su más.
+
+        Que la lluvia tenga su propio volumen no es un extra: es la mitad de para qué
+        existe esta escena. Uno baja la lluvia para escuchar el disco, o baja el
+        disco para escuchar la lluvia, y las dos cosas son formas de estar adentro
+        del auto. Dejarlo solo en el teclado sería esconderlo.
+      */}
+      {([
+        ['vol -', 'Music volume down', () => setVolume(volume - 0.08)],
+        ['vol +', 'Music volume up', () => setVolume(volume + 0.08)],
+        ['rain -', 'Rain volume down', () => setRainVolume(rainVolume - 0.1)],
+        ['rain +', 'Rain volume up', () => setRainVolume(rainVolume + 0.1)],
+      ] as const).map(([label, hint, onClick], i) => (
+        <Button
+          key={label}
+          position={[-0.072 + i * 0.019, -0.0215, 0.0146]}
+          size={[0.015, 0.0065]}
+          label={label}
+          hint={hint}
+          onClick={onClick}
+        />
       ))}
     </group>
   )

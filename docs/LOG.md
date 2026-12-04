@@ -4,6 +4,48 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque H · la radio funcional
+
+`src/cd/HeadUnit.tsx`, `src/scene/DriverCamera.tsx`, `src/state/store.ts`,
+`src/audio/AudioEngine.ts`, `src/audio/useAudio.ts`.
+Captura: `capturas/S2-H-radio.jpg`.
+
+**H1 · la espera de lectura, que es de lo que se trata todo el bloque.** Un
+reproductor de CD de los 90 no arranca cuando el disco entra: el motor lo acelera a
+quinientas vueltas, el láser busca el índice y recién después suena. Son uno o dos
+segundos en los que la pantalla dice READING y no pasa nada más. Esa espera es la
+mitad de lo que hace que poner un disco SE SIENTA como poner un disco; sin ella,
+meter el CD y que empiece a sonar en el mismo cuadro se lee a botón de interfaz. Entra
+`leyendo` al store, con 1,8 segundos y los puntos avanzando en el display — la
+animación no es decoración, es la diferencia entre "está haciendo algo" y "se colgó".
+
+La cámara sigue lo que estás haciendo: hay una pose nueva, `radio`, que se activa sola
+en dos momentos —cuando llevás un disco en la mano y mientras el equipo lee— y se
+suelta cuando termina, así que la vuelta a la posición de manejo no hay que
+programarla, pasa sola. No es un plano de la radio: la cámara baja y se corre al
+centro, pero no tanto como para que el equipo ocupe la pantalla. Es acercarse, no un
+zoom.
+
+Esa pose gana por encima de todas las demás, y es a propósito: si alguna otra se
+impusiera, la cámara se iría justo en el momento en que estás mirando entrar el disco.
+
+**H2 · el display.** Pasa a decir `TRACK 01` (decía `TR 01`), con el tiempo corriendo
+y el título desplazándose si no entra, que ya estaba. Y `READING...` mientras lee.
+
+**H3 · los controles.** Los de transporte ya existían; los que faltaban son los
+volúmenes. Donde en un equipo de verdad van los seis presets de radio ahora van cuatro
+botones: menos y más para la música, menos y más para la lluvia.
+
+Que la lluvia tenga su propio volumen no es un extra: es la mitad de para qué existe
+esta escena. Uno baja la lluvia para escuchar el disco, o baja el disco para escuchar
+la lluvia, y las dos cosas son formas de estar adentro del auto. Dejarlo solo en el
+teclado sería esconderlo. Del lado del audio hay un bus aparte para la lluvia desde el
+principio, así que fue conectar un control; lo único que había que cuidar es que el
+cambio de ganancia vaya con una rampa de ochenta milisegundos, porque un salto
+instantáneo en una ganancia produce un chasquido audible — la onda da un salto.
+
+Todos los carteles de los botones pasaron a inglés y salen por el cursor del bloque E.
+
 ### Bloque G · el CD en la mano
 
 `src/cd/JewelCase.tsx`, `src/cd/Disco.tsx`, `src/cd/InspectView.tsx`,
@@ -753,6 +795,48 @@ Ubicar el interruptor costó tres intentos y la razón es anotable: en el borde 
 fondo quedaba tapado por la fila de cajas, y en el borde derecho del hueco quedaba
 DENTRO de la huella de las cajas (que miden 125 mm de ancho y llegan hasta x +0,040).
 Terminó a la izquierda de la boca, sobre la tapa del túnel, que es donde se ve.
+
+### Bloque H · la radio funcional
+
+`src/cd/HeadUnit.tsx`, `src/scene/DriverCamera.tsx`, `src/state/store.ts`,
+`src/audio/AudioEngine.ts`, `src/audio/useAudio.ts`.
+Captura: `capturas/S2-H-radio.jpg`.
+
+**H1 · la espera de lectura, que es de lo que se trata todo el bloque.** Un
+reproductor de CD de los 90 no arranca cuando el disco entra: el motor lo acelera a
+quinientas vueltas, el láser busca el índice y recién después suena. Son uno o dos
+segundos en los que la pantalla dice READING y no pasa nada más. Esa espera es la
+mitad de lo que hace que poner un disco SE SIENTA como poner un disco; sin ella,
+meter el CD y que empiece a sonar en el mismo cuadro se lee a botón de interfaz. Entra
+`leyendo` al store, con 1,8 segundos y los puntos avanzando en el display — la
+animación no es decoración, es la diferencia entre "está haciendo algo" y "se colgó".
+
+La cámara sigue lo que estás haciendo: hay una pose nueva, `radio`, que se activa sola
+en dos momentos —cuando llevás un disco en la mano y mientras el equipo lee— y se
+suelta cuando termina, así que la vuelta a la posición de manejo no hay que
+programarla, pasa sola. No es un plano de la radio: la cámara baja y se corre al
+centro, pero no tanto como para que el equipo ocupe la pantalla. Es acercarse, no un
+zoom.
+
+Esa pose gana por encima de todas las demás, y es a propósito: si alguna otra se
+impusiera, la cámara se iría justo en el momento en que estás mirando entrar el disco.
+
+**H2 · el display.** Pasa a decir `TRACK 01` (decía `TR 01`), con el tiempo corriendo
+y el título desplazándose si no entra, que ya estaba. Y `READING...` mientras lee.
+
+**H3 · los controles.** Los de transporte ya existían; los que faltaban son los
+volúmenes. Donde en un equipo de verdad van los seis presets de radio ahora van cuatro
+botones: menos y más para la música, menos y más para la lluvia.
+
+Que la lluvia tenga su propio volumen no es un extra: es la mitad de para qué existe
+esta escena. Uno baja la lluvia para escuchar el disco, o baja el disco para escuchar
+la lluvia, y las dos cosas son formas de estar adentro del auto. Dejarlo solo en el
+teclado sería esconderlo. Del lado del audio hay un bus aparte para la lluvia desde el
+principio, así que fue conectar un control; lo único que había que cuidar es que el
+cambio de ganancia vaya con una rampa de ochenta milisegundos, porque un salto
+instantáneo en una ganancia produce un chasquido audible — la onda da un salto.
+
+Todos los carteles de los botones pasaron a inglés y salen por el cursor del bloque E.
 
 ### Bloque G · el CD en la mano
 

@@ -17,6 +17,7 @@ export function useAudio() {
   const playing = useStore((s) => s.playing)
   const power = useStore((s) => s.power)
   const volume = useStore((s) => s.volume)
+  const rainVolume = useStore((s) => s.rainVolume)
 
   useEffect(() => {
     if (started) audio.init()
@@ -39,6 +40,10 @@ export function useAudio() {
   useEffect(() => {
     audio.setVolume(volume, power && playing && !!loadedId)
   }, [volume, power, playing, loadedId])
+
+  useEffect(() => {
+    audio.setRainVolume(rainVolume)
+  }, [rainVolume])
 
   // el reloj del tema
   useEffect(() => {

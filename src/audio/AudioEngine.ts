@@ -19,6 +19,8 @@ export class AudioEngine {
 
   private master!: GainNode
   private rainBus!: GainNode
+  /** cuánto suena la lluvia, aparte de la música (punto H3 del documento) */
+  private rainNivel = 0.75
   private musicBus!: GainNode
 
   private rainNodes: AudioBufferSourceNode[] = []
@@ -42,7 +44,7 @@ export class AudioEngine {
     this.master.connect(this.ctx.destination)
 
     this.rainBus = this.ctx.createGain()
-    this.rainBus.gain.value = 1
+    this.rainBus.gain.value = this.rainNivel
     this.rainBus.connect(this.master)
 
     this.musicBus = this.ctx.createGain()
@@ -53,6 +55,23 @@ export class AudioEngine {
 
     // entra de a poco, no de golpe
     this.master.gain.linearRampToValueAtTime(1, this.ctx.currentTime + 2.2)
+  }
+
+  /**
+   * El volumen de la lluvia, aparte del de la música.
+   *
+   * Va con una rampa y no de golpe: un salto instantáneo en una ganancia produce un
+   * chasquido audible, porque la onda da un salto. Ochenta milisegundos alcanzan
+   * para que no se oiga y son pocos para que el control se sienta inmediato.
+   */
+  setRainVolume(v: number) {
+    this.rainNivel = Math.min(1, Math.max(0, v))
+    // el bus no existe hasta que haya un gesto del usuario que abra el contexto
+    if (!this.rainBus || !this.ctx) return
+    const t = this.ctx.currentTime
+    this.rainBus.gain.cancelScheduledValues(t)
+    this.rainBus.gain.setValueAtTime(this.rainBus.gain.value, t)
+    this.rainBus.gain.linearRampToValueAtTime(this.rainNivel, t + 0.08)
   }
 
   /* ------------------------------------------------------------------ lluvia */

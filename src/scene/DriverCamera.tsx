@@ -96,6 +96,27 @@ const POSES: Record<string, Pose> = {
     pitch: [d(8), d(8)],
     fov: lens(42),
   },
+  /*
+    EL EQUIPO. Punto H1 del documento.
+
+    Se entra en esta pose sola, en dos momentos: cuando llevás un disco en la mano
+    —ahí la cámara se acerca a la radio, que es adónde vas— y mientras el equipo lee
+    el disco. Cuando termina de leer, la pose se suelta y la cámara vuelve sola a
+    manejar.
+
+    No es un plano de la radio: es seguir con la vista lo que estás haciendo. Por eso
+    la cámara baja y se corre al centro, pero no tanto como para que el equipo ocupe
+    la pantalla — un gesto de acercarse, no un zoom.
+
+    El objetivo es el frente del equipo, medido: (0.0915, 0.4675, -0.4316).
+  */
+  radio: {
+    pos: new THREE.Vector3(-0.3, 0.705, 0.58),
+    look: new THREE.Vector3(0.05, 0.47, -0.43),
+    yaw: [d(8), d(8)],
+    pitch: [d(6), d(6)],
+    fov: lens(44),
+  },
   inspect: {
     pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
     look: new THREE.Vector3(-0.3657, 0.7136, 0.5629),
@@ -130,8 +151,22 @@ export function DriverCamera() {
   const started = useStore((s) => s.started)
 
   const consoleOpen = useStore((s) => s.consoleOpen)
+  const discoEnMano = useStore((s) => s.discoEnMano)
+  const leyendo = useStore((s) => s.leyendo)
+  /*
+    El orden importa. Llevar un disco y que el equipo lo esté leyendo ganan por encima
+    de todo lo demás: en los dos casos la atención está en la radio, y si alguna otra
+    pose se impusiera, la cámara se iría justo en el momento en que estás mirando
+    entrar el disco.
+  */
   const poseKey =
-    view === 'inspect' ? 'inspect' : consoleOpen ? 'console' : (openDrawer ?? 'cabin')
+    discoEnMano || leyendo
+      ? 'radio'
+      : view === 'inspect'
+        ? 'inspect'
+        : consoleOpen
+          ? 'console'
+          : (openDrawer ?? 'cabin')
 
   // estado interpolado
   const cur = useRef({
