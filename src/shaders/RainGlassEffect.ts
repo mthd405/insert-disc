@@ -49,6 +49,7 @@ uniform vec2  uAspect;
 uniform vec2  uTexel;
 uniform sampler2D uMask;
 uniform float uScatter;
+uniform vec2  uGlassSize;
 uniform vec3  uWipe;   // x: periodo, y: duracion de la pasada, z: cuanto tarda en volver a mojarse
 
 float hash11(float p){
@@ -138,21 +139,22 @@ vec4 dropLayer(vec2 p, float cells, float seed, float rMin, float rMax, float fi
   agua y ahí se ve nítido. Ese contraste entre el surco limpio y la bruma de al lado
   es la mitad del efecto.
 */
-vec4 runLayer(vec2 p, float cols, float t, float seed){
+vec4 runLayer(vec2 p, float cols, float t, float seed, float alto){
+  // p viene en METROS sobre el vidrio; cols son columnas por metro
   float col = floor(p.x * cols);
   vec3 h = hash32(vec2(col, seed));
   if (h.x > 0.42) return vec4(0.0);
 
-  float speed = 0.035 + h.y * 0.085;
+  float speed = (0.05 + h.y * 0.12) / alto;
   // zigzag: el agua no baja derecho, sigue la suciedad del vidrio
-  float wig = sin(p.y * 22.0 + h.z * 6.28) * 0.004 + sin(p.y * 7.3 + h.y * 6.28) * 0.007;
+  float wig = sin(p.y * 90.0 + h.z * 6.28) * 0.0015 + sin(p.y * 30.0 + h.y * 6.28) * 0.0028;
   float cx = (col + 0.5) / cols + wig;
-  float dx = (p.x - cx) * uAspect.x;
+  float dx = p.x - cx;
 
-  float head = fract(h.z + t * speed);
+  float head = fract(h.z + t * speed) * alto;
   float dy = p.y - head;
 
-  float r = 0.009 + h.y * 0.013;
+  float r = 0.0022 + h.y * 0.0032;
   vec4 out4 = vec4(0.0);
 
   // la cabeza
@@ -167,10 +169,12 @@ vec4 runLayer(vec2 p, float cols, float t, float seed){
   }
 
   // el reguero de gotitas que quedó arriba, dentro de la estela reciente
-  if (dy > 0.0 && dy < 0.34) {
-    float bead = fract(dy * 36.0 + h.y * 10.0);
-    float br = r * (0.3 + 0.34 * hash11(floor(dy * 36.0) + col)) * (1.0 - dy / 0.34);
-    float db = length(vec2(dx, (bead - 0.5) / 36.0));
+  float estela = alto * 0.34;
+  if (dy > 0.0 && dy < estela) {
+    float paso = 150.0;
+    float bead = fract(dy * paso + h.y * 10.0);
+    float br = r * (0.3 + 0.34 * hash11(floor(dy * paso) + col)) * (1.0 - dy / estela);
+    float db = length(vec2(dx, (bead - 0.5) / paso));
     if (db < br && br > 0.0008) {
       vec2 n = vec2(dx, (bead - 0.5) / 36.0) / br;
       float m = smoothstep(br, br * 0.8, db);
@@ -213,7 +217,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     La segunda es la que impide que llueva sobre el espejo retrovisor y el pilar A,
     que están delante del parabrisas y por lo tanto de este lado del agua.
   */
-  vec2 m = texture2D(uMask, uv).rg;
+  vec4 m = texture2D(uMask, uv);
   float sceneDist = linearDepth(depth);
   float beyond = smoothstep(0.03, 0.30, sceneDist - m.g);
   float outside = m.r * beyond;
@@ -224,7 +228,22 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   }
 
   float t = uTime;
-  vec2 p = vec2(uv.x * uAspect.x, uv.y);
+  /*
+    LAS GOTAS VIVEN SOBRE EL VIDRIO, NO SOBRE LA PANTALLA.
+
+    m.zw trae la coordenada de superficie en metros, escrita por el pase de
+    mascara. Ese es el cambio que hace que el efecto se sostenga cuando la camara
+    se mueve: calculadas en espacio de pantalla, las gotas se deslizan con la
+    mirada, y el cerebro las lee al instante como suciedad en el lente, porque es
+    lo unico en el mundo que se comporta asi. Pegadas al vidrio se quedan quietas
+    y al girar la cabeza las ves pasar por delante de lo que hay detras.
+
+    Trabajar en metros ademas da tamanos reales: con 150 celdas por metro cada
+    celda mide 6.7 mm y las gotas quedan entre medio milimetro y un milimetro y
+    medio, que es lo que mide una gota en un parabrisas.
+  */
+  vec2 p = m.zw;
+  float alto = max(0.08, uGlassSize.y);
 
   /*
     Seis capas. Las escalas no son múltiplos entre sí y cada una va rotada un ángulo
@@ -233,16 +252,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     muy poco (una gota gorda cada tanto).
   */
   vec4 d = vec4(0.0);
-  d = topmost(d, dropLayer(p, 155.0,  7.1, 0.06, 0.15, 0.93, 0.35));
-  d = topmost(d, dropLayer(p, 118.0, 11.3, 0.07, 0.17, 0.90, 0.0));
-  d = topmost(d, dropLayer(p,  83.0, 27.9, 0.08, 0.20, 0.78, 0.7));
-  d = topmost(d, dropLayer(p,  57.0, 43.1, 0.09, 0.22, 0.62, 1.9));
-  d = topmost(d, dropLayer(p,  38.0, 61.7, 0.10, 0.26, 0.44, 2.8));
-  d = topmost(d, dropLayer(p,  25.0, 83.3, 0.11, 0.28, 0.26, 4.1));
-  d = topmost(d, dropLayer(p,  16.0, 97.7, 0.12, 0.30, 0.13, 5.3));
+  d = topmost(d, dropLayer(p, 210.0,  3.3, 0.05, 0.13, 0.95, 0.9));
+  d = topmost(d, dropLayer(p, 150.0,  7.1, 0.06, 0.15, 0.93, 0.35));
+  d = topmost(d, dropLayer(p, 112.0, 11.3, 0.07, 0.17, 0.90, 0.0));
+  d = topmost(d, dropLayer(p,  80.0, 27.9, 0.08, 0.20, 0.78, 0.7));
+  d = topmost(d, dropLayer(p,  55.0, 43.1, 0.09, 0.22, 0.60, 1.9));
+  d = topmost(d, dropLayer(p,  36.0, 61.7, 0.10, 0.26, 0.42, 2.8));
+  d = topmost(d, dropLayer(p,  23.0, 83.3, 0.11, 0.28, 0.24, 4.1));
+  d = topmost(d, dropLayer(p,  15.0, 97.7, 0.12, 0.30, 0.11, 5.3));
 
-  d = topmost(d, runLayer(uv, 11.0, t, 3.0));
-  d = topmost(d, runLayer(uv, 17.0, t, 71.0));
+  d = topmost(d, runLayer(p,  9.0, t, 3.0, alto));
+  d = topmost(d, runLayer(p, 14.0, t, 71.0, alto));
 
   /*
     El limpiaparabrisas.
@@ -260,8 +280,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   */
   float agua = 1.0;
   if (uWipe.x > 0.0) {
-    vec2 pivote = vec2(0.46, -0.55);
-    float ang = atan(uv.y - pivote.y, (uv.x - pivote.x) * uAspect.x);
+    // el pivote tambien va en coordenadas del vidrio: la escobilla barre el
+    // parabrisas, no la pantalla
+    vec2 pivote = vec2(uGlassSize.x * 0.46, -uGlassSize.y * 1.3);
+    float ang = atan(p.y - pivote.y, p.x - pivote.x);
     float frac = clamp((ang - 0.55) / (2.45 - 0.55), 0.0, 1.0);
     float tc = mod(t, uWipe.x);
     float desde = tc - frac * uWipe.y;
@@ -360,6 +382,7 @@ export class RainGlassEffect extends Effect {
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
         ['uMask', new THREE.Uniform(null)],
         ['uScatter', new THREE.Uniform(scatter)],
+        ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.5, 0.42))],
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
       ]),
     })

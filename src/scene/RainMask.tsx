@@ -25,6 +25,16 @@ import * as THREE from 'three'
  * es la que impide que llueva sobre el espejo retrovisor o el pilar A, que están
  * delante del parabrisas.
  *
+ * Y además de dónde hay vidrio, entrega DÓNDE SOBRE EL VIDRIO: en los canales B y A
+ * va la coordenada de superficie en metros. Eso es lo que permite que las gotas estén
+ * pegadas al parabrisas en vez de a la pantalla.
+ *
+ * La diferencia salta a la vista en cuanto se mueve la cámara. Calculadas en espacio
+ * de pantalla, las gotas se deslizan con la mirada y el cerebro las lee al instante
+ * como suciedad en el lente —porque es lo único que se comporta así—. Pegadas al
+ * vidrio se quedan donde están, y al girar la cabeza las ves pasar por delante de lo
+ * que hay detrás, que es lo que de verdad pasa.
+ *
  * Es barato: son cuatro o cinco planos, no la escena entera.
  */
 
@@ -33,17 +43,23 @@ export const GLASS_LAYER = 2
 
 const maskVert = /* glsl */ `
 varying float vDist;
+varying vec2 vSurf;
+uniform vec2 uSize;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDist = -mv.z;               // distancia a la cámara, en metros
+  // Coordenada SOBRE EL VIDRIO, en metros. Es lo que permite que las gotas estén
+  // pegadas al parabrisas y no a la pantalla: ver el comentario de abajo.
+  vSurf = uv * uSize;
   gl_Position = projectionMatrix * mv;
 }
 `
 
 const maskFrag = /* glsl */ `
 varying float vDist;
+varying vec2 vSurf;
 void main() {
-  gl_FragColor = vec4(1.0, vDist, 0.0, 1.0);
+  gl_FragColor = vec4(1.0, vDist, vSurf.x, vSurf.y);
 }
 `
 
@@ -62,6 +78,10 @@ export function useRainMask() {
     const mat = new THREE.ShaderMaterial({
       vertexShader: maskVert,
       fragmentShader: maskFrag,
+      uniforms: {
+        // tamaño del parabrisas en metros, para pasar de UV a superficie real
+        uSize: { value: new THREE.Vector2(1.5, 0.42) },
+      },
       side: THREE.DoubleSide,
       // el vidrio no escribe profundidad en la escena, pero acá sí: es lo único que hay
       depthWrite: true,

@@ -402,3 +402,33 @@ y cada gota del parabrisas.
 
 **Sin verificar:** el costo de dpr 2. En el panel del navegador no se puede medir. Si te
 va lento, el primer número a bajar es ese.
+
+---
+
+## Ronda 6 — las gotas dejan de estar pegadas a la pantalla
+`99-gotas-pegadas-al-vidrio.jpg`
+
+Esta era la razón de fondo por la que el vidrio no se sentía real al mover la cámara, y
+no tenía nada que ver con cómo se ven las gotas una por una.
+
+**Las gotas se calculaban en espacio de PANTALLA.** O sea que estaban pegadas al
+cuadro: al girar la cabeza, se deslizaban con la mirada. El cerebro lo detecta al
+instante, porque lo único en el mundo que se comporta así es la suciedad en un lente.
+Ningún nivel de detalle en la gota arregla eso: el problema no era el dibujo, era el
+sistema de coordenadas.
+
+Ahora el pase de máscara, además de decir dónde hay vidrio, escribe en los canales B y
+A **la coordenada de superficie sobre el vidrio, en metros**. Las gotas viven ahí. Se
+quedan quietas sobre el parabrisas, y al mover la cámara las ves pasar por delante de
+lo que hay detrás — ese paralaje entre la gota y la calle es exactamente lo que faltaba.
+
+Lo verifiqué comparando el mismo recorte de pantalla con la cámara en dos posiciones:
+antes el patrón de gotas habría sido idéntico, ahora es distinto, porque son otros
+puntos del vidrio los que caen ahí.
+
+**De paso, tamaños reales.** Trabajar en metros hace que la densidad signifique algo:
+con 210 celdas por metro cada celda mide 4,8 mm y las gotas quedan entre medio
+milímetro y milímetro y medio, que es lo que mide una gota en un parabrisas. Antes la
+densidad estaba atada al ancho de la pantalla, así que cambiaba de tamaño al
+redimensionar la ventana. Ocho capas de gotas quietas y dos de gotas que corren, todas
+sobre el vidrio. El limpiaparabrisas también barre en coordenadas de vidrio.
