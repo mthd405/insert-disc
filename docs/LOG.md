@@ -2,6 +2,33 @@
 
 ## Ronda 8 — correcciones de docs/03-correcciones.md
 
+### Bloque F · consola y CDs
+
+Capturas: `capturas/F1-consola-luz-apagada.jpg` y `capturas/F2-consola-luz-prendida.jpg`.
+
+**F1. Desorden orgánico.** Cada caja tiene su desfase: 1 a 3 mm de altura, hasta 1,5
+de lado y hasta 2° de inclinación en los tres ejes. Son FIJOS por disco, derivados de
+su id, no aleatorios por cuadro: la caja de "Agua Pesada" está siempre torcida igual.
+Si cambiaran cada vez que se abre la tapa, la pila se leería viva y ahí sí se notaría
+el truco.
+
+**F2. La luz es un interruptor, no un automatismo.** Antes se encendía sola al abrir
+la tapa, que es lo que hace una guantera pero no un apoyabrazos, y además nunca
+dejaba ver los discos como se ven de verdad. Ahora hay un botoncito retroiluminado
+en el borde izquierdo del hueco —como el de cualquier luz de cortesía, que se ilumina
+apenas para que lo encuentres a oscuras— y la luz se queda como la dejaste.
+
+Con la luz apagada el hueco quedaba en negro absoluto, y eso tampoco es lo que pasa:
+con la tapa abierta entra lo que se cuela por el parabrisas. Se agregó esa luz tenue
+y fría, siempre presente mientras la tapa está abierta. Es poquísimo —se ven los
+cantos y el color de algún lomo, no alcanza para leer un título— y esa diferencia es
+justamente lo que hace que valga la pena prender la luz.
+
+Ubicar el interruptor costó tres intentos y la razón es anotable: en el borde del
+fondo quedaba tapado por la fila de cajas, y en el borde derecho del hueco quedaba
+DENTRO de la huella de las cajas (que miden 125 mm de ancho y llegan hasta x +0,040).
+Terminó a la izquierda de la boca, sobre la tapa del túnel, que es donde se ve.
+
 ### Bloque G · el CD en la mano
 
 Capturas: `capturas/G1-disco-en-la-mano.jpg` y `capturas/G2-sonando.jpg`.

@@ -38,6 +38,16 @@ interface State {
   dome: boolean
   toggleDome: () => void
 
+  /**
+   * La luz del compartimento. Es un interruptor de verdad, no un automatismo: se
+   * prende y se apaga con un clic y se queda como la dejaste. Antes se encendía sola
+   * al abrir la tapa, que es lo que hace una guantera pero no un apoyabrazos, y
+   * además no dejaba ver nunca los discos como se ven de verdad: con la luz de la
+   * calle y nada más.
+   */
+  luzConsola: boolean
+  toggleLuzConsola: () => void
+
   /** la tapa apoyabrazos de la consola, donde vive la colección */
   consoleOpen: boolean
   toggleConsole: () => void
@@ -81,10 +91,12 @@ export const useStore = create<State>((set, get) => ({
   hover: null,
   dome: false,
   consoleOpen: false,
+  luzConsola: false,
   hoverId: null,
 
   toggleDome: () => set((s) => ({ dome: !s.dome })),
   toggleConsole: () => set((s) => ({ consoleOpen: !s.consoleOpen, hoverId: null })),
+  toggleLuzConsola: () => set((s) => ({ luzConsola: !s.luzConsola })),
   setHoverId: (hoverId) => set({ hoverId }),
 
   start: () => set({ started: true }),

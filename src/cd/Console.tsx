@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { audio } from '../audio/AudioEngine'
 import { albumsIn, type Album } from '../data/albums'
@@ -39,6 +39,41 @@ const PITCH = 0.0104
  * 20 mm: menos no se percibe, más y parece que salta.
  */
 const HOVER_LIFT = 0.018
+
+/**
+ * El desorden de cada caja.
+ *
+ * Entraban las diecinueve perfectamente alineadas, y eso es lo que delataba que era
+ * una fila generada y no una pila guardada. Una caja de CD tiene medio milimetro de
+ * juego a cada lado, el fondo del hueco no es plano y nadie las acomoda con escuadra:
+ * siempre hay una que quedo apoyada sobre la de al lado, otra un poco mas hundida,
+ * otra girada un grado.
+ *
+ * Los desfases son FIJOS por disco, no aleatorios por cuadro: se derivan del id del
+ * album, asi que la caja de "Agua Pesada" esta siempre torcida igual. Si cambiaran
+ * cada vez que se abre la tapa, la pila se leeria viva y ahi si se notaria el truco.
+ *
+ * Los rangos salen del informe: 1 a 3 mm de altura, 1 a 2 de lado, entre medio grado
+ * y dos de inclinacion.
+ */
+function desorden(id: string) {
+  // tres numeros distintos y estables sacados del id
+  let a = 0
+  let b = 0
+  let c = 0
+  for (let i = 0; i < id.length; i++) {
+    const n = id.charCodeAt(i)
+    a = (a * 31 + n) % 1009
+    b = (b * 17 + n * 7) % 1013
+    c = (c * 13 + n * 11) % 1021
+  }
+  const u = (v: number, m: number) => (v / m) * 2 - 1 // -1 a 1
+  return {
+    alto: 0.001 + Math.abs(u(a, 1009)) * 0.002,
+    lado: u(b, 1013) * 0.0015,
+    gira: u(c, 1021) * 0.035, // hasta 2 grados
+  }
+}
 
 /**
  * Cuánto abre la tapa, en radianes.
@@ -112,6 +147,7 @@ export function Console() {
         ))}
 
       <ConsoleLight on={open} />
+      <Interruptor visible={open} />
     </group>
   )
 }
@@ -125,6 +161,7 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
   const g = useRef<THREE.Group>(null)
   const [over, setOver] = useState(false)
   const lift = useRef(0)
+  const d = useMemo(() => desorden(album.id), [album.id])
 
   const inspect = useStore((s) => s.inspect)
   const setHover = useStore((s) => s.setHover)
@@ -134,19 +171,20 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     // easing suave: sube decidido y se asienta, no rebota
     const k = 1 - Math.pow(0.004, dt)
     lift.current += ((over && !hidden ? 1 : 0) - lift.current) * k
-    g.current.position.y = baseY() + lift.current * HOVER_LIFT
+    g.current.position.y = baseY() + d.alto + lift.current * HOVER_LIFT
     g.current.visible = !hidden
   })
 
   return (
     <group
       ref={g}
-      position={[K.cx, baseY(), z]}
+      position={[K.cx + d.lado, baseY() + d.alto, z]}
       /*
         Girada 90 grados sobre Z: el ancho de 142 mm de la caja pasa a ser su altura
-        y el lomo, que vive en el canto, queda mirando al techo.
+        y el lomo, que vive en el canto, queda mirando al techo. Mas el desfase de
+        esta caja en particular, que la saca de la fila perfecta.
       */
-      rotation={[0, 0, Math.PI / 2]}
+      rotation={[d.gira * 0.6, d.gira, Math.PI / 2 + d.gira * 0.4]}
       onPointerOver={(e) => {
         e.stopPropagation()
         setOver(true)
@@ -174,6 +212,63 @@ function baseY() {
 }
 
 /**
+ * El interruptor de la luz del compartimento.
+ *
+ * Es un botoncito en el borde de adelante del hueco, del tamano de una una. Existe
+ * porque la luz tiene que ser una decision y no un automatismo: con la luz apagada
+ * los lomos se leen solo con lo que entra de la calle, que es como se veian de
+ * verdad, y prenderla es un gesto que uno elige. Eso ademas le da a la escena algo
+ * que hacer con las manos, que es de lo que se trata.
+ *
+ * Se ilumina a si mismo apenas cuando esta prendido, que es lo que hace cualquier
+ * interruptor de auto para que lo encuentres a oscuras.
+ */
+function Interruptor({ visible }: { visible: boolean }) {
+  const encendida = useStore((s) => s.luzConsola)
+  const toggle = useStore((s) => s.toggleLuzConsola)
+  const setHover = useStore((s) => s.setHover)
+  if (!visible) return null
+  /*
+    Va en el borde de ACA, el que te queda cerca (z1), no en el del fondo. La primera
+    version estaba en el borde lejano y quedaba tapada por la fila de cajas: el
+    compartimento se mira desde arriba y hacia adelante, asi que todo lo que este
+    detras de los discos no existe.
+  */
+  return (
+    <group position={[K.cx - 0.112, K.top + 0.006, K.z1 - 0.03]} rotation={[-0.2, 0, 0]}>
+      {/* el embellecedor, para que se lea como un interruptor y no como una mancha */}
+      <mesh>
+        <boxGeometry args={[0.034, 0.006, 0.02]} />
+        <meshStandardMaterial color="#09090b" roughness={0.6} metalness={0.2} />
+      </mesh>
+      <mesh
+        position={[0, 0.0042, 0]}
+        onClick={(e) => {
+          e.stopPropagation()
+          audio.clickPlastic(0.7)
+          toggle()
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation()
+          setHover(encendida ? 'Apagar la luz' : 'Prender la luz')
+        }}
+        onPointerOut={() => setHover(null)}
+      >
+        <boxGeometry args={[0.022, 0.004, 0.012]} />
+        <meshStandardMaterial
+          color={encendida ? '#3a2514' : '#141418'}
+          emissive={encendida ? '#ffb04c' : '#ff7a1c'}
+          // apagado tambien tiene un rescoldo: un interruptor de auto se ilumina
+          // apenas para que lo encuentres a oscuras
+          emissiveIntensity={encendida ? 1.6 : 0.26}
+          roughness={0.45}
+        />
+      </mesh>
+    </group>
+  )
+}
+
+/**
  * La lucecita de adentro del compartimento.
  *
  * Como la de la guantera: cálida, chiquita y de alcance corto. No está para iluminar
@@ -182,19 +277,47 @@ function baseY() {
  */
 function ConsoleLight({ on }: { on: boolean }) {
   const light = useRef<THREE.PointLight>(null)
+  const calle = useRef<THREE.PointLight>(null)
+  const encendida = useStore((s) => s.luzConsola)
   useFrame((_, dt) => {
-    if (!light.current) return
-    const k = 1 - Math.pow(0.01, dt)
-    light.current.intensity += ((on ? 0.1 : 0) - light.current.intensity) * k
+    // una lamparita de 12 V no es un LED: tarda un instante en llegar
+    const k = 1 - Math.pow(0.004, dt)
+    if (light.current) {
+      const quiero = on && encendida ? 0.1 : 0
+      light.current.intensity += (quiero - light.current.intensity) * k
+    }
+    if (calle.current) {
+      calle.current.intensity += ((on ? 0.03 : 0) - calle.current.intensity) * k
+    }
   })
   return (
-    <pointLight
-      ref={light}
-      position={[K.cx, K.top + 0.05, (K.z0 + K.z1) / 2]}
-      color="#ffd2a0"
-      intensity={0}
-      distance={0.42}
-      decay={2}
-    />
+    <group>
+      {/* la lamparita del compartimento, la que prende el interruptor */}
+      <pointLight
+        ref={light}
+        position={[K.cx, K.top + 0.05, (K.z0 + K.z1) / 2]}
+        color="#ffd2a0"
+        intensity={0}
+        distance={0.42}
+        decay={2}
+      />
+      {/*
+        Lo que entra de la calle, que esta siempre.
+
+        Con la lamparita apagada el hueco quedaba en negro absoluto y eso no es lo
+        que pasa de verdad: con la tapa abierta, el apoyabrazos recibe lo que se cuela
+        por el parabrisas. Es poquisimo —se ven los cantos de las cajas y el color de
+        algun lomo, no alcanza para leer un titulo—, y esa es justamente la diferencia
+        que hace que valga la pena prender la luz.
+      */}
+      <pointLight
+        ref={calle}
+        position={[K.cx - 0.06, K.top + 0.22, (K.z0 + K.z1) / 2 - 0.2]}
+        color="#b9cde8"
+        intensity={0}
+        distance={0.8}
+        decay={2}
+      />
+    </group>
   )
 }
