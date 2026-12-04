@@ -116,6 +116,27 @@ pulido; lo que lo ensucia es el agua, que la pone el pase de lluvia— y la opac
 se queda, porque esa es el TINTE y es independiente del reflejo. Antes las dos cosas
 estaban mezcladas en el mismo numero.
 
+### Anisotropia en los lightmaps: probada, medida y descartada
+
+Los lightmaps vienen adentro del glb y nadie les tocaba el filtrado, asi que quedaban
+en anisotropia 1 mientras todas las texturas que arma el proyecto van en 8 y la placa
+da 16. Parecia nitidez gratis sobre justo las superficies que mas se ven de canto —la
+tapa del tablero desde el asiento, el piso, el panel de la puerta—.
+
+Medido sobre el tablero visto de canto, como energia de detalle fino:
+
+```
+anisotropia 1    0,05309          anisotropia 16    0,05313
+```
+
+Una decima de uno por ciento. La razon es la naturaleza del dato: **un lightmap es de
+BAJA FRECUENCIA**, son gradientes suaves de luz. El filtrado anisotropico existe para
+rescatar detalle fino cuando un pixel cubre un rectangulo largo de textura, y ahi no
+hay detalle fino que rescatar. El detalle de esas superficies lo pone el albedo
+triplanar, que ya iba en 8.
+
+Se revirtio. Queda escrito para no volver a "arreglarlo".
+
 ### La tapa del apoyabrazos leia el lightmap con las UV equivocadas
 
 Con el compartimento abierto, la tapa levantada queda a treinta centimetros del ojo y
