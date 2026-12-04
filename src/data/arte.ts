@@ -63,18 +63,53 @@ export function textura(url?: string | null): THREE.Texture | null {
   return t
 }
 
-let precargado = false
+let precarga: Promise<void> | null = null
 
-/** Pide todas las imagenes de todos los discos. Se llama una vez, al armar la escena. */
-export function precargarArte() {
-  if (precargado) return
-  precargado = true
+/**
+ * Pide todas las imagenes de todos los discos y avisa cuando estan.
+ *
+ * El aviso importa, y lo dijo la medicion: la PRIMERA vez que se abre el apoyabrazos
+ * habia un cuadro de 115 ms, y las veces siguientes 6,7. Un pico que pasa una sola
+ * vez y justo cuando tocas algo es, exactamente, el tiron que Santi reporta. El
+ * contador de programas de shader no se movia (110 -> 110), asi que no era compilar:
+ * era SUBIR TEXTURAS, que es lo que el precalentado existe para adelantar.
+ *
+ * Por que se le escapaban: el precalentado arranca cuando termina de bajar el modelo
+ * del auto, y las imagenes de los discos venian bajando en paralelo. Las que todavia
+ * no habian llegado no estaban en la escena cuando `compile()` la recorrio, asi que
+ * no habia nada que subir — y terminaban subiendose en el primer cuadro en que se
+ * ven, que es justo el peor momento.
+ *
+ * Con la promesa, el precalentado las espera. Lo que se paga son unos segundos mas de
+ * logo, que es donde el documento quiere que se pague.
+ */
+export function precargarArte(): Promise<void> {
+  if (precarga) return precarga
+  const pendientes: Promise<unknown>[] = []
   for (const a of ALBUMS) {
     if (!a.arte) continue
-    textura(a.arte.front)
-    textura(a.arte.back)
-    textura(a.arte.spine)
-    textura(a.arte.disc)
-    textura(a.arte.tray)
+    for (const url of [a.arte.front, a.arte.back, a.arte.spine, a.arte.disc, a.arte.tray]) {
+      if (!url) continue
+      textura(url)
+      pendientes.push(
+        new Promise((listo) => {
+          /*
+            `TextureLoader.load` ya devolvio la textura (vacia) y la va a llenar
+            cuando llegue la imagen. Para saber CUANDO, se pide la misma URL otra vez:
+            el navegador la sirve de su cache, asi que no es un segundo viaje a la
+            red, y el evento llega junto con el de la textura.
+
+            `decode()` ademas obliga a que la imagen quede descomprimida antes de
+            seguir, que es la mitad del costo que se esta tratando de adelantar.
+          */
+          const img = new Image()
+          img.onload = () => img.decode().then(() => listo(null), () => listo(null))
+          img.onerror = () => listo(null)
+          img.src = url
+        }),
+      )
+    }
   }
+  precarga = Promise.all(pendientes).then(() => undefined)
+  return precarga
 }

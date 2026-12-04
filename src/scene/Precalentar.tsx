@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ALBUMS, useStore } from '../state/store'
+import { precargarArte } from '../data/arte'
 
 /**
  * Precalentar: pasar la escena por TODOS sus estados antes de que la vea nadie.
@@ -336,6 +337,17 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
     }
 
     const correr = async () => {
+      /*
+        Esperar a que esten las imagenes de los discos ANTES de compilar.
+
+        Si no, `compile()` recorre una escena donde las tapas todavia no llegaron, no
+        encuentra texturas que subir, y cada una se sube en el primer cuadro en que se
+        ve. Medido: eso era un cuadro de 115 ms la primera vez que se abre el
+        apoyabrazos, contra 6,7 las veces siguientes. Ver `precargarArte`.
+      */
+      await precargarArte()
+      if (abortado) return
+
       for (let i = 0; i < PASOS.length; i++) {
         if (!vivo) return
         useStore.setState(PASOS[i] as never)
