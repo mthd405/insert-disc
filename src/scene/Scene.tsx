@@ -9,6 +9,7 @@ import { Lighting } from './Lighting'
 import { PassingTraffic } from './PassingTraffic'
 import { Medidor } from './Medidor'
 import { Precalentar } from './Precalentar'
+import { useStore } from '../state/store'
 import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
 import { VisorHolder } from '../cd/VisorHolder'
@@ -44,7 +45,17 @@ export function Scene() {
       <Console />
       <InspectView />
 
-      <Precalentar />
+      {/*
+        Cuando el precalentado termina, la escena esta lista: ahi se levanta el logo.
+        Es el punto I2 del documento — mientras se ve el logo se carga TODO, incluidos
+        los estados del bloque F.
+      */}
+      <Precalentar
+        onListo={(paso, total) => {
+          useStore.getState().setProgreso(paso / total)
+          if (paso === total) useStore.getState().start()
+        }}
+      />
       {/* mide cuanto tarda cada cuadro; se lee con __cuadros en la consola */}
       <Medidor />
       <Effects />

@@ -39,6 +39,30 @@ interface State {
    */
   rainVolume: number
   setRainVolume: (v: number) => void
+
+  /**
+   * Silencio total. Con tecla M y con un botón en la pantalla.
+   *
+   * Hace falta un control de verdad y no "bajá los dos volúmenes": esto es una
+   * escena con lluvia constante, y a veces uno la quiere escuchar y a veces uno está
+   * trabajando al lado. Sin un mudo a mano, la única salida es cerrar la pestaña.
+   *
+   * Se guarda en el navegador: si lo silenciaste una vez, la próxima vez que entres
+   * sigue silenciado. Volver a hacer ruido sin avisar es de las cosas que más
+   * molestan de una página.
+   */
+  mute: boolean
+  toggleMute: () => void
+
+  /**
+   * Cuánto va del precalentado, de 0 a 1. Lo usa el logo de carga para llenarse.
+   *
+   * Va aparte del progreso de descarga que lleva three: bajar los archivos y
+   * precalentar los estados son dos cosas distintas y la segunda es la que más
+   * tarda. Ver `Cargando.tsx`.
+   */
+  progreso: number
+  setProgreso: (v: number) => void
   power: boolean
   playing: boolean
   trackIndex: number
@@ -106,8 +130,18 @@ interface State {
 }
 
 export const useStore = create<State>((set, get) => ({
-  // `?auto=1` salta la portada. Es para capturar sin tener que hacer clic cada vez;
-  // el audio no arranca hasta que haya un gesto de verdad, asi que no rompe nada.
+  /*
+    `started` ya no es "el usuario apretó el botón": es "la escena está lista".
+
+    La portada con el botón se fue (punto I1). Ahora esto se enciende solo cuando
+    termina el precalentado, y lo que hace es dos cosas: levantar el logo de carga y
+    habilitar el movimiento de cámara con el mouse.
+
+    `?auto=1` lo enciende de entrada, sin esperar. Es para capturar: con el
+    precalentado, la carga tarda varios segundos y no tiene sentido pagarlos en cada
+    captura. El audio no arranca hasta que haya un gesto de verdad del usuario — eso
+    lo exige el navegador, no nosotros — así que saltearlo no rompe nada.
+  */
   started: typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto'),
   view: 'cabin',
   openDrawer: null,
@@ -117,6 +151,8 @@ export const useStore = create<State>((set, get) => ({
   loadedId: null,
   leyendo: false,
   rainVolume: 0.75,
+  mute: typeof window !== 'undefined' && localStorage.getItem('mthd_mute') === '1',
+  progreso: 0,
   power: false,
   playing: false,
   trackIndex: 0,
@@ -169,6 +205,20 @@ export const useStore = create<State>((set, get) => ({
 
   terminarLectura: () => set((s) => (s.loadedId ? { leyendo: false, playing: true } : {})),
   setRainVolume: (v) => set({ rainVolume: Math.min(1, Math.max(0, v)) }),
+
+  setProgreso: (progreso) => set({ progreso }),
+
+  toggleMute: () =>
+    set((s) => {
+      const mute = !s.mute
+      try {
+        localStorage.setItem('mthd_mute', mute ? '1' : '0')
+      } catch {
+        // navegacion privada o almacenamiento bloqueado: el mudo igual funciona,
+        // solo que no se acuerda. No es motivo para romper nada.
+      }
+      return { mute }
+    }),
 
   eject: () => set({ loadedId: null, playing: false, leyendo: false, trackIndex: 0, elapsed: 0 }),
 

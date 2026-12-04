@@ -306,3 +306,141 @@ canvas {
 .creditos-panel p { margin: 0 0 9px; }
 .creditos-panel p:last-child { margin-bottom: 0; }
 .creditos-panel a { color: rgba(226, 216, 196, 0.85); }
+
+/*
+  La carga. Ver src/ui/Cargando.tsx: el logo se LLENA, no gira.
+
+  `position: fixed` e `inset: 0` y no un div con alto 100%: el overlay tiene que tapar
+  la escena entera pase lo que pase con el layout de abajo, incluido el momento en que
+  el canvas todavia no tiene tamano.
+*/
+.cargando {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: #06070a;
+  opacity: 1;
+  transition: opacity 0.9s ease;
+  pointer-events: all;
+}
+
+/* cuando termina de cargar se va solo, y mientras se va deja pasar el mouse */
+.cargando[data-listo="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/*
+  El logo. Las tres capas de adentro van recortadas por la MISMA mascara —el propio
+  archivo del logo— asi que todas tienen exactamente su silueta. La mascara se aplica
+  acá, en el contenedor, y la heredan los hijos.
+*/
+.cargando-logo {
+  position: relative;
+  width: clamp(84px, 10vw, 148px);
+  aspect-ratio: 1;
+  -webkit-mask-image: url(/brand/mthd_logo.svg);
+  mask-image: url(/brand/mthd_logo.svg);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+/*
+  EL CONTORNO, sin convertir el relleno del path a trazo.
+
+  Son dos capas, una encima de la otra. La de abajo ocupa la silueta ENTERA y esta
+  encendida; la de arriba la tapa con el color del fondo, pero usando la misma
+  mascara escalada al 93 %. Lo que queda sin tapar es un anillo que sigue el borde del
+  logo — las treinta y dos puntas incluidas, porque una escala uniforme conserva la
+  forma. Eso es el contorno.
+
+  Por que asi y no con un trazo de verdad: el logo viene como UN path relleno, no como
+  una linea. Convertirlo a trazo es rehacer el archivo, y entonces habria dos logos en
+  el proyecto que hay que mantener iguales. Con la mascara hay uno solo.
+*/
+.cargando-borde {
+  position: absolute;
+  inset: 0;
+  background: rgba(236, 233, 226, 0.52);
+}
+
+/* el hueco: tapa el centro y deja ver el anillo del borde */
+.cargando-hueco {
+  position: absolute;
+  inset: 0;
+  background: #06070a;
+  -webkit-mask-image: url(/brand/mthd_logo.svg);
+  mask-image: url(/brand/mthd_logo.svg);
+  -webkit-mask-size: 93%;
+  mask-size: 93%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+/*
+  LO QUE YA CARGO, subiendo desde abajo.
+
+  `bottom: 0` con el alto variable: el relleno crece hacia arriba, que es lo que pidio
+  Santi y lo que hace que se lea como un vaso que se llena y no como una barra. El
+  degrade en los ultimos pixeles es lo que evita que el borde superior sea una linea
+  recta perfecta: el agua no tiene borde duro.
+*/
+.cargando-lleno {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    to top,
+    rgba(240, 237, 230, 0.96) 0%,
+    rgba(240, 237, 230, 0.96) calc(100% - 6px),
+    rgba(240, 237, 230, 0.55) 100%
+  );
+  transition: height 0.12s linear;
+}
+
+/* quien prefiere no ver cosas moviendose ve el logo entero y quieto */
+@media (prefers-reduced-motion: reduce) {
+  .cargando-lleno {
+    transition: none;
+  }
+}
+
+/*
+  El botón de silencio. Arriba a la derecha, chico y siempre visible.
+
+  No se esconde hasta pasarle el mouse por encima, que es lo que uno estaría tentado
+  de hacer para no ensuciar la escena: un control de silencio que hay que encontrar no
+  sirve para nada, porque el momento en que se lo busca es justamente el momento en
+  que molesta el sonido.
+*/
+.mudo {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.2rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  background: rgba(8, 8, 10, 0.5);
+  color: rgba(232, 228, 220, 0.55);
+  cursor: pointer;
+  pointer-events: all;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
+}
+
+.mudo:hover {
+  color: rgba(242, 238, 230, 0.95);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(8, 8, 10, 0.72);
+}

@@ -54,7 +54,47 @@ export class AudioEngine {
     this.buildRain()
 
     // entra de a poco, no de golpe
-    this.master.gain.linearRampToValueAtTime(1, this.ctx.currentTime + 2.2)
+    // si ya estaba silenciado antes de que exista el contexto, no sube
+    this.master.gain.linearRampToValueAtTime(this.silenciado ? 0 : 1, this.ctx.currentTime + 2.2)
+  }
+
+  /** silencio total, y se acuerda de que estaba silenciado */
+  private silenciado = false
+
+  /**
+   * Silencio.
+   *
+   * No baja los volúmenes: corta el bus maestro. Es distinto y es importante — con
+   * los volúmenes en cero uno pierde dónde los tenía, y al volver del silencio
+   * arranca de nuevo en cero. Cortando el maestro, el silencio es una tapa: se saca
+   * y todo está como estaba.
+   *
+   * Y va con rampa, como todo cambio de ganancia: un corte instantáneo chasquea.
+   */
+  setMute(v: boolean) {
+    this.silenciado = v
+    if (!this.master || !this.ctx) return
+    const t = this.ctx.currentTime
+    this.master.gain.cancelScheduledValues(t)
+    this.master.gain.setValueAtTime(this.master.gain.value, t)
+    this.master.gain.linearRampToValueAtTime(v ? 0 : 1, t + 0.12)
+  }
+
+  /**
+   * Despertar el contexto de audio con el primer gesto del usuario.
+   *
+   * Hace falta desde que se fue la portada (bloque I). Antes había un botón que
+   * decía "Subir al auto", y ese clic era —además de una pantalla de más— el gesto
+   * que los navegadores exigen para dejar sonar algo. Sin él, el contexto se crea
+   * igual pero nace suspendido: la escena arranca muda y no hay nada que avise.
+   *
+   * La solución no es pedir un clic, es aprovechar el primero que haya. Cualquier
+   * cosa que haga el usuario —mover un disco, apretar una tecla, tocar la pantalla—
+   * sirve, y a esa altura ya está adentro de la escena. Se engancha una sola vez.
+   */
+  despertar() {
+    if (!this.ctx || this.ctx.state !== 'suspended') return
+    void this.ctx.resume()
   }
 
   /**

@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import * as THREE from 'three'
 import { useAudio } from './audio/useAudio'
 import { Scene } from './scene/Scene'
+import { Cargando } from './ui/Cargando'
 import { Hud } from './ui/Hud'
 
 export function App() {
@@ -32,6 +33,12 @@ export function App() {
         </Suspense>
       </Canvas>
       <Hud />
+      {/*
+        El logo de carga va FUERA del Canvas y por encima de todo: mientras la escena
+        se arma —y el armado incluye precalentar todos los estados, que es lo que mas
+        tarda— esto es lo unico que se ve. Ver src/ui/Cargando.tsx.
+      */}
+      <Cargando />
     </>
   )
 }

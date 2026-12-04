@@ -16,7 +16,6 @@ function fmt(s: number) {
 
 export function Hud() {
   const started = useStore((s) => s.started)
-  const start = useStore((s) => s.start)
   const view = useStore((s) => s.view)
 
   // en desarrollo, el store queda a mano en la consola del navegador para poder
@@ -55,6 +54,9 @@ export function Hud() {
           else if (s.consoleOpen) s.toggleConsole()
           else s.closeDrawer()
           break
+        case 'm':
+          s.toggleMute()
+          break
         case 'c':
           if (s.consoleOpen) audio.thud()
           else audio.clickPlastic(0.5)
@@ -88,28 +90,12 @@ export function Hud() {
     return () => window.removeEventListener('keydown', k)
   }, [])
 
-  if (!started) {
-    return (
-      <div className="gate">
-        <div className="gate-inner">
-          <p className="gate-kicker">Buenos Aires · some Tuesday in 1998</p>
-          <h1 className="gate-title">
-            It is raining
-            <br />and you are in no hurry
-          </h1>
-          <p className="gate-copy">
-            You parked against the kerb. The engine is still idling. There are discs in the
-            glovebox and in the visor, and the stereo is waiting.
-          </p>
-          <button className="gate-btn" onClick={start}>
-            Get in the car
-          </button>
-          <p className="gate-foot">With sound. Use headphones if you can.</p>
-        </div>
-      </div>
-    )
-  }
-
+  /*
+    Ya no hay portada. Lo que habia acá era una pantalla con titulo, parrafo y un
+    boton "Subir al auto", y se fue por el punto I1 del documento. El lugar lo ocupa
+    `<Cargando />`, que vive fuera de este `if` porque tiene que poder taparlo todo
+    mientras la escena se arma.
+  */
   return (
     <div className={`hud ${fade ? 'in' : ''}`}>
       {/* lo que suena, arriba a la izquierda */}
@@ -150,6 +136,8 @@ export function Hud() {
           </div>
         </div>
       )}
+
+      <Mudo />
 
       {view === 'cabin' && (
         <div className="tip">
@@ -217,6 +205,41 @@ function CartelDelCursor() {
       <span className="cursor-label-act">[{lineas[0]}]</span>
       {lineas[1] && <span className="cursor-label-sub">{lineas[1]}</span>}
     </div>
+  )
+}
+
+/**
+ * El botón de silencio.
+ *
+ * Está arriba a la derecha, que es donde uno lo busca, y está SIEMPRE: una escena con
+ * lluvia constante necesita un mudo a mano, no escondido en un menú. Lo pidió Santi
+ * con la frase que lo resume todo — "no puedo mutearlo yo en ningún lado".
+ *
+ * El ícono es la bocina, dibujada con dos triángulos y dos arcos en SVG en vez de
+ * traer una fuente de íconos para un solo glifo. Tachada cuando está en silencio.
+ */
+function Mudo() {
+  const mute = useStore((s) => s.mute)
+  const toggleMute = useStore((s) => s.toggleMute)
+  return (
+    <button
+      className="mudo"
+      onClick={toggleMute}
+      aria-label={mute ? 'Unmute' : 'Mute'}
+      title={mute ? 'Unmute  (M)' : 'Mute  (M)'}
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+        {mute ? (
+          <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="1.6" fill="none" />
+        ) : (
+          <>
+            <path d="M16.5 8.5a5 5 0 010 7" stroke="currentColor" strokeWidth="1.5" fill="none" />
+            <path d="M19 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="1.5" fill="none" />
+          </>
+        )}
+      </svg>
+    </button>
   )
 }
 

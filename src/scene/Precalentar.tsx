@@ -89,13 +89,40 @@ const LIMPIO: Record<string, unknown> = {
   hover: null,
 }
 
+/** candado de pagina: el precalentado corre una sola vez, no una por montaje */
+let corriendo = false
+
 export function Precalentar({ onListo }: { onListo?: (paso: number, total: number) => void }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
 
   useEffect(() => {
+    /*
+      UNA SOLA VEZ POR CARGA, y no una por montaje.
+
+      En desarrollo React monta los efectos dos veces a propósito, para que se note
+      cuando un efecto no sabe limpiarse. Acá eso dejaba dos precalentados corriendo
+      a la vez, cada uno llevando la escena a un estado distinto: el que terminaba
+      segundo pisaba el estado limpio del primero y la escena arrancaba en
+      inspección, con un disco en la mano. Lo vi pasar tal cual.
+
+      No alcanza con la bandera `vivo` del cierre, porque el que sobra ya aplicó su
+      estado antes de que lo cancelen. Un candado de módulo sí: el precalentado es un
+      trabajo de la PÁGINA, no del componente.
+
+      Ojo con el candado: tiene que SOLTARSE si el montaje que lo tomó se va sin
+      terminar, que es justamente lo que hace React en desarrollo. Si no, el primer
+      montaje lo toma, lo cancelan enseguida, y el segundo —el que de verdad queda—
+      se encuentra la puerta cerrada y no precalienta nada. Pasó: el logo de carga se
+      quedaba clavado en el 45 %, que es donde termina la descarga y empieza el
+      precalentado.
+    */
+    if (corriendo) return
+    corriendo = true
+
     let vivo = true
+    let completo = false
 
     /*
       Esperar cuadros de verdad y no un setTimeout: lo que hace falta es que React
@@ -142,6 +169,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
 
     const correr = async () => {
       for (let i = 0; i < PASOS.length; i++) {
+        if (!vivo) return
         useStore.setState(PASOS[i] as never)
         await esperar(3)
         if (!vivo) return
@@ -174,12 +202,21 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         onListo?.(i + 1, PASOS.length)
       }
       useStore.setState(LIMPIO as never)
+      completo = true
       onListo?.(PASOS.length, PASOS.length)
     }
 
     void correr()
     return () => {
       vivo = false
+      if (!completo) corriendo = false
+      /*
+        Si lo cortan a mitad de camino, la escena queda en el estado del ultimo paso
+        —la consola abierta, un disco en la mano, lo que sea—. Dejarla asi seria
+        arrancar en cualquier lado. Limpiar en la salida cuesta nada y es lo unico
+        que garantiza que la escena empiece donde tiene que empezar.
+      */
+      useStore.setState(LIMPIO as never)
     }
   }, [gl, scene, camera, onListo])
 

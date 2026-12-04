@@ -4,6 +4,65 @@
 
 *En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
 
+### Bloque I · la carga, y el silencio
+
+`src/ui/Cargando.tsx` (nuevo), `src/styles.css`, `src/ui/Hud.tsx`, `src/App.tsx`,
+`src/state/store.ts`, `src/audio/AudioEngine.ts`, `src/audio/useAudio.ts`,
+`src/scene/Precalentar.tsx`.
+
+**I1 · se fue la portada.** No era fea: era una PUERTA. Tenía un título, un párrafo y
+un botón, o sea tres cosas que leer antes de llegar a lo único que importa, que es
+estar sentado en el auto. Y lo que uno hace con una puerta es cruzarla rápido para ver
+qué hay del otro lado. Lo que va en su lugar no es una pantalla más linda: es la
+ausencia de pantalla.
+
+**El logo NO gira**, y eso lo corrigió Santi a mitad de camino. Tenía razón y la razón
+es exacta: un spinner es un objeto cualquiera dando vueltas para decir "esperá", y
+poner la marca a hacer eso la convierte en un objeto cualquiera. Lo que hace es
+LLENARSE. El contorno está desde el primer cuadro, completo, y el relleno sube desde
+abajo con lo que de verdad va cargando. El sol está entero todo el tiempo; lo que
+cambia es cuánto se encendió.
+
+Cómo se dibuja, que tiene su truco: el logo es UN path relleno, no una línea, así que
+no hay trazo que usar de contorno. Se resuelve con dos capas y la misma máscara CSS
+—el propio archivo— una encendida ocupando la silueta entera y otra encima con el
+color del fondo y la máscara al 93 %. Lo que queda sin tapar es un anillo que sigue el
+borde, las treinta y dos puntas incluidas, porque una escala uniforme conserva la
+forma. Así hay un solo logo en el proyecto; el día que cambie, cambia una vez.
+
+**I2 · mientras se ve el logo se carga todo, y el progreso es real.** Son dos fuentes,
+porque la carga tiene dos mitades muy distintas: BAJAR los archivos, que lo sabe el
+gestor de carga de three, y PRECALENTAR los estados del bloque F, que no baja nada y
+es lo que más tarda. Si el relleno mirara solo lo primero, llegaría al final y se
+quedaría quieto varios segundos, que es la peor forma de mostrar progreso. La descarga
+ocupa el 45 % y el precalentado el 55 %.
+
+Sin texto: ni "cargando", ni porcentaje, ni el nombre de la pieza. Un cartel de carga
+le pide al que espera que lea algo mientras espera, que es al revés de lo que uno
+quiere.
+
+**Lo que costó, y vale anotarlo porque es un clásico de React:** el precalentado lleva
+un candado de módulo para no correr dos veces, porque en desarrollo React monta los
+efectos dos veces a propósito y dos precalentados simultáneos se pisan el estado — la
+escena arrancaba en inspección, con un disco en la mano. Pero el candado TIENE QUE
+SOLTARSE si el montaje que lo tomó se va sin terminar, que es justamente lo que hace
+React: el primero lo toma, lo cancelan enseguida, y el segundo —el que de verdad
+queda— se encuentra la puerta cerrada. El síntoma fue el logo clavado en el 45 %, que
+es exactamente donde termina la descarga y empieza el precalentado.
+
+**El audio sin portada.** El botón "Subir al auto" era, además de una pantalla de más,
+el gesto que los navegadores exigen para dejar sonar algo. Sin él el contexto nace
+suspendido y la escena arranca muda sin que nada lo avise. La solución no es pedir un
+clic: es aprovechar el primero que haya. Cualquier cosa que haga el usuario despierta
+el audio, y a esa altura ya está adentro de la escena.
+
+**Y el silencio, que lo pidió Santi mientras esto se hacía:** "no puedo mutearlo yo en
+ningún lado". Tenía toda la razón — esto es una escena con lluvia constante y no
+tenía un mudo. Ahora hay botón arriba a la derecha y tecla **M**, y se acuerda entre
+recargas. Corta el bus maestro en vez de bajar los volúmenes, que es distinto y
+importa: con los volúmenes en cero uno pierde dónde los tenía. El mudo es una tapa,
+se saca y todo está como estaba.
+
 ### Bloque H · la radio funcional
 
 `src/cd/HeadUnit.tsx`, `src/scene/DriverCamera.tsx`, `src/state/store.ts`,
@@ -795,6 +854,65 @@ Ubicar el interruptor costó tres intentos y la razón es anotable: en el borde 
 fondo quedaba tapado por la fila de cajas, y en el borde derecho del hueco quedaba
 DENTRO de la huella de las cajas (que miden 125 mm de ancho y llegan hasta x +0,040).
 Terminó a la izquierda de la boca, sobre la tapa del túnel, que es donde se ve.
+
+### Bloque I · la carga, y el silencio
+
+`src/ui/Cargando.tsx` (nuevo), `src/styles.css`, `src/ui/Hud.tsx`, `src/App.tsx`,
+`src/state/store.ts`, `src/audio/AudioEngine.ts`, `src/audio/useAudio.ts`,
+`src/scene/Precalentar.tsx`.
+
+**I1 · se fue la portada.** No era fea: era una PUERTA. Tenía un título, un párrafo y
+un botón, o sea tres cosas que leer antes de llegar a lo único que importa, que es
+estar sentado en el auto. Y lo que uno hace con una puerta es cruzarla rápido para ver
+qué hay del otro lado. Lo que va en su lugar no es una pantalla más linda: es la
+ausencia de pantalla.
+
+**El logo NO gira**, y eso lo corrigió Santi a mitad de camino. Tenía razón y la razón
+es exacta: un spinner es un objeto cualquiera dando vueltas para decir "esperá", y
+poner la marca a hacer eso la convierte en un objeto cualquiera. Lo que hace es
+LLENARSE. El contorno está desde el primer cuadro, completo, y el relleno sube desde
+abajo con lo que de verdad va cargando. El sol está entero todo el tiempo; lo que
+cambia es cuánto se encendió.
+
+Cómo se dibuja, que tiene su truco: el logo es UN path relleno, no una línea, así que
+no hay trazo que usar de contorno. Se resuelve con dos capas y la misma máscara CSS
+—el propio archivo— una encendida ocupando la silueta entera y otra encima con el
+color del fondo y la máscara al 93 %. Lo que queda sin tapar es un anillo que sigue el
+borde, las treinta y dos puntas incluidas, porque una escala uniforme conserva la
+forma. Así hay un solo logo en el proyecto; el día que cambie, cambia una vez.
+
+**I2 · mientras se ve el logo se carga todo, y el progreso es real.** Son dos fuentes,
+porque la carga tiene dos mitades muy distintas: BAJAR los archivos, que lo sabe el
+gestor de carga de three, y PRECALENTAR los estados del bloque F, que no baja nada y
+es lo que más tarda. Si el relleno mirara solo lo primero, llegaría al final y se
+quedaría quieto varios segundos, que es la peor forma de mostrar progreso. La descarga
+ocupa el 45 % y el precalentado el 55 %.
+
+Sin texto: ni "cargando", ni porcentaje, ni el nombre de la pieza. Un cartel de carga
+le pide al que espera que lea algo mientras espera, que es al revés de lo que uno
+quiere.
+
+**Lo que costó, y vale anotarlo porque es un clásico de React:** el precalentado lleva
+un candado de módulo para no correr dos veces, porque en desarrollo React monta los
+efectos dos veces a propósito y dos precalentados simultáneos se pisan el estado — la
+escena arrancaba en inspección, con un disco en la mano. Pero el candado TIENE QUE
+SOLTARSE si el montaje que lo tomó se va sin terminar, que es justamente lo que hace
+React: el primero lo toma, lo cancelan enseguida, y el segundo —el que de verdad
+queda— se encuentra la puerta cerrada. El síntoma fue el logo clavado en el 45 %, que
+es exactamente donde termina la descarga y empieza el precalentado.
+
+**El audio sin portada.** El botón "Subir al auto" era, además de una pantalla de más,
+el gesto que los navegadores exigen para dejar sonar algo. Sin él el contexto nace
+suspendido y la escena arranca muda sin que nada lo avise. La solución no es pedir un
+clic: es aprovechar el primero que haya. Cualquier cosa que haga el usuario despierta
+el audio, y a esa altura ya está adentro de la escena.
+
+**Y el silencio, que lo pidió Santi mientras esto se hacía:** "no puedo mutearlo yo en
+ningún lado". Tenía toda la razón — esto es una escena con lluvia constante y no
+tenía un mudo. Ahora hay botón arriba a la derecha y tecla **M**, y se acuerda entre
+recargas. Corta el bus maestro en vez de bajar los volúmenes, que es distinto y
+importa: con los volúmenes en cero uno pierde dónde los tenía. El mudo es una tapa,
+se saca y todo está como estaba.
 
 ### Bloque H · la radio funcional
 

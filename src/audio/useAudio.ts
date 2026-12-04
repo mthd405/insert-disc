@@ -18,10 +18,32 @@ export function useAudio() {
   const power = useStore((s) => s.power)
   const volume = useStore((s) => s.volume)
   const rainVolume = useStore((s) => s.rainVolume)
+  const mute = useStore((s) => s.mute)
 
   useEffect(() => {
     if (started) audio.init()
   }, [started])
+
+  /*
+    El primer gesto del usuario despierta el audio. Ver `despertar` en AudioEngine:
+    desde que se fue la portada no hay un clic garantizado antes de la escena, y un
+    contexto de audio creado sin gesto nace suspendido.
+
+    `once` en los tres: alcanza con el primero que llegue, y despues se desenganchan
+    solos.
+  */
+  useEffect(() => {
+    const g = () => audio.despertar()
+    const opciones = { once: true, passive: true } as const
+    window.addEventListener('pointerdown', g, opciones)
+    window.addEventListener('keydown', g, opciones)
+    window.addEventListener('wheel', g, opciones)
+    return () => {
+      window.removeEventListener('pointerdown', g)
+      window.removeEventListener('keydown', g)
+      window.removeEventListener('wheel', g)
+    }
+  }, [])
 
   useEffect(() => () => audio.dispose(), [])
 
@@ -40,6 +62,10 @@ export function useAudio() {
   useEffect(() => {
     audio.setVolume(volume, power && playing && !!loadedId)
   }, [volume, power, playing, loadedId])
+
+  useEffect(() => {
+    audio.setMute(mute)
+  }, [mute])
 
   useEffect(() => {
     audio.setRainVolume(rainVolume)
