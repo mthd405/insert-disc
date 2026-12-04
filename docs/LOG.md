@@ -98,6 +98,44 @@ salida y es peor —un contorno desenfocado se lee a sombra—.
 Cuesta un render de UN objeto sin texturas con un shader de dos lineas, y cuando no hay
 nada señalado ni siquiera eso.
 
+### El vidrio es un dielectrico, no un metal
+
+El parabrisas y las ventanillas estaban con `metalness: 0.92`. No es un numero mal
+elegido: es la CATEGORIA equivocada. "Metal" en un modelo PBR quiere decir que el
+reflejo se tine con el color del material y que no hay difusa ni transmision. Un vidrio
+no hace nada de eso.
+
+Y lo que define a un vidrio no es cuanto refleja sino COMO cambia el reflejo con el
+angulo: de frente devuelve un 4 % y se ve a traves, de canto se vuelve espejo. Es por
+eso que en un auto el parabrisas es transparente delante tuyo y el mismo vidrio, hacia
+los pilares, te devuelve la calle entera. Con metalness alto esa curva desaparece y el
+vidrio queda como una lamina de plastico oscuro pareja, que es lo que se veia.
+
+Ahora: metalness 0, ior 1.52 (el del vidrio), roughness 0.035 —un parabrisas esta
+pulido; lo que lo ensucia es el agua, que la pone el pase de lluvia— y la opacidad baja
+se queda, porque esa es el TINTE y es independiente del reflejo. Antes las dos cosas
+estaban mezcladas en el mismo numero.
+
+### SMAA: probado, medido y descartado
+
+El razonamiento parecia solido: el compositor va con `multisampling={0}` porque N8AO
+necesita leer la profundidad del buffer de entrada, asi que la geometria se dibuja sin
+antialias y los cantos del auto deberian venir escalonados.
+
+Medido, no. Mismo cuadro con y sin SMAA, midiendo el escalon como la segunda diferencia
+de luminancia sobre los pixeles de borde. En el decil de bordes MAS DUROS, que es donde
+se veria:
+
+```
+sin SMAA   0,13492          con SMAA   0,13632
+```
+
+Nada, y del lado malo. La escena ya se dibuja SUPERMUESTREADA: `dpr={[1.25, 2]}` nunca
+baja de 1,25 y en una pantalla de densidad doble el buffer es el doble en cada lado.
+Eso es antialias por supermuestreo, que es el bueno; SMAA encima solo agrega un pase de
+pantalla completa y algo de borroneo. Queda el comentario en `Effects.tsx` para no
+volver a probarlo.
+
 ### Dos trampas de desarrollo que costaron un buen rato y vuelven
 
 Mientras buscaba por que el contorno no aparecia, el problema no estaba en el contorno:

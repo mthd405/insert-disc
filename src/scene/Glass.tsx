@@ -83,13 +83,52 @@ function GlassMaterial({ opacity = 0.05, debug = '#ff00aa' }: { opacity?: number
   // en depuracion cada vidrio lleva SU color: pintados todos del mismo no se puede
   // contestar la pregunta que importa, que es si se leen como tres o como uno
   if (DEBUG_VIDRIO) return <meshBasicMaterial color={debug} side={THREE.DoubleSide} />
+  /*
+    ===========================================================================
+    EL VIDRIO ES UN DIELECTRICO, NO UN METAL
+    ===========================================================================
+
+    Estaba con `metalness: 0.92`, y eso no es un numero mal elegido: es la categoria
+    equivocada de material. En un modelo PBR, "metal" quiere decir que el reflejo se
+    tine con el color del material y que NO hay componente difusa ni transmision. Un
+    parabrisas no hace nada de eso: es un dielectrico, refleja BLANCO —lo que refleja
+    es la luz tal cual, no tenida— y lo que lo define no es cuanto refleja sino COMO
+    cambia ese reflejo con el angulo.
+
+    Eso ultimo es lo que un metal no puede imitar y es justo lo que hace que un vidrio
+    se lea a vidrio: el FRESNEL. De frente, un vidrio refleja un 4 % y se ve a traves;
+    de canto, se vuelve un espejo. Por eso en un auto el parabrisas es transparente
+    adelante tuyo y el mismo vidrio, hacia los pilares, devuelve la calle entera. Con
+    metalness alto esa curva desaparece: el vidrio refleja mas o menos lo mismo en todo
+    el ancho, y queda como una lamina de plastico oscuro uniforme. Es lo que se veia.
+
+    Puesto en dielectrico:
+
+      metalness 0        el reflejo deja de tenirse de azul oscuro y vuelve a ser blanco
+      ior 1.52           el del vidrio de verdad. Con metalness 0, three lo usa para
+                         calcular el 4 % de frente y la subida hacia los bordes
+      roughness 0.035    un parabrisas esta pulido; lo que lo ensucia es el AGUA, que
+                         la pone el pase de lluvia, no el material
+      specularIntensity  1, que es lo normal de un dielectrico sin recubrimiento
+
+    La opacidad baja se queda: es el tinte del vidrio, no su reflejo. Las dos cosas son
+    independientes y antes estaban mezcladas en el mismo numero.
+  */
   return (
-    <meshStandardMaterial
+    <meshPhysicalMaterial
       color="#070a10"
       transparent
       opacity={opacity}
-      roughness={0.07}
-      metalness={0.92}
+      roughness={0.035}
+      metalness={0}
+      ior={1.52}
+      specularIntensity={1}
+      /*
+        El reflejo del entorno es lo unico que dibuja la forma del vidrio: sin el, un
+        plano transparente no tiene de donde sacar ni un canto. 1.15 y no 1 porque el
+        cubo de la cabina esta por debajo de la calle real en rango.
+      */
+      envMapIntensity={1.15}
       depthWrite={false}
       side={THREE.DoubleSide}
     />

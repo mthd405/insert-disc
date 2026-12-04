@@ -411,6 +411,30 @@ export function Effects() {
         no queremos. Si alguna vez vuelve, vuelve en los bordes y en la mitad.
       */}
       {/*
+        ACA SE PROBO SMAA Y NO SE QUEDO. Vale anotarlo para no volver a probarlo.
+
+        El razonamiento parecia solido: el compositor va con `multisampling={0}` —N8AO
+        necesita leer la profundidad del buffer de entrada y la de un buffer
+        multimuestreado no se puede leer como textura— asi que la geometria se dibuja
+        sin antialias y cada canto del auto deberia venir escalonado.
+
+        Medido, no. Se comparo el mismo cuadro con y sin SMAA con una medida de
+        escalon: la segunda diferencia de luminancia sobre los pixeles de borde. En el
+        decil de bordes MAS DUROS, que es donde se ve el escalonado si lo hay:
+
+            sin SMAA   0,13492        con SMAA   0,13632
+
+        O sea nada, y del lado malo. La razon es que la escena ya se dibuja
+        SUPERMUESTREADA: `dpr={[1.25, 2]}` en `App.tsx` nunca baja de 1,25, y en una
+        pantalla de densidad doble el buffer es el doble en cada lado y se reduce al
+        presentar. Eso es antialias por supermuestreo, que es el bueno, y SMAA sobre
+        eso solo agrega un pase de pantalla completa y un poco de borroneo.
+
+        Lo que SI se veia escalonado era el contorno de seleccion, y era otra cosa: su
+        mascara iba a un cuarto de resolucion. Ver `scene/HoverMask.tsx`.
+      */}
+
+      {/*
         El contorno va DESPUES del mapeo de tono y antes del grano.
 
         Si fuera antes, el filo y el rayado pasarian por la curva de color junto con la
