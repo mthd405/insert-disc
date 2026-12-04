@@ -89,6 +89,9 @@ const LIMPIO: Record<string, unknown> = {
   hover: null,
 }
 
+const SALTEAR =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto')
+
 /** candado de pagina: el precalentado corre una sola vez, no una por montaje */
 let corriendo = false
 
@@ -118,6 +121,23 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       quedaba clavado en el 45 %, que es donde termina la descarga y empieza el
       precalentado.
     */
+    /*
+      `?auto=1` saltea el precalentado entero.
+
+      Es la bandera de captura: lleva directo a la cabina, sin logo y sin esperar. Y
+      tiene que saltear TAMBIÉN el precalentado, no solo el logo — si no, la escena
+      arranca pasando sola por todos los estados (la consola abierta, un disco en la
+      mano, la contratapa) y cualquier captura sale en el medio de eso. Me pasó.
+
+      El precio es que con esta bandera las transiciones tienen el tirón que el
+      bloque F vino a sacar. Está bien: es para mirar cuadros fijos, no para probar
+      la escena.
+    */
+    if (SALTEAR) {
+      onListo?.(PASOS.length, PASOS.length)
+      return
+    }
+
     if (corriendo) return
     corriendo = true
 
@@ -167,6 +187,8 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         pedir(paso)
       })
 
+    const demora = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
     const correr = async () => {
       for (let i = 0; i < PASOS.length; i++) {
         if (!vivo) return
@@ -196,7 +218,22 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
           a unas decenas de milisegundos cada uno, eso es la diferencia entre una
           pantalla congelada varios segundos y una carga que avanza.
         */
-        await gl.compileAsync(scene, camera)
+        /*
+          Con tope de tiempo.
+
+          `compileAsync` espera a que el driver termine de enlazar, y eso es lo
+          correcto — pero si por lo que sea no termina, la carga se queda esperando
+          para siempre y lo único que ve el usuario es un logo a medio llenar. Pasa
+          de verdad: un navegador con la pestaña en segundo plano limita los
+          temporizadores a uno por segundo, y el sondeo interno de three se vuelve
+          lentísimo.
+
+          Cuatro segundos por paso es de sobra cuando la ventana está a la vista. Si
+          se vence, se sigue igual: el programa termina de compilar solo, y lo peor
+          que puede pasar es que una transición tenga un tirón. Es muchísimo mejor
+          que una carga que no termina nunca.
+        */
+        await Promise.race([gl.compileAsync(scene, camera), demora(4000)])
         for (const o of ocultos) o.visible = false
         if (!vivo) return
         onListo?.(i + 1, PASOS.length)

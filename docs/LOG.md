@@ -2,7 +2,103 @@
 
 ## Ronda 9 — docs/04-correcciones.md
 
-*En curso. El resumen va arriba del todo cuando cierren todos los bloques.*
+Diez commits, uno por bloque. Antes: `capturas/R1-web-raw-antes.jpg`. Después:
+`capturas/Z2-cabina-ronda9.jpg`. Los tres juntos, con el render de Cycles en el medio,
+en **`capturas/Z3-comparacion-final.jpg`**.
+
+### La conclusión de la ronda
+
+El documento pedía "un salto grande de calidad: nitidez, texturas e iluminación de
+render realista", y el salto ocurrió, pero no por donde el documento suponía. Lo que
+apareció al medir es que **casi todos los problemas eran el mismo problema contado de
+formas distintas: nadie había puesto los números en la misma escala.**
+
+- El interior tenía un albedo de 0,0015 —negro absoluto— cuando un plástico negro de
+  auto refleja entre el 4 y el 6 %. Treinta y tres veces menos.
+- Como nadie lo había medido, las luces se habían ido subiendo ronda a ronda para
+  compensar, hasta quedar treinta veces más fuertes de lo que correspondía.
+- La luz horneada estaba en 0,55 cuando la conversión entre lo que guarda Blender y
+  lo que espera three es exactamente **pi**. Nunca se había hecho la cuenta.
+- El farol y el rebote del asfalto estaban DOS VECES, horneados y en vivo. Una luz
+  contada dos veces no se ve más fuerte: se ve lavada.
+- El horneado calculaba los rebotes con un albedo de 0,8, o sea un interior de auto
+  que devuelve el 80 % de la luz.
+
+Puesto todo en watts y en reflectancia, el interior se acomodó solo. Lo mismo del otro
+lado: el tirón de las transiciones no era "está pesado", eran dos cuadros concretos de
+1016 y 1889 ms, y el contador de programas de shader decía exactamente por qué.
+
+**La herramienta que lo hizo posible fue el bloque 0**, el render de Cycles con el
+mismo modelo, la misma cámara y las mismas luces. Sin eso, con Santi afuera, todo
+juicio sobre "se ve mejor" habría sido mío contra mí mismo.
+
+### Qué se resolvió, bloque por bloque
+
+| bloque | lo que resultó ser |
+|---|---|
+| **0 · la vara** | La cámara salía dada vuelta porque `to_track_quat` busca el eje Z y la escena está en el espacio de la web, que es Y arriba. Y hubo que descartar caras traseras a mano: Cycles no lo hace y aparecía la chapa de la puerta entre la cámara y la ventanilla. |
+| **A · materiales** | Sets PBR CC0 con proyección triplanar en metros. Las UV del modelo no servían: estiran distinto en cada una de las 4.660 islas. Al poner los albedos reales la cabina salió BEIGE, y ahí apareció el factor 33. |
+| **B · luz y forma** | Un rim light no es una luz, es un reflejo: hace falta una fuente ALARGADA. Se arma un mapa de entorno propio del interior con paneles en las aberturas. Y `material.clone()` de three no copia `onBeforeCompile`, así que el parche del bloque A no estaba llegando a ninguna zona dibujada. |
+| **C · vidrios** | "Los parabrisas se van para abajo" eran las escobillas, y era un signo: barrían hacia abajo y desaparecían adentro del tablero. Las gotas no eran feas por el tamaño sino por la COBERTURA: dos capas con 0,96 de relleno tapaban a las grandes. |
+| **D · la radio** | No estaba corrida: estaba FLOTANDO nueve centímetros delante del tablero. Se encontró tirando rayos por los píxeles donde se ve en el render de Cycles. |
+| **E · consola y cursor** | El apoyabrazos tenía el borde trasero 70 cm por delante del ojo. El cartel fijo de abajo se reemplaza por uno que sigue al cursor; el problema de aquel no era el texto, era el LUGAR. El glitter de los CDs es muestreo de la normal, no de la imagen. |
+| **F · transiciones** | Medido: 7 ms por cuadro, y exactamente dos cuadros de 1016 y 1889 ms. Compilación de shaders, más la fila de discos que se regeneraba entera en cada apertura. Ahora ningún cuadro pasa de 33 ms. |
+| **G · el CD** | La caja abierta se veía transparente porque faltaba el DORSO del papel: los dos impresos miran hacia afuera y desde adentro no hay nada. El doble clic distingue disco de tapa mirando todas las intersecciones del rayo, no la más cercana. |
+| **H · la radio funcional** | READING de 1,8 segundos antes de sonar, que es lo que separa poner un disco de apretar un botón. Pose de cámara que acompaña y vuelve sola. Volumen de lluvia propio. |
+| **I · la carga** | El logo se LLENA de abajo hacia arriba, no gira (lo corrigió Santi: un spinner convierte la marca en un objeto cualquiera). Y entra el mudo, que faltaba. |
+
+### Las capturas que mejor lo cuentan
+
+| | |
+|---|---|
+| `capturas/Z3-comparacion-final.jpg` | antes, la vara de Cycles y después, uno abajo del otro |
+| `capturas/R0-cycles-cabina.png` | la vara sola |
+| `capturas/R4-comparacion.jpg` | la misma comparación a mitad de camino, después de A y B |
+| `capturas/R5-ao.jpg` | la oclusión en tiempo real, con y sin |
+| `capturas/R6-C-vidrios.jpg` | las gotas que se leen como gotas |
+| `capturas/S1-G-caja-abierta.jpg` | el estuche abierto, que ya no es una ventana |
+| `capturas/S3-G-contratapa.jpg` | la contratapa con el listado de temas |
+| `capturas/S2-H-radio.jpg` | el equipo en su hueco, encendido |
+| `capturas/S4-I-carga.jpg` | el logo llenándose |
+
+### Herramientas nuevas de esta ronda
+
+- `?quieto=1` congela el tráfico y le apaga los faros. **Sin esto no se puede comparar
+  nada**: el faro de un auto a tres metros es por un segundo la luz más fuerte que
+  entra a la cabina.
+- `?ciclo=2` acorta el período del limpiaparabrisas, que si no está en movimiento el
+  8 % del tiempo.
+- `?vidrio=1` ahora pinta cada vidrio de un color distinto.
+- `?lm=` pisa la intensidad de la luz horneada.
+- `__cuadros` en la consola del navegador: `reset()`, `peores(n)`, `resumen()`. Mide
+  milisegundos de CPU por cuadro, programas compilados y texturas vivas.
+- `blender/cycles_cabina.py` — la vara.
+- `blender/medir_radio.py` — de la imagen a la geometría, por rayos.
+- `scripts/bajar_texturas.py` — los sets PBR, reproducible.
+
+### Lo que queda sin resolver
+
+1. **No puedo juzgar fluidez mirando.** El panel del navegador baja a un cuadro por
+   segundo cuando su ventana no está a la vista, y a cero cuando está oculta del todo.
+   Por eso el medidor cuenta trabajo de CPU y no tiempo de reloj. Lo verificado es:
+   corriendo a velocidad real, la secuencia completa da un peor cuadro de 17,5 ms y
+   los contadores de programas y texturas quedan clavados. Una pasada más larga, con
+   doce transiciones, la corrí ya estrangulado y ahí todos los cuadros cuestan lo
+   mismo, con transición o sin ella: ese número no sirve y habría que repetirlo con la
+   ventana a la vista.
+2. **El parabrisas de este auto es una ranura**, y eso no cambia: el XJ220 tiene el
+   techo a 95 cm. Nunca va a tener la proporción de vidrio de la foto de referencia.
+3. **El entorno de la cabina es un cubo de 256 capturado una vez.** Alcanza para las
+   franjas, pero no tiene resolución angular para devolver un cartel con forma: contra
+   el render de Cycles todavía falta el reflejo rosado del cartel de la derecha sobre
+   la tapa del tablero.
+4. **El precalentado tarda** —varios segundos— y en una pestaña de fondo mucho más,
+   porque el navegador limita los temporizadores a uno por segundo. Tiene tope de
+   cuatro segundos por paso para que la carga no se cuelgue nunca.
+5. **Discos reales**: siguen los diecinueve ficticios, como está indicado. Las
+   instrucciones para el cambio están arriba de `src/data/albums.ts`.
+6. **Entorno y fondo definitivos**: sin tocar, como pide el documento.
+7. El easter egg de la calle sigue sin definir.
 
 ### Bloque I · la carga, y el silencio
 
