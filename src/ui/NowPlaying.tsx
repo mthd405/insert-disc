@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useYouTube } from '../audio/useYouTube'
 import { useLoadedAlbum, useStore } from '../state/store'
 
@@ -49,7 +49,8 @@ export function NowPlaying() {
   const leyendo = useStore((s) => s.leyendo)
   const [chica, setChica] = useState(false)
 
-  const caja = useRef<HTMLDivElement>(null)
+  // ver el comentario de `useYouTube`: tiene que ser un callback ref en estado
+  const [caja, setCaja] = useState<HTMLDivElement | null>(null)
   const { estado, caido, saltados } = useYouTube(caja)
 
   const tema = album?.tracks[trackIndex]
@@ -84,7 +85,7 @@ export function NowPlaying() {
         abajo). Es la regla que mas facil se rompe sin querer.
       */}
       <div className="yt-marco" style={{ width: lado, height: lado }}>
-        <div ref={caja} className="yt-player" />
+        <div ref={setCaja} className="yt-player" />
       </div>
 
       {!chica && (

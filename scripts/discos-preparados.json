@@ -30,5 +30,291 @@
       "back: proporcion 1.518, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa",
       "tray: no se bajo"
     ]
+  },
+  "amor-amarillo": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#dd9624",
+      "#e5c221",
+      "#e8bd20"
+    ],
+    "notas": [
+      "back: proporcion 1.271, trae los dos lomos"
+    ]
+  },
+  "cancion-animal": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#eb5538",
+      "#3d2b4b",
+      "#e63d34"
+    ],
+    "notas": [
+      "back: proporcion 1.285, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "clics-modernos": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#11120e",
+      "#dfe0d3",
+      "#979b89"
+    ],
+    "notas": [
+      "back: proporcion 1.292, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "comfort-y-musica-para-volar": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#4e4b54",
+      "#fbf8f7",
+      "#a69983"
+    ],
+    "notas": [
+      "back: proporcion 1.274, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "currents": {
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#645a6b",
+      "#2c3340",
+      "#6a4f61"
+    ],
+    "notas": [
+      "back: proporcion 1.107, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+    ]
+  },
+  "dire-straits": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#fbf9c2",
+      "#3b3137",
+      "#fdfcc3"
+    ],
+    "notas": [
+      "back: proporcion 1.269, trae los dos lomos"
+    ]
+  },
+  "favourite-worst-nightmare": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#6e6251",
+      "#443b2d",
+      "#887951"
+    ],
+    "notas": [
+      "back: proporcion 1.285, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "in-rainbows": {
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#2f2728",
+      "#b8ac68",
+      "#bd5843"
+    ],
+    "notas": [
+      "back: proporcion 1.093, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+    ]
+  },
+  "led-zeppelin-iv": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#e0d6d7",
+      "#201f18",
+      "#5f593f"
+    ],
+    "notas": [
+      "back: proporcion 1.283, trae los dos lomos"
+    ]
+  },
+  "nevermind": {
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#0d9ac3",
+      "#f6f7ee",
+      "#165e8e"
+    ],
+    "notas": [
+      "back: proporcion 1.047, no es un inlay con lomos; el lomo lo pone el generador con los colores de la tapa"
+    ]
+  },
+  "off-the-wall": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#231e1a",
+      "#d1b29d",
+      "#ad7a60"
+    ],
+    "notas": [
+      "back: proporcion 1.281, trae los dos lomos"
+    ]
+  },
+  "oktubre": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg"
+    },
+    "palette": [
+      "#020202",
+      "#a09f9f",
+      "#d20a07"
+    ],
+    "notas": [
+      "back: proporcion 1.271, trae los dos lomos",
+      "disc: no se bajo",
+      "tray: no se bajo"
+    ]
+  },
+  "paranoid": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#352929",
+      "#dc8485",
+      "#82454c"
+    ],
+    "notas": [
+      "back: proporcion 1.280, trae los dos lomos"
+    ]
+  },
+  "rumours": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#f6ebd0",
+      "#3b3633",
+      "#f6eace"
+    ],
+    "notas": [
+      "back: proporcion 1.268, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "sticky-fingers": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#1c1311",
+      "#f9f9f8",
+      "#5e4e49"
+    ],
+    "notas": [
+      "back: proporcion 1.283, trae los dos lomos",
+      "tray: no se bajo"
+    ]
+  },
+  "ten": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#732943",
+      "#c4bfcc",
+      "#a62660"
+    ],
+    "notas": [
+      "back: proporcion 1.277, trae los dos lomos"
+    ]
+  },
+  "the-dark-side-of-the-moon": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#000105",
+      "#413c2f",
+      "#02050c"
+    ],
+    "notas": [
+      "back: proporcion 1.269, trae los dos lomos"
+    ]
   }
 }

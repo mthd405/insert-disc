@@ -681,3 +681,35 @@ canvas {
   letter-spacing: 0.03em;
   color: var(--sodio);
 }
+
+.creditos-titulo {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 228, 220, 0.45);
+  margin-bottom: 0.2rem;
+}
+
+.creditos-discos {
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: rgba(232, 228, 220, 0.6);
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.creditos-discos b {
+  color: rgba(232, 228, 220, 0.85);
+  font-weight: 500;
+}
+
+.creditos-aviso {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.03em;
+  color: rgba(232, 228, 220, 0.38);
+}

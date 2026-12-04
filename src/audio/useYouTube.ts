@@ -37,7 +37,20 @@ export interface EstadoReproductor {
   saltados: string[]
 }
 
-export function useYouTube(contenedor: React.RefObject<HTMLDivElement | null>): EstadoReproductor {
+/*
+  RECIBE EL NODO, NO UNA `ref`, Y ESE DETALLE ERA UN BUG ENTERO.
+
+  Con una ref, el efecto de montaje depende del objeto ref, que es el MISMO siempre.
+  Y la tarjeta no dibuja su caja hasta que hay un disco puesto, asi que en el primer
+  render `ref.current` es null, el efecto sale sin hacer nada, y despues —cuando la
+  caja por fin existe— no se vuelve a ejecutar, porque nada de lo que mira cambio.
+  Resultado: el reproductor no se crea nunca y no suena nada, sin un solo error en la
+  consola.
+
+  Un `ref` de callback guardado en estado si cambia cuando el nodo aparece, y el
+  efecto corre en ese momento. Es la forma idiomatica justamente para esto.
+*/
+export function useYouTube(contenedor: HTMLDivElement | null): EstadoReproductor {
   const [estado, setEstado] = useState<EstadoYT>('vacio')
   const [caido, setCaido] = useState(false)
   const [saltados, setSaltados] = useState<string[]>([])
@@ -47,7 +60,7 @@ export function useYouTube(contenedor: React.RefObject<HTMLDivElement | null>): 
 
   // --- montaje
   useEffect(() => {
-    const el = contenedor.current
+    const el = contenedor
     if (!el) return
     let vivo = true
     const r = new ReproductorYT()

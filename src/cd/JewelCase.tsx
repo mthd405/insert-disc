@@ -271,6 +271,8 @@ export function JewelCase({
   const openRef = useRef(0)
 
   const { cover, back, spineTex } = artesDe(album)
+  /** con tapa escaneada el librito es cuadrado; con tapa dibujada, no. Ver abajo. */
+  const libritoCuadrado = !!album.arte?.front
 
   /**
    * El plástico.
@@ -504,8 +506,26 @@ export function JewelCase({
             lado del librito, que en un disco de verdad es la ultima pagina. Acá va
             un papel liso: lo que importa es que ahi HAYA papel y no un agujero.
           */}
-          <mesh position={[0, 0, HALF - WALL - 0.0004]}>
-            <planeGeometry args={[W - 0.004, H - 0.004]} />
+          {/*
+            EL LIBRITO DE UN CD ES CUADRADO: 120 x 120 mm.
+
+            El plano estaba en 138 x 121, o sea que ocupaba casi toda la tapa. Con una
+            portada DIBUJADA eso no se notaba —el canvas se generaba con esa misma
+            proporcion—, pero una tapa escaneada es cuadrada de verdad, y estirada un
+            catorce por ciento a lo ancho se nota en cualquier cosa que tenga una cara
+            o un circulo. El prisma de Dark Side dejaba de ser equilatero.
+
+            Asi que con arte de verdad el librito va cuadrado, del alto de la tapa, y
+            corrido hacia el lado de la apertura: contra la bisagra queda la franja de
+            plastico que en una caja real deja ver el lomo del librito. Con arte
+            dibujada se queda como estaba, porque ese canvas esta hecho a medida.
+          */}
+          <mesh
+            position={[libritoCuadrado ? (W - 0.004 - (H - 0.004)) / 2 : 0, 0, HALF - WALL - 0.0004]}
+          >
+            <planeGeometry
+              args={libritoCuadrado ? [H - 0.004, H - 0.004] : [W - 0.004, H - 0.004]}
+            />
             <meshStandardMaterial {...paper(cover)} />
           </mesh>
           <mesh position={[0, 0, HALF - WALL - 0.0006]} rotation={[0, Math.PI, 0]}>

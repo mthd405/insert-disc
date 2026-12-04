@@ -1,0 +1,676 @@
+[
+  {
+    "slug": "the-dark-side-of-the-moon",
+    "title": "The Dark Side of the Moon",
+    "artist": "Pink Floyd",
+    "year": 1973,
+    "label": "EMI",
+    "mbid": "12fb801c-5903-4a99-a10c-7af599fe3986",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#000105",
+      "#413c2f",
+      "#02050c"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 12fb801c-5903-4a99-a10c-7af599fe3986",
+    "youtube": {
+      "playlistId": "OLAK5uy_n_QmNGWLkRc7EN5nTubzYUwIdP4c_i-ao",
+      "channel": "Pink Floyd"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Speak To Me",
+        "videoId": "FEacDWPWfJU",
+        "duration": "1:12",
+        "seconds": 72
+      },
+      {
+        "n": 2,
+        "title": "Breathe (In The Air)",
+        "videoId": "jcz0YxYl6Ac",
+        "duration": "2:47",
+        "seconds": 167
+      },
+      {
+        "n": 3,
+        "title": "On The Run",
+        "videoId": "G0wOOlwXLgA",
+        "duration": "3:34",
+        "seconds": 214
+      },
+      {
+        "n": 4,
+        "title": "Time",
+        "videoId": "yl-Ms_ek-kE",
+        "duration": "7:06",
+        "seconds": 426
+      },
+      {
+        "n": 5,
+        "title": "The Great Gig In The Sky (50th Anniversary Competition Winner's Video)",
+        "videoId": "MTovRtERP5U",
+        "duration": "4:46",
+        "seconds": 286
+      },
+      {
+        "n": 6,
+        "title": "Money",
+        "videoId": "-0kcet4aPpQ",
+        "duration": "4:44",
+        "seconds": 284
+      },
+      {
+        "n": 7,
+        "title": "Us And Them",
+        "videoId": "HoLhKJuGhK0",
+        "duration": "7:51",
+        "seconds": 471
+      },
+      {
+        "n": 8,
+        "title": "Any Colour You Like",
+        "videoId": "l8pEjmZVx3k",
+        "duration": "3:26",
+        "seconds": 206
+      },
+      {
+        "n": 9,
+        "title": "Brain Damage",
+        "videoId": "QFdkM40KOhE",
+        "duration": "3:51",
+        "seconds": 231
+      },
+      {
+        "n": 10,
+        "title": "Eclipse (Concert Screen Film) [British Tour 1974]",
+        "videoId": "PF9msdbJROg",
+        "duration": "1:46",
+        "seconds": 106
+      }
+    ]
+  },
+  {
+    "slug": "in-rainbows",
+    "title": "In Rainbows",
+    "artist": "Radiohead",
+    "year": 2007,
+    "label": "Beat Records",
+    "mbid": "2ea2402a-1c7a-4d11-a250-afdf7067d81a",
+    "art": {
+      "front": "front.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#2f2728",
+      "#b8ac68",
+      "#bd5843"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 2ea2402a-1c7a-4d11-a250-afdf7067d81a",
+    "youtube": {
+      "playlistId": "OLAK5uy_lvqkQRb8iVo2obChPXi9XFRLoIyaxbTj8",
+      "channel": "Radiohead"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "15 Step - by Kota Totori",
+        "videoId": "xpqk9MD6vLM",
+        "duration": "4:13",
+        "seconds": 253
+      },
+      {
+        "n": 2,
+        "title": "Bodysnatchers",
+        "videoId": "nIQxhSvSRnQ",
+        "duration": "4:03",
+        "seconds": 243
+      },
+      {
+        "n": 3,
+        "title": "Nude",
+        "videoId": "BbWBRnDK_AE",
+        "duration": "4:17",
+        "seconds": 257
+      },
+      {
+        "n": 4,
+        "title": "Weird Fishes -  by Tobias Stretch",
+        "videoId": "TNRCvG9YtYI",
+        "duration": "5:56",
+        "seconds": 356
+      },
+      {
+        "n": 5,
+        "title": "Radiohead ALL I NEED video for MTV's EXIT CAMPAIGN",
+        "videoId": "DV1hQSt2hSE",
+        "duration": "3:48",
+        "seconds": 228
+      },
+      {
+        "n": 6,
+        "title": "Faust Arp",
+        "videoId": "PRc0iMRoIoc",
+        "duration": "2:10",
+        "seconds": 130
+      },
+      {
+        "n": 7,
+        "title": "Reckoner (By Clement Picon)",
+        "videoId": "_uofQD-N6UI",
+        "duration": "4:49",
+        "seconds": 289
+      },
+      {
+        "n": 8,
+        "title": "House of Cards",
+        "videoId": "8nTFjVm9sTQ",
+        "duration": "4:34",
+        "seconds": 274
+      },
+      {
+        "n": 9,
+        "title": "Jigsaw Falling Into Place",
+        "videoId": "GoLJJRIWCLU",
+        "duration": "4:19",
+        "seconds": 259
+      },
+      {
+        "n": 10,
+        "title": "Videotape",
+        "videoId": "WF83_PR2EsA",
+        "duration": "4:40",
+        "seconds": 280
+      }
+    ]
+  },
+  {
+    "slug": "oktubre",
+    "title": "Oktubre",
+    "artist": "Patricio Rey y sus Redonditos de Ricota",
+    "year": 1986,
+    "label": "Del Cielito",
+    "mbid": "2afdb85c-738c-4a68-9d46-ffe32c138002",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg"
+    },
+    "palette": [
+      "#020202",
+      "#a09f9f",
+      "#d20a07"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 2afdb85c-738c-4a68-9d46-ffe32c138002",
+    "youtube": {
+      "playlistId": "OLAK5uy_ko1_BbYiejzIg8vDlITpXZi9aa9wIALOU",
+      "channel": "Patricio Rey y sus Redonditos de Ricota"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Fuegos de Octubre",
+        "videoId": "IDg3e3VhcIc",
+        "duration": "3:38",
+        "seconds": 218
+      },
+      {
+        "n": 2,
+        "title": "Preso en mi Ciudad",
+        "videoId": "7ucP8NOtVtM",
+        "duration": "4:04",
+        "seconds": 244
+      },
+      {
+        "n": 3,
+        "title": "Musica para Pastillas",
+        "videoId": "VMbDoQkQdFo",
+        "duration": "4:35",
+        "seconds": 275
+      },
+      {
+        "n": 4,
+        "title": "Semen-Up",
+        "videoId": "JghZXEEYY0E",
+        "duration": "5:22",
+        "seconds": 322
+      },
+      {
+        "n": 5,
+        "title": "Divina TV. Führer",
+        "videoId": "YWBwQo4dvoQ",
+        "duration": "3:02",
+        "seconds": 182
+      },
+      {
+        "n": 6,
+        "title": "Motor Psico",
+        "videoId": "6mFGt0UgA_w",
+        "duration": "4:57",
+        "seconds": 297
+      },
+      {
+        "n": 7,
+        "title": "Jijiji",
+        "videoId": "CnJqYsSOgfg",
+        "duration": "5:35",
+        "seconds": 335
+      },
+      {
+        "n": 8,
+        "title": "Cancion para Naufragios",
+        "videoId": "_dobFq8tGFI",
+        "duration": "6:02",
+        "seconds": 362
+      },
+      {
+        "n": 9,
+        "title": "Ya Nadie va a Escuchar tu Remera",
+        "videoId": "CWhwpcf28Ws",
+        "duration": "3:59",
+        "seconds": 239
+      }
+    ]
+  },
+  {
+    "slug": "clics-modernos",
+    "title": "Clics Modernos",
+    "artist": "Charly García",
+    "year": 1983,
+    "label": "Universal Music Group",
+    "mbid": "f6571e61-db6d-489f-9ebf-eae5ba59e0d0",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#11120e",
+      "#dfe0d3",
+      "#979b89"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release f6571e61-db6d-489f-9ebf-eae5ba59e0d0",
+    "youtube": {
+      "playlistId": "OLAK5uy_lwG1icxv1WYlvlI4onoJYyxSJ69yXi6fg",
+      "channel": "Charly Garcia"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Nos Siguen Pegando Abajo",
+        "videoId": "jzO8x1pnbCk",
+        "duration": "3:23",
+        "seconds": 203
+      },
+      {
+        "n": 2,
+        "title": "No Soy Un Extraño",
+        "videoId": "81FUY_H9vzU",
+        "duration": "3:08",
+        "seconds": 188
+      },
+      {
+        "n": 3,
+        "title": "Dos Cero Uno",
+        "videoId": "EOHe5yVGvTg",
+        "duration": "2:08",
+        "seconds": 128
+      },
+      {
+        "n": 4,
+        "title": "Nuevos Trapos",
+        "videoId": "7DCYeSfUDto",
+        "duration": "4:04",
+        "seconds": 244
+      },
+      {
+        "n": 5,
+        "title": "Bancate Ese Defecto",
+        "videoId": "RDDDfFvBhb8",
+        "duration": "4:53",
+        "seconds": 293
+      },
+      {
+        "n": 6,
+        "title": "No Me Dejan Salir",
+        "videoId": "j-T8vVXUW2k",
+        "duration": "4:10",
+        "seconds": 250
+      },
+      {
+        "n": 7,
+        "title": "Los Dinosaurios",
+        "videoId": "BAuqozi64WQ",
+        "duration": "3:26",
+        "seconds": 206
+      },
+      {
+        "n": 8,
+        "title": "Plateado Sobre Plateado (Huellas En El Mar)",
+        "videoId": "AP47I6NDsmo",
+        "duration": "4:58",
+        "seconds": 298
+      },
+      {
+        "n": 9,
+        "title": "Ojos De Video Tape",
+        "videoId": "h9AHQV3pPn8",
+        "duration": "3:35",
+        "seconds": 215
+      }
+    ]
+  },
+  {
+    "slug": "cancion-animal",
+    "title": "Canción Animal",
+    "artist": "Soda Stereo",
+    "year": 1990,
+    "label": "CBS",
+    "mbid": "43500162-0628-431f-90e4-8417eec3b6b5",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg"
+    },
+    "palette": [
+      "#eb5538",
+      "#3d2b4b",
+      "#e63d34"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 43500162-0628-431f-90e4-8417eec3b6b5",
+    "youtube": {
+      "playlistId": "OLAK5uy_mJxHiRiLtU_LZlY8fY9vqkuQytX6wFY6Y",
+      "channel": "Soda Stereo"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "(En) El Séptimo Día",
+        "videoId": "BxDciewLqAU",
+        "duration": "4:24",
+        "seconds": 264
+      },
+      {
+        "n": 2,
+        "title": "Un Millón de Años Luz",
+        "videoId": "Kql2tjIQy0A",
+        "duration": "5:05",
+        "seconds": 305
+      },
+      {
+        "n": 3,
+        "title": "Canción Animal",
+        "videoId": "NGOyLUiCPCM",
+        "duration": "4:08",
+        "seconds": 248
+      },
+      {
+        "n": 4,
+        "title": "1990 (Mil Nueve Noventa)",
+        "videoId": "W7CSB_acwHo",
+        "duration": "3:41",
+        "seconds": 221
+      },
+      {
+        "n": 5,
+        "title": "Sueles Dejarme Solo",
+        "videoId": "1XVZDB6feFQ",
+        "duration": "3:49",
+        "seconds": 229
+      },
+      {
+        "n": 6,
+        "title": "De Música Ligera",
+        "videoId": "T_FkEw27XJ0",
+        "duration": "3:31",
+        "seconds": 211
+      },
+      {
+        "n": 7,
+        "title": "Hombre al Agua",
+        "videoId": "KP2iIkQNM9w",
+        "duration": "5:57",
+        "seconds": 357
+      },
+      {
+        "n": 8,
+        "title": "Entre Caníbales",
+        "videoId": "4OvhrzXu4Yo",
+        "duration": "4:08",
+        "seconds": 248
+      },
+      {
+        "n": 9,
+        "title": "Té para 3",
+        "videoId": "ak4j3LaawYE",
+        "duration": "2:28",
+        "seconds": 148
+      },
+      {
+        "n": 10,
+        "title": "Cae el Sol",
+        "videoId": "wzQngYPBzWU",
+        "duration": "4:16",
+        "seconds": 256
+      }
+    ]
+  },
+  {
+    "slug": "amor-amarillo",
+    "title": "Amor Amarillo",
+    "artist": "Gustavo Cerati",
+    "year": 1993,
+    "label": "Ariola",
+    "mbid": "931e4737-f1a6-46dd-87ba-6bc1580837cc",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#dd9624",
+      "#e5c221",
+      "#e8bd20"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 931e4737-f1a6-46dd-87ba-6bc1580837cc",
+    "youtube": {
+      "playlistId": "OLAK5uy_nrhGGoxPHL0RnjvItXziUAOIQvLkhkE0Y",
+      "channel": "Gustavo Cerati"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Amor Amarillo",
+        "videoId": "iluWuweGX7s",
+        "duration": "5:38",
+        "seconds": 338
+      },
+      {
+        "n": 2,
+        "title": "Lisa",
+        "videoId": "3TYSwDYhyUw",
+        "duration": "4:19",
+        "seconds": 259
+      },
+      {
+        "n": 3,
+        "title": "Te Llevo para Que Me Lleves",
+        "videoId": "jiKGUnzCAKo",
+        "duration": "3:43",
+        "seconds": 223
+      },
+      {
+        "n": 4,
+        "title": "Pulsar",
+        "videoId": "FCdOGM-Ac-8",
+        "duration": "4:57",
+        "seconds": 297
+      },
+      {
+        "n": 5,
+        "title": "Cabeza de Medusa",
+        "videoId": "bo59kw2feEs",
+        "duration": "5:10",
+        "seconds": 310
+      },
+      {
+        "n": 6,
+        "title": "Av. Alcorta",
+        "videoId": "w08BVW94x9k",
+        "duration": "4:45",
+        "seconds": 285
+      },
+      {
+        "n": 7,
+        "title": "Bajan",
+        "videoId": "ru1xIrOvK94",
+        "duration": "4:10",
+        "seconds": 250
+      },
+      {
+        "n": 8,
+        "title": "Rombos (Un Cuarto Lleno de Rombos)",
+        "videoId": "2fC_LM2ty6A",
+        "duration": "4:24",
+        "seconds": 264
+      },
+      {
+        "n": 9,
+        "title": "Ahora Es Nunca",
+        "videoId": "g6ze2PgADzQ",
+        "duration": "4:44",
+        "seconds": 284
+      },
+      {
+        "n": 10,
+        "title": "A Merced",
+        "videoId": "kgoRYKVwKQ4",
+        "duration": "6:31",
+        "seconds": 391
+      },
+      {
+        "n": 11,
+        "title": "Torteval",
+        "videoId": "zGSTCC7JyW8",
+        "duration": "6:07",
+        "seconds": 367
+      }
+    ]
+  },
+  {
+    "slug": "ten",
+    "title": "Ten",
+    "artist": "Pearl Jam",
+    "year": 1991,
+    "label": "Epic",
+    "mbid": "8d0bc6d4-8700-44e8-90c8-b86c23e7ff14",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#732943",
+      "#c4bfcc",
+      "#a62660"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 8d0bc6d4-8700-44e8-90c8-b86c23e7ff14",
+    "youtube": {
+      "playlistId": "OLAK5uy_mw4FTsQlVeKTVFhffMb2t1qIThWg3qsN4",
+      "channel": "Pearl Jam"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Once",
+        "videoId": "3i575s4hbu0",
+        "duration": "3:54",
+        "seconds": 234
+      },
+      {
+        "n": 2,
+        "title": "Even Flow",
+        "videoId": "CxKWTzr-k6s",
+        "duration": "5:26",
+        "seconds": 326
+      },
+      {
+        "n": 3,
+        "title": "Alive",
+        "videoId": "qM0zINtulhM",
+        "duration": "4:56",
+        "seconds": 296
+      },
+      {
+        "n": 4,
+        "title": "Why Go",
+        "videoId": "5QtvpucmEWA",
+        "duration": "3:22",
+        "seconds": 202
+      },
+      {
+        "n": 5,
+        "title": "Black",
+        "videoId": "qgaRVvAKoqQ",
+        "duration": "5:46",
+        "seconds": 346
+      },
+      {
+        "n": 6,
+        "title": "Jeremy (Official 4K Video)",
+        "videoId": "MS91knuzoOA",
+        "duration": "5:34",
+        "seconds": 334
+      },
+      {
+        "n": 7,
+        "title": "Oceans",
+        "videoId": "4WOk7UNAvOw",
+        "duration": "2:41",
+        "seconds": 161
+      },
+      {
+        "n": 8,
+        "title": "Porch",
+        "videoId": "NWKf2VhnoHE",
+        "duration": "3:33",
+        "seconds": 213
+      },
+      {
+        "n": 9,
+        "title": "Garden",
+        "videoId": "qXfkr65JmjQ",
+        "duration": "5:01",
+        "seconds": 301
+      },
+      {
+        "n": 10,
+        "title": "Deep",
+        "videoId": "udIHm_b7-yw",
+        "duration": "4:20",
+        "seconds": 260
+      },
+      {
+        "n": 11,
+        "title": "Release",
+        "videoId": "LLjFoIOyCfw",
+        "duration": "9:08",
+        "seconds": 548
+      }
+    ]
+  }
+]

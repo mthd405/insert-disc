@@ -130,11 +130,26 @@ const VALOR = { Front: 8, Back: 5, Medium: 3, Tray: 2, Booklet: 1 }
   da pixeles, da bytes, y alcanza de sobra para distinguir 500 px de 3000: son
   cuarenta kilobytes contra cuatro megas.
 */
+/*
+  Y PESA MAS QUE LO COMPLETO, no menos. Los numeros de la primera vuelta lo dijeron:
+
+    the-dark-side-of-the-moon   juego completo, tapa de 0,6 MB
+    oktubre                     juego completo, tapa de 0,1 MB
+    cancion-animal              juego completo, tapa de 0,2 MB
+
+  Con el peso valiendo hasta 7 contra 19 de los tipos, una edicion COMPLETA Y CHICA
+  le ganaba siempre a una con tapa y contratapa enormes. Y el canje esta al reves de
+  como se ve la escena: lo que uno mira de un disco es la TAPA, de cerca, ocupando
+  mil pixeles. El sello del disco se ve a traves del acrilico, girado y con un reflejo
+  encima; la bandeja esta tapada por el disco. Si falta alguno de esos, el generador
+  pone uno con los colores de la tapa de verdad y casi no se nota. Una tapa de 500 px
+  se nota siempre.
+*/
 const VALOR_PESO = [
-  [2000000, 7],
-  [700000, 5],
-  [250000, 3],
-  [80000, 1],
+  [2000000, 14],
+  [700000, 10],
+  [250000, 5],
+  [80000, 2],
 ]
 
 /** una edicion en CD vale mas que una en otro formato */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
+import { ALBUMS, HAY_DISCOS_REALES } from '../data/albums'
 import { audio } from '../audio/AudioEngine'
 import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
 
@@ -166,6 +167,8 @@ export function Hud() {
             <strong>{inspectAlbum.title}</strong>
             <span>
               {inspectAlbum.artist} · {inspectAlbum.year}
+              {/* el sello de la edicion, que es parte del credito del arte */}
+              {inspectAlbum.label ? ` · ${inspectAlbum.label}` : ''}
               {inspectAlbum.burned ? ' · CD-R' : ''}
             </span>
           </div>
@@ -379,10 +382,53 @@ function Creditos() {
             scene.
           </p>
           <p>
-            Everything else — jewel cases, covers, spines, rain, sound — is generated in
-            code. The only files that load are the car and five CC0 PBR texture sets
-            (ambientCG).
+            Everything else — the jewel case, the rain, the sound of the rain, the
+            dashboard — is generated in code. The files that load are the car, five CC0
+            PBR texture sets (ambientCG) and the album artwork below.
           </p>
+
+          {/*
+            LOS CREDITOS DE LOS DISCOS, UNO POR UNO.
+
+            No es una formalidad ni una lista de enlaces: es la unica razon por la que
+            este proyecto puede existir con musica y arte que no son suyos. La musica
+            suena por el reproductor oficial de YouTube, que cuenta y paga la
+            reproduccion igual que si pasara en youtube.com; el arte es de quien lo
+            hizo y esta citado con la edicion exacta de la que salio.
+
+            La linea del final tambien va en serio: es un proyecto personal, sin fines
+            comerciales, y si alguien quiere que su obra no este aca, se saca.
+          */}
+          {HAY_DISCOS_REALES && (
+            <>
+              <p className="creditos-titulo">The records</p>
+              <ul className="creditos-discos">
+                {ALBUMS.map((a) => (
+                  <li key={a.id}>
+                    <b>{a.title}</b> — {a.artist}, {a.year}
+                    {a.label ? ` · ${a.label}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Music played via YouTube&rsquo;s official embedded player.
+                <br />
+                Album artwork via{' '}
+                <a href="https://coverartarchive.org" target="_blank" rel="noreferrer noopener">
+                  Cover Art Archive
+                </a>{' '}
+                /{' '}
+                <a href="https://musicbrainz.org" target="_blank" rel="noreferrer noopener">
+                  MusicBrainz
+                </a>
+                , &copy; their respective owners.
+              </p>
+              <p className="creditos-aviso">
+                Non-commercial fan project. Artwork and music belong to their owners;
+                contact for removal.
+              </p>
+            </>
+          )}
         </div>
       )}
     </div>

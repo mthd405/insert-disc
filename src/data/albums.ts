@@ -355,6 +355,19 @@ export async function cargarAlbumsReales(): Promise<boolean> {
       })),
     }))
     HAY_DISCOS_REALES = true
+    /*
+      La lista viva a mano desde la consola, solo en desarrollo.
+
+      Hace falta por la misma razon que `__marcarSenalado` en scene/HoverMask.tsx:
+      un `import('/src/data/albums.ts')` desde la consola NO devuelve el modulo que
+      esta usando la aplicacion en cuanto hubo una recarga en caliente —Vite sirve el
+      modulo con otra URL y conviven dos copias, cada una con SU arreglo—. Uno
+      pregunta por los discos a una copia que nunca cargo nada y le contesta que no
+      hay discos de verdad. Desde afuera se ve igual que si la carga hubiera fallado.
+    */
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__albums = ALBUMS
+    }
     return true
   } catch {
     return false

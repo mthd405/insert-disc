@@ -261,7 +261,21 @@ def main():
     slugs = solo or sorted(
         d for d in os.listdir(ALBUMS) if os.path.isdir(os.path.join(ALBUMS, d))
     )
+    # El informe se ACUMULA, no se reemplaza.
+    #
+    # Corriendo el script con un slug suelto —para reprobar un recorte— el informe
+    # quedaba con ese disco solo y los otros dieciocho desaparecian. El paso
+    # siguiente (`discos-armar.mjs`) los daba entonces por "sin tapa preparada" y los
+    # dejaba a todos afuera. Un archivo de salida que se vacia segun como lo
+    # llamaste es una trampa.
+    ruta_informe = os.path.join(AQUI, 'discos-preparados.json')
     informe = {}
+    if os.path.exists(ruta_informe):
+        with open(ruta_informe) as f:
+            try:
+                informe = json.load(f)
+            except ValueError:
+                informe = {}
     for slug in slugs:
         informe[slug] = preparar(slug)
         print('== %s' % slug)
@@ -269,7 +283,7 @@ def main():
             print('   %-6s %s' % (k, v))
         for n in informe[slug].get('notas', []):
             print('   . %s' % n)
-    with open(os.path.join(AQUI, 'discos-preparados.json'), 'w') as f:
+    with open(ruta_informe, 'w') as f:
         json.dump(informe, f, indent=2)
 
 
