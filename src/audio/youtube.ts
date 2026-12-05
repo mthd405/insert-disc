@@ -139,6 +139,14 @@ export class ReproductorYT {
     await cargarAPI()
     if (!window.YT?.Player) throw new Error('la API de YouTube no quedo disponible')
 
+    /*
+      En desarrollo queda a mano desde la consola, como __store y __scene. Es lo que
+      permite contestar "¿suenan los 19?" sin escucharlos uno por uno: el reproductor
+      dice en que estado esta y cuanto avanzo, y los temas que no se dejan insertar
+      quedan en `caidos`.
+    */
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__yt = this
+
     this.player = new window.YT.Player(contenedor, {
       width: '100%',
       height: '100%',
@@ -188,6 +196,17 @@ export class ReproductorYT {
   }
 
   private videoActual: string | null = null
+
+  /** el estado crudo del reproductor y cuanto avanzo, para la verificacion a mano */
+  diagnostico() {
+    return {
+      listo: this.listo,
+      video: this.videoActual,
+      estado: this.player?.getPlayerState?.() ?? null,
+      segundo: (this.player as unknown as { getCurrentTime?: () => number })?.getCurrentTime?.() ?? null,
+      caidos: [...this.caidos],
+    }
+  }
 
   /** pone un video. `arrancar` false lo deja cargado y quieto (es el READING del equipo) */
   poner(videoId: string, arrancar: boolean) {
