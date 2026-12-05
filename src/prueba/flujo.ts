@@ -64,12 +64,22 @@ export interface Medida {
   cpu: number
   /** cuantos cuadros se dibujaron */
   cuadros: number
+  /** cuantos de esos pasaron de 33 ms */
+  lentos: number
 }
 
 class Metro {
   private t0 = 0
   peor = 0
   cuadros = 0
+  /*
+    Cuantos cuadros pasaron de 33 ms, que es el criterio del documento. Importa
+    separarlo del peor: un solo cuadro de 130 ms entre trescientos es un hipo del
+    navegador —una recoleccion de basura, un reflow— y treinta cuadros de 40 ms
+    seguidos son una animacion que va a los tirones. Los dos dan "el peor cuadro paso
+    de 33" y hay que arreglar cosas distintas.
+  */
+  lentos = 0
 
   empieza() {
     this.t0 = performance.now()
@@ -79,6 +89,7 @@ class Metro {
     if (!this.t0) return
     const d = performance.now() - this.t0
     if (d > this.peor) this.peor = d
+    if (d > 33) this.lentos++
     this.cuadros++
     this.t0 = 0
   }
@@ -86,10 +97,11 @@ class Metro {
   reset() {
     this.peor = 0
     this.cuadros = 0
+    this.lentos = 0
   }
 
   lee(): Medida {
-    return { cpu: +this.peor.toFixed(2), cuadros: this.cuadros }
+    return { cpu: +this.peor.toFixed(2), cuadros: this.cuadros, lentos: this.lentos }
   }
 }
 
@@ -644,6 +656,9 @@ export interface Paso {
   ok: boolean
   detalle?: string
   cpu: number
+  /** cuantos cuadros del paso pasaron de 33 ms, y cuantos hubo */
+  lentos: number
+  cuadros: number
   /** programas de shader compilados durante el paso */
   prog: number
   /** texturas que se subieron a la placa durante el paso */
@@ -692,6 +707,8 @@ function anotar(pasos: Paso[], disco: string, paso: string, ok: boolean, detalle
     ok,
     detalle,
     cpu: m.cpu,
+    lentos: m.lentos,
+    cuadros: m.cuadros,
     prog: c.prog - progAntes,
     tex: c.tex - texAntes,
   })
@@ -1046,6 +1063,8 @@ export async function correr(): Promise<Reporte> {
       ok: false,
       detalle: String(e).slice(0, 300),
       cpu: 0,
+      lentos: 0,
+      cuadros: 0,
       prog: 0,
       tex: 0,
     })

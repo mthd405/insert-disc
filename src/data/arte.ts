@@ -95,6 +95,30 @@ let precarga: Promise<void> | null = null
  * Con la promesa, el precalentado las espera. Lo que se paga son unos segundos mas de
  * logo, que es donde el documento quiere que se pague.
  */
+/**
+ * SUBIR LAS TEXTURAS A LA PLACA, que no es lo mismo que haberlas descargado.
+ *
+ * `precargarArte` deja las imagenes bajadas y descomprimidas en memoria del navegador.
+ * La subida a la memoria de la placa es otra cosa, y pasa sola la primera vez que la
+ * textura se dibuja. Medido con la prueba del flujo: abrir el apoyabrazos por primera
+ * vez costaba un cuadro de 404 ms con 25 texturas subidas de golpe, y las veces
+ * siguientes 15 ms.
+ *
+ * `initTexture` es la via directa de three para esto: sube la textura ahora y no
+ * cuando toque. Dura lo que dura —es el mismo trabajo— pero pasa detras del logo de
+ * carga, que es donde el documento quiere que se pague.
+ */
+export function subirArte(gl: THREE.WebGLRenderer) {
+  for (const t of cache.values()) {
+    try {
+      gl.initTexture(t)
+    } catch {
+      // una textura sin imagen todavia: la subira el primer cuadro que la use
+    }
+  }
+  return cache.size
+}
+
 export function precargarArte(): Promise<void> {
   if (precarga) return precarga
   const pendientes: Promise<unknown>[] = []

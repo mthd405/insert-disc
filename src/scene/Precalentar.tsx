@@ -2,7 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ALBUMS, useStore } from '../state/store'
-import { precargarArte } from '../data/arte'
+import { precargarArte, subirArte } from '../data/arte'
 import { ENTORNOS } from './Lighting'
 
 /**
@@ -381,13 +381,23 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       await hayEntornos()
       if (abortado) return
 
+      // y subirlas a la placa, que es un paso aparte. Ver `subirArte`.
+      subirArte(gl)
+
       for (let i = 0; i < PASOS.length; i++) {
         if (!vivo) return
         useStore.setState(PASOS[i] as never)
         // un aviso apenas se aplica el estado: el perro guardian de la pantalla de
         // carga mira si el progreso AVANZA, y montar el estado ya es avanzar
         avisar.current?.(Math.round((i / PASOS.length) * 100) + 1, 100)
-        await esperar(3)
+        /*
+          Ocho cuadros y no tres. El primer paso monta diecinueve cajas de CD de
+          golpe, y React las monta de a poco: con tres cuadros, `compile()` llegaba a
+          una fila a medio armar y las texturas que faltaban se subian despues, la
+          primera vez que abrias el apoyabrazos. Medido: 337 ms y 25 texturas en un
+          cuadro.
+        */
+        await esperar(8)
         if (!vivo || abortado) return
         await compilarPorLotes(i / PASOS.length, (i + 1) / PASOS.length)
         if (!vivo || abortado) return
