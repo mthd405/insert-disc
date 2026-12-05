@@ -87,9 +87,16 @@ export function useYouTube(contenedor: HTMLDivElement | null): EstadoReproductor
         */
         if (album && seguidos.current >= album.tracks.length) {
           useStore.setState({ playing: false })
+          /*
+            Punto 1.1.6: el aviso va en el DISPLAY. Un disco entero que no se puede
+            insertar y un disco que suena en silencio se ven igual desde afuera; la
+            unica forma de distinguirlos es que el equipo lo diga.
+          */
+          s.avisar('DISC ERROR', 7000)
           setEstado('error')
           return
         }
+        s.avisar('TRACK UNAVAILABLE')
         s.next()
       },
     }).catch(() => {

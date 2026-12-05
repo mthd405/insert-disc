@@ -118,6 +118,8 @@ function useLcdTexture() {
   const elapsed = useStore((s) => s.elapsed)
   const volume = useStore((s) => s.volume)
   const leyendo = useStore((s) => s.leyendo)
+  const aviso = useStore((s) => s.aviso)
+  const avisoHasta = useStore((s) => s.avisoHasta)
 
   const frame = useRef(0)
 
@@ -162,6 +164,21 @@ function useLcdTexture() {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText('NO DISC', W / 2, Hh / 2)
+    } else if (aviso && performance.now() < avisoHasta) {
+      /*
+        EL AVISO TAPA LA PANTALLA ENTERA, no una linea. Punto 1.1.6.
+
+        Un equipo de verdad hace exactamente esto cuando algo sale mal: deja de
+        mostrar el tema y pone el error, parpadeando. Meterlo como una linea mas,
+        entre el numero de pista y el volumen, seria pedirle al que mira que lo
+        encuentre; y si no se encuentra, es lo mismo que no estar.
+      */
+      const prende = Math.floor(state.clock.elapsedTime * 3) % 2 === 0
+      ctx.fillStyle = prende ? ON : DIM
+      ctx.font = 'bold 34px "Courier New", monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(aviso, W / 2, Hh / 2)
     } else {
       const track = album.tracks[trackIndex]
 

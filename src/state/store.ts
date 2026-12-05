@@ -84,6 +84,25 @@ interface State {
   enRanura: string | null
   /** agarrar el disco que asoma: vuelve a su caja */
   sacarDeRanura: () => void
+
+  /**
+   * UN AVISO CORTO EN EL DISPLAY DEL EQUIPO.
+   *
+   * Punto 1.1.6: "si un tema falla en YouTube, saltar al siguiente y mostrar el aviso
+   * en el display". Saltar ya se hacia; lo que faltaba era decirlo. Sin aviso, un tema
+   * que no se puede insertar se ve igual que un tema que dura cero segundos: el equipo
+   * pasa solo al siguiente y parece que se volvio loco.
+   *
+   * Va en el store y no en el reproductor porque el que lo tiene que contar es el
+   * display, que no sabe nada de YouTube ni tiene por que saberlo.
+   *
+   * `avisoHasta` es una marca de tiempo y no un temporizador: el display se redibuja
+   * igual cada tres cuadros, asi que preguntar "¿ya paso?" sale gratis y no deja un
+   * `setTimeout` suelto que pueda escribir sobre un aviso mas nuevo.
+   */
+  aviso: string | null
+  avisoHasta: number
+  avisar: (texto: string, ms?: number) => void
   /**
    * El equipo está LEYENDO el disco.
    *
@@ -216,6 +235,8 @@ export const useStore = create<State>((set, get) => ({
   caseFlipped: false,
   loadedId: null,
   enRanura: null,
+  aviso: null,
+  avisoHasta: 0,
   leyendo: false,
   /*
     G1: la lluvia arranca BAJA.
@@ -290,6 +311,8 @@ export const useStore = create<State>((set, get) => ({
   load: (id) =>
     set({
       loadedId: id,
+      aviso: null,
+      avisoHasta: 0,
       /*
         El disco que estaba —si habia— vuelve solo a su caja con esto, porque
         `enRanura` es UNO solo: punto 1.1.5, "si ponés otro, el que estaba sale solo".
@@ -333,9 +356,12 @@ export const useStore = create<State>((set, get) => ({
     Expulsar NO devuelve el disco a su caja: lo deja asomando. Por eso `enRanura` no
     se toca aca. Ver el comentario de `enRanura`.
   */
-  eject: () => set({ loadedId: null, playing: false, leyendo: false, trackIndex: 0, elapsed: 0 }),
+  eject: () =>
+    set({ loadedId: null, playing: false, leyendo: false, trackIndex: 0, elapsed: 0, aviso: null }),
 
   sacarDeRanura: () => set({ enRanura: null }),
+
+  avisar: (texto, ms = 2600) => set({ aviso: texto, avisoHasta: performance.now() + ms }),
 
   togglePower: () =>
     set((s) => {
