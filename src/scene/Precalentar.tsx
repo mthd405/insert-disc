@@ -358,8 +358,15 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
           await gl.compileAsync(scene, camera)
           // un cuadro libre: es lo que le permite al navegador pintar el logo
           await esperar(1)
+          /*
+            Tope en 99, y no es cosmetico: el 100 es la SENAL de que la escena esta
+            lista (`onListo` llama a `start()` cuando paso === total). Los lotes del
+            ultimo paso llegaban a 100 solos, asi que el logo se levantaba mientras
+            todavia faltaban la compilada final y la limpieza del estado — y esa
+            limpieza pisa lo que el que esta mirando haya tocado en el medio.
+          */
           avisar.current?.(
-            Math.round((desde + ((i + LOTE) / mallas.length) * (hasta - desde)) * 100),
+            Math.min(99, Math.round((desde + ((i + LOTE) / mallas.length) * (hasta - desde)) * 100)),
             100,
           )
         }
@@ -459,7 +466,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         useStore.setState(PASOS[i] as never)
         // un aviso apenas se aplica el estado: el perro guardian de la pantalla de
         // carga mira si el progreso AVANZA, y montar el estado ya es avanzar
-        avisar.current?.(Math.round((i / PASOS.length) * 100) + 1, 100)
+        avisar.current?.(Math.min(99, Math.round((i / PASOS.length) * 100) + 1), 100)
         /*
           Ocho cuadros y no tres. El primer paso monta diecinueve cajas de CD de
           golpe, y React las monta de a poco: con tres cuadros, `compile()` llegaba a
