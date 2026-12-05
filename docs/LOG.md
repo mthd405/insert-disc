@@ -1,5 +1,108 @@
 # LOG de la sesión larga
 
+## Ronda 18 — sin reproductor a la vista, las gotas horneadas, y la costura que no era
+
+### LA PRUEBA
+
+**19 de 19. 274 pasos, cero fallos, cero errores de consola, 311 s. Peor cuadro de
+toda la corrida: 15,2 ms.** Ninguno por encima de 33.
+
+### LO QUE SE VE DEL DISCO QUE SUENA (pedido tuyo de esta ronda)
+
+"La experiencia es escuchar un disco en el auto, no ver el disco en un reproductor."
+La tarjeta de abajo a la derecha —el video de YouTube de 260 x 260, el tema, el canal,
+el link— se fue entera. Queda un renglón chico arriba a la izquierda: artista y disco,
+nada más. El tema, el tiempo y la pista los dice el display del equipo, que es donde
+se miran en un auto.
+
+El reproductor sigue existiendo, porque es el que suena, pero en una caja de 200 x 200
+transparente, sin clics y detrás del lienzo. No un píxel ni `display: none`: con
+`display: none` el iframe no suena, y con un píxel hay navegadores que lo dan por no
+visible y lo estrangulan.
+
+**Esto va contra las reglas de YouTube para el reproductor embebido**, que piden que
+esté a la vista. Quedó dicho y lo decidiste vos, igual que con el arte de los discos.
+
+### BLOQUE C1 — LAS GOTAS HORNEADAS (`T5-gotas-antes-despues.jpg`, `T6-azulejo-de-gotas.jpg`)
+
+`blender/gotas_tile.py` arma 20 x 20 cm de vidrio con **2.432 gotas de verdad**
+—casquetes de esfera achatados, del tamaño que tienen, sin pisarse salvo 26 que se
+juntaron en forma de maní— y hornea la normal y el espesor a una textura de 2048,
+periódica. Tarda 13 segundos en la GPU. El shader del parabrisas la repite sobre el
+vidrio en metros en lugar de las cinco capas procedurales; `?gotas=proc` trae las de
+antes para comparar.
+
+Lo que una grilla no podía dar y el azulejo da solo: gotas que se rozan, formas que no
+son círculos, densidad que cambia de una zona a otra. Que es lo que tiene la
+referencia de nitidez, donde el vidrio está tanto o más poblado que esto.
+
+La dispersión es un Poisson de radio variable escrito en Python y no Geometry Nodes,
+que es lo que decía el documento: el Poisson de Geometry Nodes usa una sola distancia
+mínima, y con radios de 0,3 a 2,5 mm o las chicas quedan ralas o las grandes se pisan.
+
+Tres problemas al llevarlo a pantalla, los tres medidos:
+
+1. **Salía sembrado de discos grises, como sal.** La textura se lee por un mipmap tres
+   o cuatro niveles abajo, donde el espesor de una gota chica ya se promedió con el
+   vidrio seco; con un umbral de espesor fijo casi toda la gota quedaba "en el
+   borde", y el menisco —un filo claro que se suma— se la comía entera. El borde ahora
+   se resuelve con `fwidth`: mide un píxel siempre.
+2. **En las zonas de cruce volvía el gris.** Hay dos lecturas del azulejo cruzadas por
+   zonas de un palmo, para que no se vea que se repite cada 20 cm, y promediarlas daba
+   medias máscaras. Ahora no se promedian: lo que se cruza es el umbral de cada una.
+3. **Costaba 1,3 ms de GPU.** Leyendo cada lectura solo donde aporta y con
+   anisotrópico 4: **6,79 ms contra 6,65 de las capas viejas**, en la misma toma.
+
+El criterio del documento, medido sobre la máscara de agua sola a 1920x1080:
+
+| | zona central | zona derecha |
+|---|---|---|
+| entre 2 y 6 px | **53 %** | **54 %** |
+| hasta 12 px | 100 % | 99 % |
+| mediana | 2,3 px | 3,0 px |
+
+"La mayoría entre 2 y 6, alguna hasta 12": se cumple. Lo que pasa de 12 son las
+juntadas.
+
+### LA COSTURA DEL PARABRISAS: NO ERA EL LIGHTMAP
+
+La ronda pasada la anoté como "está en el lightmap". Estaba mal, y el error vale la
+pena: apagar el lightmap la hacía desaparecer, pero solo porque dejaba esa zona a
+oscuras. La raya era luz SUMADA, y sin luz debajo no había nada que sumar.
+
+Lo que la encontró: tirando rayos sobre esa fila, a la izquierda pegan en una malla y
+a la derecha en otra, las dos continuas a través de la raya. Leyendo los texeles del
+lightmap justo ahí: parejos, ~85, sin raya. Una recta de punta a punta, a fila fija,
+cruzando objetos distintos no es geometría: es un borde de textura en pantalla. Con el
+posproceso apagado no está; con solo el pase de lluvia, está entera.
+
+La máscara de vidrios es de media resolución y se leía con filtro lineal. En el borde
+de arriba del parabrisas, escondido detrás del techo, el filtro mezclaba un texel de
+vidrio a 1,1 m con uno vacío a 0 m y entregaba **un vidrio inventado a medio metro**,
+más cerca que el techo: durante una fila llovía sobre el techo, con su bruma y su
+dispersión. Ahora presencia y distancia se leen del texel entero. Las filas 203-204
+del lienzo pasan de 42 a 34, como sus vecinas.
+
+### TIEMPO DE GPU
+
+| | ms (cuartil inferior) |
+|---|---|
+| capas procedurales, toma quieta | 6,65 |
+| azulejo, toma quieta | 6,79 |
+| final, con tráfico, 120 muestras | 6,69 |
+
+Con el tráfico andando el número oscila entre 6,3 y 7,8 según por dónde pasen los
+autos; la comparación que vale es la de la toma quieta (`?quieto=1`), donde la única
+variable es la que se cambió.
+
+### QUÉ QUEDA
+
+1. **Que los 19 suenen de verdad.** La prueba no puede verificarlo: el navegador no
+   deja arrancar audio sin un gesto humano. Hay que escucharlos a mano.
+2. **El apoyabrazos en un clic** (1.3.1 del documento 07) sigue en dos, por tus
+   palabras en `Console.tsx`. Si lo querés en uno, son dos líneas.
+3. **La radio modelada** sigue esperando tu `radio.glb`.
+
 ## Ronda 17 — las tres fases de `docs/07-sesion-larga.md`
 
 ### LA PRUEBA, AL FINAL DE TODO
@@ -132,6 +235,9 @@ son dos líneas.
 ### FASE 2 — VISUAL
 
 #### La costura del parabrisas: no se arregló, pero se sabe qué es
+
+> **Corregido en la ronda 18:** lo de abajo es incorrecto. No estaba en el lightmap;
+> era la máscara de vidrios del efecto de lluvia. Ver arriba.
 
 Que es la mitad del trabajo y lo que faltaba. Medido sobre el pico de brillo de esa
 fila de píxeles:
