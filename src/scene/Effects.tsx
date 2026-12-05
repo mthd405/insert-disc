@@ -340,10 +340,24 @@ export function Effects() {
         />
       )}
       {pase('dof') && (
+        /*
+          `focusRange` y NO `focalLength`, que es su nombre viejo y hace lo mismo.
+
+          No es cosmetico: son 140 ms de tiron cada vez que cambia la pose. El
+          envoltorio de React tiene `focalLength` entre las dependencias con las que
+          CONSTRUYE el efecto, asi que tocarlo tira el DepthOfFieldEffect y arma uno
+          nuevo, y armar un efecto nuevo obliga al EffectComposer a volver a compilar
+          el programa de toda la cadena. `focusRange` esta en la lista de propiedades
+          vivas: es un uniform y se escribe en el acto.
+
+          Lo encontro la prueba del flujo midiendo cuadro por cuadro: el tiron no
+          estaba donde parecia —al montar la caja del CD— sino en `view`, y seguia
+          ahi con la caja sin montar.
+        */
         <DepthOfField
           ref={dof as never}
           target={FOCUS_POINT}
-          focalLength={lens.focal}
+          focusRange={lens.focal}
           bokehScale={lens.bokeh}
           height={num('dofh', 1440)}
         />
