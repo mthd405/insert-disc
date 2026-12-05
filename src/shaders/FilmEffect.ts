@@ -118,20 +118,68 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   col += vec3(-0.0035, 0.0005, 0.0065) * sombra;
 
   /*
+    EL CONTRASTE VA PRIMERO, Y ESE ORDEN NO ES UN DETALLE: ERA EL BUG.
+
+    Estaba al reves —piso y despues contraste— y asi el piso no llegaba nunca a la
+    pantalla. Las cuentas, sobre un pixel que sale negro del mapeo de tono:
+
+        tinte de sombra   (-0.0035, 0.0005, 0.0065)
+        piso              ( 0.0080, 0.0140, 0.0254)
+        contraste x1.06   (-0.0213,-0.0152,-0.0032)   <- los tres NEGATIVOS
+
+    Una ganancia del 6 % alrededor del 0.5 le resta 0.03 a todo lo que esta abajo, y
+    el piso media 0.02. O sea que el piso se iba entero y ademas por debajo de cero:
+    el 41 % del cuadro salia en RGB 0, con la puerta del conductor —un cuarto de la
+    imagen, y lo que Santi ve por el rabillo del ojo— como un agujero sin nada.
+
+    Puesto en este orden el piso es la ultima palabra sobre el negro, que es como
+    funciona la pelicula: la densidad base esta FISICAMENTE debajo de la imagen y el
+    contraste del copiado no la puede bajar.
+  */
+  col = (col - 0.5) * 1.06 + 0.5;
+
+  /*
+    Y aca se recortan los negativos, que es la otra mitad del mismo bug.
+
+    El remapeo del piso es "piso + col * (1 - piso)": con "col" negativo RESTA, asi
+    que un pixel que viene en -0.034 sale en -0.022 y la pantalla lo muestra en cero
+    igual. Reordenar las dos lineas sin esto no cambiaba nada —medido: el 36 % del
+    cuadro seguia en RGB <= 1—.
+
+    Negativo no es un color, es un residuo de dos restas seguidas (el tinte frio de
+    las sombras y la ganancia del contraste). En pelicula no existe: la densidad base
+    es el minimo fisico y por debajo no hay nada que representar.
+  */
+  col = max(col, 0.0);
+
+  /*
     El piso de negros es un REMAPEO, no un recorte.
 
     La primera version hacia max(col, piso) y eso aplasta: todo lo que estaba por
     debajo del piso queda exactamente igual, del mismo color, y el detalle de esa
-    zona desaparece. En una escena que es casi toda sombra eso borro el volante
-    entero. La pelicula no recorta, comprime: el negro sube a un minimo y el resto
-    se reacomoda manteniendo las proporciones.
+    zona desaparece. La pelicula no recorta, comprime: el negro sube a un minimo y el
+    resto se reacomoda manteniendo las proporciones.
   */
-  // el piso tambien se corrige: era el verde el canal mas alto
-  vec3 piso = vec3(0.0115, 0.0135, 0.019) * uLift;
-  col = piso + col * (1.0 - piso);
+  /*
+    EL PISO ESTA EN LUZ LINEAL, NO EN VALORES DE PANTALLA. Ese es el otro error que
+    aparecio al destapar el primero, y es el que explica por que nadie lo noto.
 
-  // un toque de contraste despues del piso, para que no quede lechoso
-  col = (col - 0.5) * 1.06 + 0.5;
+    Este pase corre DENTRO del compositor, o sea sobre un buffer lineal; la curva sRGB
+    se aplica despues, al presentar. Un 0.0115 lineal no sale en pantalla como 0.0115:
+    sale como 0.078, que es RGB 20 sobre 255. Siete veces mas alto de lo que el numero
+    aparenta.
+
+    Medido: con el piso destapado y en 0.0115, el pixel mas oscuro del cuadro —la
+    esquina, donde la vineta pega mas fuerte— marcaba 13,16,22, y la cabina entera
+    quedaba lechosa, con la media del cuadro saltando de 25 a 41. De noche a nublado.
+
+    Asi que el piso se divide por diez y se expresa en lo que de verdad es: la
+    densidad base en LUZ. Estos tres numeros dan, ya pasados por sRGB, un negro de
+    4,4,6 — azulado, con el grano encima, y lo bastante arriba de cero como para que
+    la puerta del conductor y el techo dejen de ser un agujero sin dibujo.
+  */
+  vec3 piso = vec3(0.0011, 0.0013, 0.0019) * uLift;
+  col = piso + col * (1.0 - piso);
 
   // los rojos se abren, el resto queda
   float rojo = smoothstep(0.04, 0.34, col.r - (col.g + col.b) * 0.5);
@@ -149,6 +197,20 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   // tapa de la consola— un grano muy cargado deja de leerse como emulsion y pasa a
   // leerse como ruido de sensor.
   col += g * uGrain * (0.3 + sombra * 0.45);
+
+  /*
+    Y el grano tampoco puede atravesar el piso.
+
+    Su amplitud (+-0.0034 en luz) es mayor que el piso mismo (0.0011 a 0.0019), asi
+    que en las zonas oscuras la mitad de los granos caia por debajo de cero: medido,
+    el 20 % del cuadro volvia a RGB 0, repartido parejo por toda la imagen. Un grano
+    recortado contra el cero no es grano, es sal y pimienta — pierde la mitad de su
+    recorrido y deja pixeles muertos.
+
+    La mitad del piso como minimo deja el negro mas oscuro posible en RGB 2,2,3 y no
+    le toca nada al grano hacia arriba, que es donde se ve.
+  */
+  col = max(col, piso * 0.5);
 
   outputColor = vec4(col, inputColor.a);
 }
