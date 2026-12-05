@@ -775,18 +775,17 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
   metro.reset()
 
   await camaraQuieta()
-  let t = await apuntar('tapa')
+  const t = await apuntar('tapa')
   if (!t) {
     anota('ver la tapa', false, 'la tapa no esta en pantalla')
     return
   }
+  // --- 2. un clic: te inclina y la abre (ronda 19, decision de Santi)
   await clic(t.x, t.y)
-  anota('clic 1 en la tapa: foco', await hasta(() => S().foco === 'console', 2000))
-
-  // --- 2. abrirla
-  t = (await apuntar('tapa')) ?? t
-  await clic(t.x, t.y)
-  anota('clic 2 en la tapa: abre', await hasta(() => S().consoleOpen, 2500))
+  anota(
+    'un clic en la tapa: foco y abre',
+    await hasta(() => S().foco === 'console' && S().consoleOpen, 2500),
+  )
   if (!S().consoleOpen) return
 
   // --- 3. sacar el disco de la fila

@@ -1,5 +1,18 @@
 # LOG de la sesión larga
 
+## Ronda 19 — el apoyabrazos se abre con un clic
+
+Decisión de Santi: "Pasalo a un clic". Un clic sobre la tapa (o sobre una caja que
+asoma con la tapa cerrada) te inclina sobre el apoyabrazos y la abre, como pide el
+documento 07 (1.3.1). Para que no sea "abrirla de una", la tapa espera 0,4 s
+(`ESPERA_TAPA` en `src/cd/Console.tsx`) a que llegue la cámara: el apoyabrazos se ve
+cerrado de cerca un instante y recién ahí se levanta. Si la tapa ya estaba abierta y
+estás lejos, el clic solo te acerca; no cierra lo que no ves.
+
+Prueba: a pedido de Santi, ya no se corren los 19 discos para un cambio así; alcanza
+con uno (`?prueba=flujo&discos=1`). **21 pasos, cero fallos, cero errores, peor cuadro
+20,9 ms.**
+
 ## Ronda 18 — sin reproductor a la vista, las gotas horneadas, y la costura que no era
 
 ### LA PRUEBA

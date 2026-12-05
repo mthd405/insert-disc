@@ -91,6 +91,19 @@ function desorden(id: string) {
  */
 const ABIERTA = 2.5
 
+/*
+  ESPERA_TAPA: cuanto tarda la tapa en levantarse cuando el mismo clic tambien te
+  inclina sobre el apoyabrazos. La camara llega con un resorte critico de 0,45 s
+  (SUAVIZADO en DriverCamera); a las cuatro decimas ya recorrio casi todo el camino,
+  asi que la tapa arranca cuando el apoyabrazos ya esta en cuadro y cerrado. Es lo que
+  hace que un solo clic no se sienta como "abrirla de una".
+
+  Variable de modulo y no estado: la escriben la tapa y las cajas que asoman por
+  encima del borde, y la lee el cuadro de la tapa. Nadie tiene que redibujarse.
+*/
+const ESPERA_TAPA = 0.4
+let esperaTapa = 0
+
 export function Console() {
   const albums = albumsIn('console')
   const open = useStore((s) => s.consoleOpen)
@@ -175,10 +188,15 @@ export function Console() {
       traba— se vuelve inestable y la tapa sale disparada. Partirlo cuesta nada y
       elimina la clase entera de problema.
     */
+    // ver ESPERA_TAPA: la tapa se queda cerrada hasta que la camara llega
+    if (!open) esperaTapa = 0
+    else if (esperaTapa > 0) esperaTapa = Math.max(0, esperaTapa - dt)
+    const subiendo = open && esperaTapa === 0
+
     let resto = Math.min(dt, 0.1)
     while (resto > 0) {
       const h = Math.min(resto, 1 / 120)
-      const a = open
+      const a = subiendo
         ? rigidez * (destino - openRef.current) - amortiguacion * vel.current
         : -GRAVEDAD
       vel.current += a * h
@@ -210,24 +228,25 @@ export function Console() {
               // blanco de la prueba del flujo. Ver prueba/flujo.ts
               userData={{ prueba: 'tapa' }}
               /*
-                PRIMERO INCLINARSE, DESPUES ABRIR. Ver `Foco` en state/store.ts.
+                UN CLIC: TE INCLINAS Y SE ABRE. Ver `Foco` en state/store.ts.
 
-                "Abrirla de una es como un poco raro." Lo raro, dicho despacio: el
-                apoyabrazos esta cuarenta centimetros por debajo del ojo y fuera del
-                cuadro desde la pose de manejar. Un clic ahi abria la tapa Y bajaba la
-                camara en el mismo instante, asi que lo primero que veias del
-                apoyabrazos era el apoyabrazos ya abierto. Nunca lo viste cerrado de
-                cerca, que es el momento en que uno decide abrirlo.
-
-                Ahora el primer clic te inclina sobre el y el segundo levanta la tapa.
-                Son dos gestos de verdad, y asi es como uno busca un disco.
+                Hubo una ronda con dos clics —el primero te inclinaba, el segundo
+                levantaba la tapa— porque abrirla de una "es como un poco raro": la
+                camara bajaba y lo primero que veias era el apoyabrazos ya abierto.
+                Santi eligio despues volver a un clic (ronda 19), que es lo que pide
+                el documento 07 (1.3.1). Lo raro se arregla en el tiempo y no en la
+                cantidad de clics: la tapa espera a que la camara llegue antes de
+                levantarse (ver ESPERA_TAPA), asi que igual la ves cerrada de cerca
+                un instante y despues se abre.
               */
               onClick={(e) => {
                 e.stopPropagation()
                 if (useStore.getState().discoEnMano) return
                 if (useStore.getState().foco !== 'console') {
                   useStore.getState().mirar('console')
-                  return
+                  // ya abierta y lejos: solo te acerca, no cierra lo que no ves
+                  if (useStore.getState().consoleOpen) return
+                  esperaTapa = ESPERA_TAPA
                 }
                 const abierta = useStore.getState().consoleOpen
                 useStore.getState().toggleConsole()
@@ -241,10 +260,10 @@ export function Console() {
                 useStore
                   .getState()
                   .setHover(
-                    useStore.getState().foco !== 'console'
-                      ? 'Lean over the armrest'
+                    open && useStore.getState().foco === 'console'
+                      ? 'Close the armrest'
                       : open
-                        ? 'Close the armrest'
+                        ? 'Lean over the armrest'
                         : 'Open the armrest',
                   )
                 // el contorno sigue el perimetro de ESTA tapa. Ver scene/HoverMask.tsx
@@ -325,10 +344,10 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     distintos: hay un apoyabrazos cerrado.
   */
   const abrirEnLugarDeAgarrar = () => {
-    // y con el foco puesto, hace exactamente lo mismo que la tapa: primero inclinarse
+    // hace exactamente lo mismo que la tapa: te inclina y la abre, en un clic
     if (useStore.getState().foco !== 'console') {
       useStore.getState().mirar('console')
-      return
+      esperaTapa = ESPERA_TAPA
     }
     useStore.getState().toggleConsole()
     audio.clickPlastic(0.5)
@@ -359,7 +378,7 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
         e.stopPropagation()
         if (!abierta) {
           setHover(
-            useStore.getState().foco !== 'console' ? 'Lean over the armrest' : 'Open the armrest',
+            'Open the armrest',
           )
           return
         }
