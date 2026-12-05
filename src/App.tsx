@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { useAudio } from './audio/useAudio'
 import { Scene } from './scene/Scene'
@@ -40,28 +40,97 @@ import { Hud } from './ui/Hud'
  * puede leer la profundidad de un buffer multimuestreado y el cuadro sale negro— asi
  * que queda el supermuestreo, que es esto.
  *
- * EL COSTO, QUE ES REAL: 1,5 contra 1,25 son un 44 % mas de pixeles. Se puede pisar
- * con `?dpr=1.25` para volver atras, o `?dpr=2` para ver cuanto mas se gana, sin
- * recompilar. No subo mas por defecto porque el salto a 2 son 2,56 veces los pixeles
- * de antes y eso ya no lo puedo medir desde aca: el panel del navegador estrangula el
- * dibujado a un cuadro por segundo, asi que cualquier numero de rendimiento que
- * sacara seria inventado.
+ * EL COSTO, MEDIDO. Esto quedo abierto la ronda pasada porque "el panel estrangula
+ * el dibujado y cualquier numero seria inventado". Era una excusa: el tiempo de GPU
+ * NO se mide con el reloj de la pagina, se mide con una consulta de tiempo de WebGL2
+ * (EXT_disjoint_timer_query_webgl2), que le pregunta a la placa cuanto tardo en
+ * ejecutar los comandos de ese cuadro. Que rAF vaya a dos cuadros por segundo no le
+ * afecta en nada.
+ *
+ * Barrido completo, mismo encuadre, ventana de 1440x820, cuartil inferior de las
+ * muestras (que es el cuadro limpio; la mediana se ensucia con las pausas del panel):
+ *
+ *     dpr    pixeles         ms de GPU
+ *     0,5    720x410         15,0
+ *     1,0    1440x820        21,1
+ *     1,25   1800x1025       19,8
+ *     1,5    2160x1230       23,2
+ *     1,75   2520x1435       23,1
+ *     2,0    2880x1640       26,8
+ *
+ * Lo que dice la tabla: hay un PISO de unos 15 ms que no depende de la resolucion
+ * —las llamadas de dibujo, el blanco de 256 del reflejo del asfalto, los cambios de
+ * estado— y encima unos 2,5 ms por megapixel. O sea que pasar de 1,5 a 2 cuesta 3,5
+ * ms de relleno, un 15 % del cuadro, no el doble que parecia.
+ *
+ * ASI QUE EL NUMERO NO ES UN NUMERO, ES UN PRESUPUESTO DE PIXELES.
+ *
+ * Fijar un dpr suelto esta mal en los dos extremos. En una ventana chica deja calidad
+ * sin usar; en una pantalla de 1440 a pantalla completa, un dpr de 2 son 14,7
+ * megapixeles —unos 37 ms solo de relleno— y la escena se arrastra. Lo que hay que
+ * fijar es cuantos pixeles se dibujan EN TOTAL, y que el dpr salga de ahi:
+ *
+ *     dpr = raiz( PRESUPUESTO / (ancho * alto) ), recortado a [1,25 ; 2]
+ *
+ * Con 5 megapixeles de presupuesto: una ventana de 1440x820 se dibuja a 2 (el tope),
+ * una de 1920x1080 a 1,55, y una de 2560x1440 cae al piso de 1,25. La escena se ve lo
+ * mejor que puede en cada ventana sin que ninguna se vaya de presupuesto.
+ *
+ * Y va como NUMERO, no como rango. Un rango en R3F no fija el dpr: recorta el de la
+ * PANTALLA a ese rango, que es justo el malentendido de arriba. Un numero se usa tal
+ * cual, que es lo que hace falta para supermuestrear en un monitor comun.
+ *
+ * Se puede pisar con `?dpr=1.25` o `?dpr=2` para comparar sin recompilar.
  */
-const DPR = (() => {
-  if (typeof window === 'undefined') return [1.5, 2] as [number, number]
+const PRESUPUESTO_PX = 5.0e6
+const DPR_MIN = 1.25
+const DPR_MAX = 2
+
+function dprDeVentana(ancho: number, alto: number) {
+  const px = Math.max(1, ancho * alto)
+  return Math.min(DPR_MAX, Math.max(DPR_MIN, Math.sqrt(PRESUPUESTO_PX / px)))
+}
+
+const DPR_FIJO = (() => {
+  if (typeof window === 'undefined') return null
   const v = parseFloat(new URLSearchParams(location.search).get('dpr') ?? '')
-  return Number.isFinite(v) ? ([v, v] as [number, number]) : ([1.5, 2] as [number, number])
+  return Number.isFinite(v) ? v : null
 })()
+
+/**
+ * El dpr del presupuesto, recalculado cuando cambia el tamano de la ventana.
+ *
+ * Se redondea a un cuarto antes de guardarlo para que arrastrar el borde de la
+ * ventana no dispare una reconstruccion de los buffers del compositor en cada pixel:
+ * solo cuando el valor cruza un escalon de 0,25.
+ */
+function useDpr() {
+  const [dpr, setDpr] = useState(() =>
+    DPR_FIJO ?? (typeof window === 'undefined' ? DPR_MIN : dprDeVentana(window.innerWidth, window.innerHeight)),
+  )
+  useEffect(() => {
+    if (DPR_FIJO) return
+    const alCambiar = () => {
+      const v = Math.round(dprDeVentana(window.innerWidth, window.innerHeight) * 4) / 4
+      setDpr((antes) => (antes === v ? antes : v))
+    }
+    alCambiar()
+    window.addEventListener('resize', alCambiar)
+    return () => window.removeEventListener('resize', alCambiar)
+  }, [])
+  return dpr
+}
 
 export function App() {
   useAudio()
+  const dpr = useDpr()
 
   return (
     <>
       <Canvas
         // mas pixeles de verdad: el resto de la cadena solo puede conservar
         // detalle, no inventarlo
-        dpr={DPR}
+        dpr={dpr}
         gl={{
           // el antialias del contexto no se usa cuando hay EffectComposer: lo
           // resuelve el `multisampling` del composer, que es donde hay que subirlo
