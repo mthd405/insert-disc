@@ -95,13 +95,24 @@ Con el tráfico andando el número oscila entre 6,3 y 7,8 según por dónde pase
 autos; la comparación que vale es la de la toma quieta (`?quieto=1`), donde la única
 variable es la que se cambió.
 
+### LOS 210 TEMAS SUENAN
+
+Lo que la ronda pasada quedó como "no se puede verificar" se pudo. La prueba del flujo
+fabrica sus eventos y el navegador no los cuenta como gesto humano, así que no hay
+audio; pero el panel del navegador manda clics de verdad, y un solo clic real alcanza
+para habilitarlo. Con eso se le pregunta al **reproductor**, no al store, en qué
+estado está (`window.__yt.diagnostico()` en desarrollo).
+
+Disco por disco y tema por tema: **los 210 temas de los 19 discos llegan a PLAYING y
+avanzan**, ninguno cae como no insertable, ninguno dispara el aviso del display. Y es
+con el reproductor escondido de esta ronda: en una caja transparente detrás del
+lienzo, suena igual.
+
 ### QUÉ QUEDA
 
-1. **Que los 19 suenen de verdad.** La prueba no puede verificarlo: el navegador no
-   deja arrancar audio sin un gesto humano. Hay que escucharlos a mano.
-2. **El apoyabrazos en un clic** (1.3.1 del documento 07) sigue en dos, por tus
+1. **El apoyabrazos en un clic** (1.3.1 del documento 07) sigue en dos, por tus
    palabras en `Console.tsx`. Si lo querés en uno, son dos líneas.
-3. **La radio modelada** sigue esperando tu `radio.glb`.
+2. **La radio modelada** sigue esperando tu `radio.glb`.
 
 ## Ronda 17 — las tres fases de `docs/07-sesion-larga.md`
 
