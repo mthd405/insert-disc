@@ -302,6 +302,7 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
   const inspect = useStore((s) => s.inspect)
   const setHover = useStore((s) => s.setHover)
   const abierta = useStore((s) => s.consoleOpen)
+  const enRanura = useStore((s) => s.enRanura)
 
   /*
     ===========================================================================
@@ -384,7 +385,13 @@ ${album.artist} — ${album.title}`)
         inspect(album.id)
       }}
     >
-      <JewelCase album={album} quality="low" />
+      {/*
+        La caja de la fila tambien se dibuja vacia cuando su disco esta en el equipo.
+        Desde el lomo no se nota —una caja vacia y una llena son iguales de canto— pero
+        el acrilico es transparente y al inclinarse la fila el disco se adivina. Ademas
+        son tres mallas menos por caja mientras el disco no esta.
+      */}
+      <JewelCase album={album} quality="low" showDisc={album.id !== enRanura} />
     </group>
   )
 }

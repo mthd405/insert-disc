@@ -42,6 +42,7 @@ export function InspectView() {
   const album = elegido ?? ALBUMS[0]
   const view = useStore((s) => s.view)
   const caseOpen = useStore((s) => s.caseOpen)
+  const enRanura = useStore((s) => s.enRanura)
   const flipped = useStore((s) => s.caseFlipped)
   const setHover = useStore((s) => s.setHover)
 
@@ -559,7 +560,13 @@ export function InspectView() {
           album={album}
           open={caseOpen ? 1 : 0}
           quality="high"
-          showDisc={!llevandoDisco}
+          /*
+            Punto 1.1.2: "se nota que esta vacia". La caja del disco que esta en el
+            equipo se abre vacia —la bandeja pelada, el hub a la vista— hasta que lo
+            vuelvas a sacar de la ranura. Con eso no hace falta ningun aviso: la caja
+            vacia en la mano DICE donde quedo el disco.
+          */
+          showDisc={!llevandoDisco && album.id !== enRanura}
           /*
             Un solo gesto, dos significados segun el estado: cerrada, el doble clic
             la abre; abierta, saca el disco.

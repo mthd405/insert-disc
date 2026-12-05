@@ -68,6 +68,22 @@ interface State {
 
   /** el disco que está adentro del stereo */
   loadedId: string | null
+
+  /**
+   * EL DISCO QUE ESTA FUERA DE SU CAJA, en el equipo.
+   *
+   * No es lo mismo que `loadedId` y la diferencia es justo el punto 1.1.4: al
+   * expulsar, `loadedId` queda en null —el equipo no tiene disco, el display dice
+   * NO DISC— pero el disco sigue ahi, asomando por la ranura. Recien vuelve a su
+   * caja cuando lo agarras.
+   *
+   * De aca sale tambien si una caja esta vacia (punto 1.1.2): una caja esta vacia
+   * cuando su disco es este. No hace falta guardarlo aparte, y asi no puede quedar
+   * descolgado —un disco en dos lugares a la vez, o una caja vacia para siempre—.
+   */
+  enRanura: string | null
+  /** agarrar el disco que asoma: vuelve a su caja */
+  sacarDeRanura: () => void
   /**
    * El equipo está LEYENDO el disco.
    *
@@ -199,6 +215,7 @@ export const useStore = create<State>((set, get) => ({
   caseOpen: false,
   caseFlipped: false,
   loadedId: null,
+  enRanura: null,
   leyendo: false,
   /*
     G1: la lluvia arranca BAJA.
@@ -273,6 +290,11 @@ export const useStore = create<State>((set, get) => ({
   load: (id) =>
     set({
       loadedId: id,
+      /*
+        El disco que estaba —si habia— vuelve solo a su caja con esto, porque
+        `enRanura` es UNO solo: punto 1.1.5, "si ponés otro, el que estaba sale solo".
+      */
+      enRanura: id,
       view: 'cabin',
       inspectId: null,
       caseOpen: false,
@@ -307,7 +329,13 @@ export const useStore = create<State>((set, get) => ({
       return { mute }
     }),
 
+  /*
+    Expulsar NO devuelve el disco a su caja: lo deja asomando. Por eso `enRanura` no
+    se toca aca. Ver el comentario de `enRanura`.
+  */
   eject: () => set({ loadedId: null, playing: false, leyendo: false, trackIndex: 0, elapsed: 0 }),
+
+  sacarDeRanura: () => set({ enRanura: null }),
 
   togglePower: () =>
     set((s) => {

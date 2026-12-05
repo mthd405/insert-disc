@@ -363,6 +363,21 @@ const Z_RANURA = 0.0146
   y tapaba el equipo entero.
 */
 const EXPULSADO = 0.356
+/*
+  CUANDO EL DISCO SE VA DE LA RANURA, que pasa dos veces: cuando lo agarras y cuando
+  lo echa el que entra detras.
+
+  En los dos casos el disco sale y despues deja de estar. Lo que hay que elegir es
+  CUANTO sale antes de desaparecer, y la respuesta no es "del todo": un disco entero
+  flotando a doce centimetros del tablero, aunque sea medio segundo, se ve como un
+  error. Sale un poco mas de lo que ya asomaba y se va enseguida; eso se lee como una
+  mano que lo levanta, que es lo que acaba de pasar.
+
+  Agarrado es mas corto que echado a proposito: tu mano es mas rapida que el motor.
+*/
+const AGARRADO = 0.44
+const SALIDA_MANO = 170
+const SALIDA = 520
 const PLANO_FRENTE = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(UNIT_Z + Z_RANURA))
 const PLANOS = [PLANO_FRENTE]
 
@@ -450,6 +465,8 @@ export function HeadUnit() {
   const prev = useStore((s) => s.prev)
   const eject = useStore((s) => s.eject)
   const load = useStore((s) => s.load)
+  const enRanura = useStore((s) => s.enRanura)
+  const sacarDeRanura = useStore((s) => s.sacarDeRanura)
   const setVolume = useStore((s) => s.setVolume)
   const setHover = useStore((s) => s.setHover)
 
@@ -505,38 +522,52 @@ export function HeadUnit() {
   })
 
   /*
-    EL DISCO EN LA RANURA: cuanto asoma, de 0 (adentro del todo) a 1 (afuera).
+    LO QUE SE VE EN LA RANURA: que disco y cuanto asoma (0 adentro, 1 afuera del todo).
 
-    Tres estados y una sola variable:
-      * acaba de entrar  -> arranca en 1 y se va a 0: se lo traga
-      * expulsado        -> se va a EXPULSADO: queda asomando, para agarrarlo
-      * sin disco        -> 0
+    Que disco no es `loadedId`. Al expulsar, `loadedId` queda en null —el equipo no
+    tiene disco— y el disco TIENE que seguir ahi, asomando: el que manda es
+    `enRanura`, que vive en el store porque de el sale tambien que caja esta vacia.
 
-    El album que se dibuja no es siempre `loadedId`: al expulsar, `loadedId` queda en
-    null y el disco TIENE que seguir ahi, asomando. Por eso se recuerda aparte.
+    Y no siempre es `enRanura` tampoco. Cuando cambias de disco con uno adentro
+    (punto 1.1.5), durante medio segundo lo que se ve es EL ANTERIOR, saliendo. Por
+    eso esto es una pequeña secuencia y no una cuenta.
   */
-  const [enRanura, setEnRanura] = useState<string | null>(null)
-  const [fuera, setFuera] = useState(0)
-  const yaEstuvo = useRef<string | null>(null)
+  const [slot, setSlot] = useState<{ id: string | null; fuera: number }>({ id: null, fuera: 0 })
+  const previo = useRef<string | null>(null)
 
   useEffect(() => {
-    if (loadedId) {
-      setEnRanura(loadedId)
-      // si es un disco nuevo, entra: arranca asomando y se mete
-      if (yaEstuvo.current !== loadedId) {
-        yaEstuvo.current = loadedId
-        setFuera(1)
-        const t = setTimeout(() => setFuera(0), 60)
-        return () => clearTimeout(t)
-      }
-      setFuera(0)
+    const antes = previo.current
+    previo.current = enRanura
+
+    // no cambio el disco: solo cambio si esta adentro o asomando
+    if (enRanura === antes) {
+      setSlot({ id: enRanura, fuera: enRanura ? (loadedId ? 0 : EXPULSADO) : 0 })
       return
     }
-    // expulsado: queda a medias si habia alguno
-    if (yaEstuvo.current) {
-      setFuera(EXPULSADO)
+
+    // se lo llevaron: sale un poco mas y la ranura queda vacia
+    if (!enRanura) {
+      setSlot({ id: antes, fuera: AGARRADO })
+      const t = setTimeout(() => setSlot({ id: null, fuera: 0 }), SALIDA_MANO)
+      return () => clearTimeout(t)
     }
-  }, [loadedId])
+
+    // entra uno y no habia ninguno: arranca asomando y se mete
+    if (!antes) {
+      setSlot({ id: enRanura, fuera: 1 })
+      const t = setTimeout(() => setSlot({ id: enRanura, fuera: 0 }), 60)
+      return () => clearTimeout(t)
+    }
+
+    // cambio en caliente: primero sale el que estaba, despues entra el nuevo
+    setSlot({ id: antes, fuera: AGARRADO })
+    const t1 = setTimeout(() => setSlot({ id: enRanura, fuera: 1 }), SALIDA)
+    const t2 = setTimeout(() => setSlot({ id: enRanura, fuera: 0 }), SALIDA + 60)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [enRanura, loadedId])
 
   /*
     EL ENCHUFE PARA LA RADIO MODELADA (punto D3 de docs/05-correcciones.md).
@@ -737,16 +768,14 @@ export function HeadUnit() {
 
       {/* el disco entrando o asomando, recortado por el frente. Ver `DiscoRanura` */}
       <DiscoRanura
-        album={albumById(enRanura) ?? null}
-        fuera={fuera}
+        album={albumById(slot.id) ?? null}
+        fuera={slot.fuera}
         onHover={setHover}
         onAgarrar={() => {
-          // se lo lleva: el disco sale del todo y la ranura queda vacia
-          setFuera(1)
+          // vuelve a su caja: eso es todo lo que hay que decir, el resto sale de ahi
           setHover(null)
           marcarSenalado(null)
-          yaEstuvo.current = null
-          setTimeout(() => setEnRanura(null), 420)
+          sacarDeRanura()
         }}
       />
 
