@@ -103,6 +103,13 @@ const pasos = (): Record<string, unknown>[] => [
     // el equipo encendido con un disco adentro: el display tiene material propio.
     // `playing` queda en false para no arrancar el audio.
     loadedId: ALBUMS[0].id,
+    /*
+      El disco en la ranura es OTRO disco, con sus propios materiales: va recortado
+      por el frente del equipo, y un plano de recorte cambia la clave con la que
+      three busca el programa, asi que no reusa el del disco de la mano. Sin esto,
+      poner el primer CD compilaba tres programas y costaba 350 ms.
+    */
+    enRanura: ALBUMS[0].id,
     power: true,
     playing: false,
     dome: true,
@@ -122,6 +129,7 @@ const LIMPIO: Record<string, unknown> = {
   caseFlipped: false,
   openDrawer: null,
   loadedId: null,
+  enRanura: null,
   power: false,
   playing: false,
   dome: false,
