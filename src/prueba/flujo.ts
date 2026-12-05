@@ -1076,8 +1076,38 @@ async function cambiarSonando(pasos: Paso[]) {
 
 /* --------------------------------------------------------------- el programa */
 
+/*
+  CON `?auto=1` LA PRUEBA NO MIDE NADA, y por eso se niega a correr.
+
+  `auto` saltea el precalentado entero (ver scene/Precalentar.tsx, que lo dice con
+  todas las letras: "el precio es que con esta bandera las transiciones tienen el
+  tiron que el bloque F vino a sacar"). Una prueba que mide cuadros lentos sobre una
+  escena sin precalentar esta midiendo el tiron que el proyecto YA resolvio, y lo
+  peor es que lo esconde: los tirones que SI quedan se pierden entre los otros.
+
+  Costo real de equivocarse: una ronda entera persiguiendo un cuadro de 900 ms al
+  entrar a mirar un disco. Con el precalentado hecho son 25.
+
+  Esperar a que `started` se prenda es lo mismo que espera un jugador: el logo se
+  levanta cuando el precalentado termino.
+*/
+async function esperarLaEscena() {
+  if (new URLSearchParams(location.search).has('auto')) {
+    throw new Error(
+      'la prueba no corre con ?auto=1: esa bandera saltea el precalentado y los ' +
+        'cuadros lentos que mida son los del arranque, no los de la escena',
+    )
+  }
+  const limite = performance.now() + 60000
+  while (!S().started && performance.now() < limite) await dormir(200)
+  if (!S().started) throw new Error('la escena no termino de cargar en 60 s')
+  // un respiro despues del precalentado: deja que el ultimo lote termine de asentarse
+  await dormir(600)
+}
+
 export async function correr(): Promise<Reporte> {
   if (corriendo) throw new Error('ya esta corriendo')
+  await esperarLaEscena()
   corriendo = true
   errores.length = 0
   const c0 = contadores()
