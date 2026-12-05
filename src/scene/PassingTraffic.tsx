@@ -654,13 +654,32 @@ export function PassingTraffic() {
     [],
   )
 
+  /*
+    LA GENTE CAMINA ENFRENTE, NO AL LADO. Punto 2 de la fase 3, decidido midiendo.
+
+    Estaban en la vereda de este lado, a dos metros y medio de la puerta del
+    acompañante. Desde el unico ojo que tiene la escena —el del conductor, con los
+    topes de mirada que el proyecto permite— eso es casi exactamente ningun lado:
+    proyectando sus recorridos enteros contra la camara, cuadro por cuadro y
+    descontando lo que tapa el auto (el parabrisas no tapa: es transparente, y
+    contarlo como opaco fue el primer error de esta medicion), aparecen en 20 de
+    2.295 posiciones. Un uno por ciento del camino, por una rendija arriba a la
+    derecha.
+
+    Enfrente, a diecisiete metros, aparecen en 45 —mas del doble— y aparecen DONDE
+    el documento las queria: "siluetas con paraguas que cruzan, recortadas contra
+    las vidrieras". Las vidrieras estan ahi, de ese lado de la calle. Y a diecisiete
+    metros el desenfoque de la lente las deshace, que es la otra condicion: lo que
+    tiene que leerse es la silueta y el paraguas, no una cara.
+
+    Cuatro y no cinco: la que quedaba suelta caminaba por el carril de los autos.
+  */
   const people = useMemo(
     () => [
-      { x: 2.3, dir: 1 as const, speed: 0.035, offset: 0.1, umbrella: '#1b1b24' },
-      { x: 3.0, dir: -1 as const, speed: 0.028, offset: 0.55, umbrella: '#3a1420' },
-      { x: 2.6, dir: -1 as const, speed: 0.041, offset: 0.82, umbrella: '#14222e' },
-      { x: 3.3, dir: 1 as const, speed: 0.024, offset: 0.33, umbrella: '#2a2410' },
-      { x: 2.1, dir: 1 as const, speed: 0.045, offset: 0.68, umbrella: '#101010' },
+      { x: -8.6, dir: 1 as const, speed: 0.035, offset: 0.1, umbrella: '#1b1b24' },
+      { x: -9.3, dir: -1 as const, speed: 0.028, offset: 0.55, umbrella: '#3a1420' },
+      { x: -8.9, dir: -1 as const, speed: 0.041, offset: 0.82, umbrella: '#14222e' },
+      { x: -10.0, dir: 1 as const, speed: 0.024, offset: 0.33, umbrella: '#2a2410' },
     ],
     [],
   )
