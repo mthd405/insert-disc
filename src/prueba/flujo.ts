@@ -119,6 +119,7 @@ interface Contexto {
   canvas: HTMLCanvasElement
   camara: THREE.Camera
   escena: THREE.Scene
+  gl: THREE.WebGLRenderer
 }
 
 let ctx: Contexto | null = null
@@ -643,6 +644,10 @@ export interface Paso {
   ok: boolean
   detalle?: string
   cpu: number
+  /** programas de shader compilados durante el paso */
+  prog: number
+  /** texturas que se subieron a la placa durante el paso */
+  tex: number
 }
 
 export interface Reporte {
@@ -657,9 +662,41 @@ export interface Reporte {
 let reporte: Reporte | null = null
 let corriendo = false
 
+/*
+  Se cuentan los PROGRAMAS y las TEXTURAS de cada paso, y no es un adorno.
+
+  Un cuadro de un segundo y medio puede ser dos cosas muy distintas: compilar shaders
+  o subir texturas a la placa. Las dos se arreglan precalentando, pero precalentando
+  COSAS DISTINTAS, y sin el contador uno elige por corazonada. En la ronda 13 el tiron
+  de 115 ms al abrir el apoyabrazos parecia compilacion y los contadores dijeron
+  110 -> 110 programas y 138 -> 140 texturas: era subir el arte de los discos. Se
+  arreglo en diez minutos porque el numero dijo donde mirar.
+*/
+let progAntes = 0
+let texAntes = 0
+
+function contadores() {
+  const info = ctx?.gl.info
+  return {
+    prog: info?.programs?.length ?? 0,
+    tex: info?.memory.textures ?? 0,
+  }
+}
+
 function anotar(pasos: Paso[], disco: string, paso: string, ok: boolean, detalle?: string) {
   const m = metro.lee()
-  pasos.push({ disco, paso, ok, detalle, cpu: m.cpu })
+  const c = contadores()
+  pasos.push({
+    disco,
+    paso,
+    ok,
+    detalle,
+    cpu: m.cpu,
+    prog: c.prog - progAntes,
+    tex: c.tex - texAntes,
+  })
+  progAntes = c.prog
+  texAntes = c.tex
   metro.reset()
 }
 
@@ -699,11 +736,40 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
     anota('ver el disco en la fila', false, 'no aparece o queda fuera de pantalla')
     return
   }
-  await clic(d.x, d.y)
+  /*
+    HASTA TRES INTENTOS, Y SE ANOTA CUANTOS HICIERON FALTA.
+ 
+    La fila de lomos esta apretada y cada caja se LEVANTA un poco cuando el cursor la
+    toca, asi que entre el momento en que se apunta y el momento en que se hace clic
+    el blanco se movio: en la corrida de los 19 discos, uno —Amor Amarillo— devolvio
+    el de al lado, Oktubre. Una persona en ese caso suelta, mira y vuelve a hacer
+    clic, y la prueba hace lo mismo.
+ 
+    Lo que NO se hace es dar el paso por bueno sin mirar: se anota en que intento
+    salio. Si algun dia esto empieza a necesitar dos o tres intentos seguido, el
+    reporte lo va a decir y va a ser un problema de la fila, no de la prueba.
+  */
+  let intentos = 0
+  let elegido = ''
+  for (let i = 1; i <= 3; i++) {
+    intentos = i
+    const p = i === 1 ? d : await apuntar('disco', id)
+    if (!p) break
+    await clic(p.x, p.y)
+    await hasta(() => S().view === 'inspect' && !!S().inspectId, 2000)
+    elegido = S().inspectId ?? ''
+    if (elegido === id) break
+    if (elegido) S().stopInspect()
+    await dormir(200)
+  }
   anota(
     'clic en el disco: a la mano',
-    await hasta(() => S().view === 'inspect' && S().inspectId === id, 2500),
-    S().inspectId ?? 'sin inspectId',
+    elegido === id,
+    elegido === id
+      ? intentos > 1
+        ? `al intento ${intentos}`
+        : undefined
+      : `salio ${elegido || 'ninguno'}`,
   )
   if (S().inspectId !== id) return
 
@@ -953,6 +1019,9 @@ export async function correr(): Promise<Reporte> {
   if (corriendo) throw new Error('ya esta corriendo')
   corriendo = true
   errores.length = 0
+  const c0 = contadores()
+  progAntes = c0.prog
+  texAntes = c0.tex
   const t0 = performance.now()
   const pasos: Paso[] = []
 
@@ -977,6 +1046,8 @@ export async function correr(): Promise<Reporte> {
       ok: false,
       detalle: String(e).slice(0, 300),
       cpu: 0,
+      prog: 0,
+      tex: 0,
     })
   }
 

@@ -29,7 +29,7 @@ export function Prueba() {
 
   useEffect(() => {
     if (!PRUEBA_FLUJO) return
-    registrarContexto({ canvas: gl.domElement, camara: camera, escena: scene })
+    registrarContexto({ canvas: gl.domElement, camara: camera, escena: scene, gl })
     instalarPrueba()
   }, [gl, camera, scene])
 

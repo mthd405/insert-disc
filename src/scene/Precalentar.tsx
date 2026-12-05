@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ALBUMS, useStore } from '../state/store'
 import { precargarArte } from '../data/arte'
+import { ENTORNOS } from './Lighting'
 
 /**
  * Precalentar: pasar la escena por TODOS sus estados antes de que la vea nadie.
@@ -346,6 +347,38 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         apoyabrazos, contra 6,7 las veces siguientes. Ver `precargarArte`.
       */
       await precargarArte()
+      if (abortado) return
+
+      /*
+        Y ESPERAR A QUE EXISTAN LOS MAPAS DE ENTORNO, que es lo mismo pero con shaders.
+
+        `InspectView` cambia `scene.environment` al set de producto cuando entras a
+        mirar un disco, pero solo si ese mapa ya existe: lo arma la sonda, en el
+        cuadro 25. Si el precalentado llegaba antes, el paso de "disco en la mano" se
+        compilaba con el entorno de la CIUDAD puesto, y las variantes con el del
+        estudio no se compilaban nunca. Despues, la primera vez que agarrabas un disco
+        de verdad, se compilaban las trece de golpe.
+
+        Medido con la prueba del flujo, primer disco contra segundo:
+
+            primero   1458 ms   +13 programas   +1 textura
+            segundo    215 ms     0 programas    0 texturas
+
+        Trece programas en un cuadro son un segundo y medio de pantalla congelada, y
+        caen justo cuando la camara arranca a moverse hacia el disco: el peor momento
+        posible. El tope de espera es generoso pero existe, porque un precalentado que
+        no termina es una pantalla de carga que no se levanta.
+      */
+      const hayEntornos = async () => {
+        const fin = performance.now() + 8000
+        while (performance.now() < fin) {
+          if (ENTORNOS.estudio && ENTORNOS.ciudad) return true
+          await new Promise((r) => setTimeout(r, 50))
+          if (!vivo || abortado) return false
+        }
+        return false
+      }
+      await hayEntornos()
       if (abortado) return
 
       for (let i = 0; i < PASOS.length; i++) {
