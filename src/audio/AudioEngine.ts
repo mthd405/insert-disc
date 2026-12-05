@@ -21,6 +21,8 @@ export class AudioEngine {
   private rainBus!: GainNode
   /** cuánto suena la lluvia, aparte de la música (punto H3 del documento) */
   private rainNivel = 0.75
+  /** cuanto la baja la musica: 1 sin musica, 1 - 0,45 v con el equipo sonando */
+  private rainDuck = 1
   private musicBus!: GainNode
 
   private rainNodes: AudioBufferSourceNode[] = []
@@ -106,12 +108,25 @@ export class AudioEngine {
    */
   setRainVolume(v: number) {
     this.rainNivel = Math.min(1, Math.max(0, v))
+    this.aplicarLluvia(0.08)
+  }
+
+  /*
+    La ganancia de la lluvia es DOS cosas multiplicadas: el nivel que elegiste con la
+    barra y lo que la baja la musica (un auto chico: cuando sube el equipo, la lluvia
+    se oye menos). Antes cada una escribia la ganancia entera por su cuenta, y la de
+    la musica la ponia en 1 o en 1 - 0,45 v sin mirar la barra: cada vez que cambiaba
+    el volumen o arrancaba un tema, la lluvia volvia a sonar fuerte y la barra parecia
+    no hacer nada. Ahora las dos escriben su factor y esta funcion arma el producto.
+  */
+  private aplicarLluvia(tiempo: number) {
     // el bus no existe hasta que haya un gesto del usuario que abra el contexto
     if (!this.rainBus || !this.ctx) return
     const t = this.ctx.currentTime
-    this.rainBus.gain.cancelScheduledValues(t)
-    this.rainBus.gain.setValueAtTime(this.rainBus.gain.value, t)
-    this.rainBus.gain.linearRampToValueAtTime(this.rainNivel, t + 0.08)
+    const g = this.rainBus.gain
+    g.cancelScheduledValues(t)
+    g.setValueAtTime(g.value, t)
+    g.linearRampToValueAtTime(this.rainNivel * this.rainDuck, t + tiempo)
   }
 
   /* ------------------------------------------------------------------ lluvia */
@@ -336,7 +351,8 @@ export class AudioEngine {
     if (!this.ctx) return
     const t = this.ctx.currentTime
     this.musicBus.gain.setTargetAtTime(musicActive ? v : 0, t, 0.08)
-    this.rainBus.gain.setTargetAtTime(musicActive ? 1 - v * 0.45 : 1, t, 0.3)
+    this.rainDuck = musicActive ? 1 - v * 0.45 : 1
+    this.aplicarLluvia(0.6)
   }
 
   get currentTime() {

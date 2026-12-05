@@ -486,6 +486,12 @@ canvas {
   border: 1px solid rgba(255, 255, 255, 0.085);
   border-radius: 2px;
   backdrop-filter: blur(3px);
+  /*
+    Vive adentro de .hud, que tiene pointer-events: none para que el mouse pase a la
+    escena, y eso se hereda: sin esta linea la barra se veia pero el mouse la
+    atravesaba y no se podia arrastrar. Solo los botones lo recuperaban.
+  */
+  pointer-events: auto;
   /* se apaga sola cuando no la usas, como todo lo demas de la interfaz */
   opacity: 0.34;
   transition: opacity 0.2s ease;
