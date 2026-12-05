@@ -37,6 +37,28 @@ const d = (deg: number) => (deg * Math.PI) / 180
 /** fov vertical equivalente a un objetivo de `mm` en full frame (sensor de 24 mm de alto) */
 const lens = (mm: number) => (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI
 
+/**
+ * UN SOLO OBJETIVO PARA TODA LA ESCENA. Punto 1.2.2 de docs/07-sesion-larga.md:
+ * "Posición, rotación y foco se mueven juntos. El FOV no cambia entre estados."
+ *
+ * Tiene razón y el motivo es de cámara, no de código: cambiar el campo de visión es
+ * ZOOM, y el zoom no existe en la cabeza de nadie. Uno se acerca a las cosas
+ * moviéndose. Mientras cada pose tenía su objetivo —35 en la cabina, 42 en la
+ * consola, 60 en el equipo— cada transición era a la vez un movimiento y un zoom, y
+ * eso se lee como truco de cámara aunque no se sepa nombrar.
+ *
+ * Se queda el 35 mm de la cabina, que es la toma que Santi viene mirando, y las demás
+ * poses se RECOLOCAN para que encuadren lo mismo que antes. La cuenta es directa: a
+ * campo f, un objeto a distancia D ocupa lo mismo que a campo f0 y distancia
+ *
+ *     D0 = D * tan(f/2) / tan(f0/2)
+ *
+ * o sea que la cámara se acerca a su objetivo por la MISMA línea de visión, y el
+ * encuadre no cambia: cambia de dónde sale. Los factores, de los objetivos viejos al
+ * 35 mm: consola y visera 0,833, guantera 0,700, equipo 0,583, inspección 0,921.
+ */
+const FOV = lens(35)
+
 // Ojos del conductor sentado: 1.12 m sobre el piso del auto, 36 cm a la izquierda del eje.
 const POSES: Record<string, Pose> = {
   cabin: {
@@ -59,8 +81,9 @@ const POSES: Record<string, Pose> = {
     yaw: [d(30), d(50)],
     pitch: [d(21), d(13)],
     // 35 mm: es el que ve parecido a un ojo humano sin deformar lo que tenés cerca.
-    // Antes estaba en 52° (un 24 mm) y por eso el tablero se comía el cuadro.
-    fov: lens(35),
+    // Antes estaba en 52° (un 24 mm) y por eso el tablero se comía el cuadro. Ahora es
+    // ademas el objetivo de TODA la escena: ver `FOV` arriba.
+    fov: FOV,
   },
   /*
     La consola. El compartimento esta 40 cm por debajo del ojo y a menos de un metro:
@@ -74,27 +97,35 @@ const POSES: Record<string, Pose> = {
       uno se inclina sobre el apoyabrazos.
     */
     /* +14 cm en Z, los mismos que se corrio la consola */
-    pos: new THREE.Vector3(-0.23, 0.655, 0.565),
+    /*
+      Recolocada para el objetivo unico: antes 42 mm desde (-0.23, 0.655, 0.565), a
+      47,8 cm del compartimento. Al 35 mm la misma caja ocupa lo mismo desde 39,8 cm,
+      sobre la misma linea de vision. O sea que uno se inclina un poco mas, que es lo
+      que uno hace de verdad cuando busca un disco.
+    */
+    pos: new THREE.Vector3(-0.1975, 0.6083, 0.5092),
     look: new THREE.Vector3(-0.035, 0.375, 0.23),
     yaw: [d(11), d(11)],
     pitch: [d(8), d(8)],
-    fov: lens(42),
+    fov: FOV,
   },
   // Para la guantera uno se inclina hacia el asiento del acompañante. Es el único momento
   // en que la cámara deja el eje del conductor, y se nota como gesto, no como teletransporte.
   glovebox: {
-    pos: new THREE.Vector3(-0.2, 1.03, 0.0),
+    // antes 50 mm desde (-0.2, 1.03, 0.0); al 35 mm, misma linea, 61 cm en vez de 87
+    pos: new THREE.Vector3(-0.023, 0.895, -0.138),
     look: new THREE.Vector3(0.39, 0.58, -0.46),
     yaw: [d(13), d(13)],
     pitch: [d(9), d(9)],
-    fov: lens(50),
+    fov: FOV,
   },
   visor: {
-    pos: new THREE.Vector3(-0.36, 1.08, 0.1),
+    // antes 42 mm desde (-0.36, 1.08, 0.1); al 35 mm, misma linea, 47,5 cm en vez de 57
+    pos: new THREE.Vector3(-0.355, 1.11, 0.01),
     look: new THREE.Vector3(-0.33, 1.26, -0.44),
     yaw: [d(13), d(14)],
     pitch: [d(8), d(8)],
-    fov: lens(42),
+    fov: FOV,
   },
   /*
     EL EQUIPO. Punto H1 del documento.
@@ -128,18 +159,33 @@ const POSES: Record<string, Pose> = {
       cabeza atravesaria el aro. Entre un teleobjetivo y atravesar el volante, el
       teleobjetivo. Igual la camara se corre un poco: el gesto sigue estando.
     */
-    pos: new THREE.Vector3(-0.28, 0.69, 0.50),
+    /*
+      Y EL TELEOBJETIVO SE FUE, que era el caso mas fuerte en contra del objetivo unico.
+
+      El comentario de arriba decia: para llegar a un tercio moviendo la camara habria
+      que ponerla a 73 cm del tablero, y el volante esta en el medio. La cuenta estaba
+      bien y la conclusion no: con el 35 mm la camara va a 60 cm del frente del equipo,
+      en (-0.125, 0.597, 0.112), que son 24 cm a la derecha del ojo, 18 abajo y 39
+      adelante. Eso no es atravesar el volante: es inclinarse hacia la consola, que es
+      exactamente lo que uno hace para leer la pantallita de un equipo.
+
+      La pose llega al mismo encuadre que el 60 mm porque esta sobre la misma linea de
+      vision a la distancia que la cuenta pide (0,583 de 1,027 m). Lo que cambia es que
+      ahora el acercamiento es un movimiento y no un zoom.
+    */
+    pos: new THREE.Vector3(-0.1252, 0.5973, 0.1118),
     look: new THREE.Vector3(0.0915, 0.4675, -0.4316),
     yaw: [d(6), d(6)],
     pitch: [d(5), d(5)],
-    fov: lens(60),
+    fov: FOV,
   },
   inspect: {
-    pos: new THREE.Vector3(-0.3657, 0.782, 0.9569),
+    // antes 38 mm desde z 0.9569; al 35 mm, misma linea, 36,8 cm en vez de 40
+    pos: new THREE.Vector3(-0.3657, 0.7766, 0.9258),
     look: new THREE.Vector3(-0.3657, 0.7136, 0.5629),
     yaw: [d(4), d(4)],
     pitch: [d(3), d(3)],
-    fov: lens(38),
+    fov: FOV,
   },
 }
 
