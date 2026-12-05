@@ -1,5 +1,115 @@
 # LOG de la sesión larga
 
+## Ronda 14 — la periferia, y por qué no tenía nada
+
+"Seguí puliendo la escena." Lo que había para pulir resultó ser un bug viejo y
+silencioso, y después el artifact que Santi venía marcando desde la ronda 12.
+
+### QUÉ ANDA
+
+**La periferia dejó de ser un agujero.** Lo que Santi ve mal por el rabillo del ojo
+no tenía artifacts: no tenía NADA. Medido sobre el cuadro en reposo, el **41 % de los
+píxeles estaba en RGB 0 o 1**, con la puerta del conductor —un cuarto de la imagen—
+en cero exacto. Ahora ese número es **6,5 %** y el píxel más oscuro del cuadro es
+2,2,3 en vez de 0,0,0.
+
+El piso de densidad del efecto de película existía desde hace rondas y no llegaba
+nunca a la pantalla, por tres motivos encadenados:
+
+1. El contraste estaba DESPUÉS del piso. Una ganancia del 6 % alrededor del 0.5 le
+   resta 0.03 a todo lo que está abajo, y el piso valía 0.02: lo borraba entero y lo
+   mandaba a negativo. Y el remapeo `piso + col * (1 - piso)` con `col` negativo
+   RESTA, así que reordenar sin recortar no alcanzaba (medido: seguía el 36 % en
+   cero).
+2. El piso estaba escrito como si fueran valores de pantalla, pero el pase corre
+   dentro del compositor, o sea en **luz lineal**. 0.0115 lineal sale en pantalla
+   como RGB 20, siete veces más alto. Destapado tal cual, la cabina quedaba lechosa
+   y la media del cuadro saltaba de 25 a 41.
+3. El grano (±0.0034) es más grande que el piso, así que lo atravesaba: 20 % del
+   cuadro volvía a cero, repartido parejo. Un grano recortado contra el cero es sal
+   y pimienta, no emulsión.
+
+Medido, mismo encuadre, en luminancia lineal:
+
+| zona | antes | después | |
+|---|---|---|---|
+| puerta baja | 0.00000 | 0.00982 | de cero a algo |
+| pie izquierdo | 0.00009 | 0.00188 | +4,34 pasos |
+| techo izquierdo | 0.00099 | 0.00324 | +1,71 pasos |
+| volante | 0.00370 | 0.00410 | +0,15 |
+| tablero | 0.02318 | 0.01582 | −0,55 |
+| consola | 0.06754 | 0.05701 | −0,24 |
+
+Los últimos dos bajan porque el piso viejo, además de no llegar al negro, **velaba
+toda la imagen**: levantaba más donde más oscuro estaba. Sacado el velo, los medios
+quedan donde corresponde y lo que sube es sólo la sombra profunda.
+
+**La raya celeste del panel de puerta se fue.** Es el artifact que Santi marca desde
+hace dos rondas y que la ronda pasada quedó anotado como "geometría, hay que abrir el
+modelo en Blender". No hacía falta.
+
+Pintando el panel con el coseno entre la normal y la cámara, las rayas caen
+exactamente donde ese coseno es menor que 0,2: no son tiras finas de geometría vistas
+de frente, son **franjas anchas de superficie puestas casi de canto** —las caras casi
+verticales de los nervios del panel—. Lo que devuelven es la vidriera de enfrente,
+que es lo más brillante de la escena y es un rectángulo plano de borde duro.
+
+Entra porque el mapa de entorno de three **no tiene oclusión de horizonte**: a
+incidencia rasante devuelve lo que hay del otro lado de la superficie como si
+estuviera de este lado, y el Fresnel ahí vale casi uno. Una superficie real no hace
+eso. Hay un término nuevo en `materialPBR` (`rasante`, apagado por defecto, 0,32 en
+la puerta, se compara con `?rasante=`): dentro de unos diecinueve grados del
+horizonte la rugosidad va al valor más mate de la pieza.
+
+Antes de eso se probó subir la rugosidad base del panel de 0,46 a 0,72: también
+borraba las hojas, pero apagaba la pieza entera. El brillo tiene que desaparecer
+donde la cara está de canto, no en todas partes.
+
+**El entorno de cabina ya no se pierde.** Apareció midiendo otra cosa: la cabina salió
+tres pasos más oscura con el mismo código. Ningún material tenía `envMap`. El reparto
+era de una sola vez —la sonda termina en el cuadro 25 y se lo da a los materiales que
+existan en ese momento—, así que un material creado después se quedaba sin entorno
+para siempre, sin un solo error en la consola. Medido, con y sin:
+
+    tablero   0.01699 -> 0.00199   -3,1 pasos
+    consola   0.05500 -> 0.00888   -2,6 pasos
+
+O sea que el entorno de cabina **no es un toque de reflejo encima del horneado: es de
+dónde sale casi toda la luz del interior**. Ahora queda guardado en el módulo y
+`materialPBR` y `clonarPBR` se lo dan al material en cuanto nace.
+
+### CÓMO SE MIDE ESTO, PORQUE ME COSTÓ MEDIA RONDA
+
+- **El panel del navegador dibuja a 0,5 cuadros por segundo** cuando la ventana de
+  Claude no está adelante, y **no dibuja NADA mientras una llamada de JavaScript está
+  en vuelo**: ni con `setTimeout`, ni con `requestAnimationFrame`. O sea que "cambiar
+  y capturar" en la misma llamada devuelve siempre el cuadro anterior. Hay que
+  cambiar en una llamada, esperar en otra, y capturar en una tercera.
+- **`toDataURL('image/png')` no vuelve** con el lienzo a 2160×1230: hay que pedir
+  JPEG.
+- **Un `pointermove` sintético no mueve la cámara.** R3F lee `offsetX` del evento, y
+  en un evento sintético vale 0. Hay que mover el mouse de verdad (`computer hover`),
+  y después esperar **veinticinco segundos** a que la interpolación de la pose
+  termine: media ronda de comparaciones salió con la cámara en distinto lugar en cada
+  toma, que es la forma más eficiente de no medir nada.
+- Las comillas invertidas adentro del literal GLSL cortan el literal. Tercera vez.
+
+### QUÉ NO ANDA, O NO LO CERRÉ
+
+**Una costura horizontal de un píxel** cruza el cuadro cerca del borde de arriba del
+parabrisas. Se mueve con la cámara (fila 153 en la pose de reposo, 135 en la de la
+radio, ninguna en la del apoyabrazos), así que es geometría, no un pase de pantalla.
+El salto es de 7 sobre 255 en el peor cuadro y de 1,5 a 3 en el resto: es el canto
+del vidrio aliaseado, de la misma familia que el `dpr`.
+
+**Las vidrieras de enfrente siguen siendo rectángulos planos de color crema.** Son lo
+más brillante de la escena y es lo que se reflejaba como una hoja en la puerta. Con el
+término rasante ya no molesta, pero la vidriera en sí sigue sin tener estructura.
+
+**El `dpr` sigue en 1,5** y la decisión de subirlo a 2 sigue siendo tuya: no se puede
+medir el costo desde acá. Se prueba con `?dpr=2`.
+
+
 ## Ronda 13 — los discos de verdad, y la noche
 
 Dos pedidos en el mismo turno: el de la escena (afuera más oscuro, que se note la
