@@ -392,9 +392,29 @@ def main():
         """
         L.montar(bpy, C, con_areas=True)
 
+        '''
+        EL MARGEN ENTRE ISLAS, QUE SE PUEDE TOCAR SIN EDITAR ESTE ARCHIVO.
+
+        La cuenta que conviene tener a mano: el horneado desborda 16 px por fuera de
+        cada isla (`bake.margin`), y a 1024 px un `island_margin` de 0.012 deja las
+        islas a unos 12 px. Dos desbordes de 16 contra una separacion de 12 quiere
+        decir que el desborde de una isla pisa el de la vecina, y despues el filtro
+        bilineal del navegador puede traer luz de una isla al borde de la otra.
+
+        Se probo subirlo a 0.05 —unos 51 px, mas del doble del desborde— buscando la
+        costura de un pixel que cruza el parabrisas arriba del cuadro. NO era eso: la
+        costura queda igual. Queda el argumento porque la cuenta sigue siendo cierta
+        y porque probar otro valor no tiene que costar editar el archivo.
+
+        Lo que si se sabe de la costura: esta EN el lightmap. Apagando `lightMap` en
+        los materiales del interior desaparece (el pico de brillo de esa fila pasa de
+        4.5 a 0.5), y no se mueve ni con rugosidad rasante ni sacando los mipmaps, o
+        sea que no es reflejo ni filtrado.
+        '''
+        margen = float(C.arg('margen', '0.012'))
         for o in objs:
             C.assign(o, material_de_horneado(o.name))
-            lightmap_uv(o)
+            lightmap_uv(o, margin=margen)
 
         size = int(C.arg('size', '2048'))
         for o in objs:
