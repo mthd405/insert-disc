@@ -129,10 +129,10 @@ canvas {
 
 .now {
   position: absolute;
-  top: 1.8rem;
-  left: 2rem;
+  top: 1.4rem;
+  left: 1.6rem;
   display: flex;
-  gap: 0.7rem;
+  gap: 0.5rem;
   align-items: center;
 }
 
@@ -155,11 +155,10 @@ canvas {
 }
 
 .now-meta {
-  margin-top: 0.15rem;
   font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
-  color: rgba(232, 228, 220, 0.4);
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  color: rgba(232, 228, 220, 0.38);
 }
 
 /* La ficha del disco vive en 2.2rem, asi que la pista sube: sin esto las dos se
@@ -633,6 +632,23 @@ canvas {
   arriba del reproductor, que es justo lo que las reglas de YouTube no permiten.
   Recortando el contenedor no hay nada apoyado sobre el video.
 */
+/*
+  El reproductor escondido. Ver ui/NowPlaying.tsx: tamaño normal, transparente, sin
+  clics y detras del lienzo, para que el navegador lo siga tratando como un
+  reproductor comun y no lo estrangule.
+*/
+.yt-oculto {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 200px;
+  height: 200px;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+}
+
 .yt-marco {
   overflow: hidden;
   border-radius: 3px;

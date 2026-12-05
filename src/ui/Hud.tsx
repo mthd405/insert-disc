@@ -127,24 +127,24 @@ export function Hud() {
   */
   return (
     <div className={`hud ${fade ? 'in' : ''}`}>
-      {/* lo que suena, arriba a la izquierda */}
+      {/*
+        QUE DISCO ESTA PUESTO, y nada mas. Un renglon chico arriba a la izquierda.
+
+        Pedido de Santi: la experiencia es escuchar un disco en el auto, no mirar un
+        reproductor. El tema, el tiempo y el numero de pista ya los dice el display
+        del equipo, que es donde se miran en un auto de verdad; aca solo queda lo que
+        el display no puede decir, que es el nombre del disco.
+      */}
       {loadedAlbum && (
         <div className="now">
           <span className="now-dot" data-on={playing} />
-          <div>
-            <div className="now-track">{loadedAlbum.tracks[trackIndex].title}</div>
-            <div className="now-meta">
-              {loadedAlbum.artist} · {loadedAlbum.title} · {fmt(elapsed)}
-            </div>
+          <div className="now-meta">
+            {loadedAlbum.artist} — {loadedAlbum.title}
           </div>
         </div>
       )}
 
-      {/*
-        El reproductor de YouTube, abajo a la derecha. Solo aparece con un disco de
-        verdad puesto; con los discos inventados no hay nada que reproducir y la
-        tarjeta no se monta. Ver ui/NowPlaying.tsx para por que se VE.
-      */}
+      {/* el reproductor de YouTube, invisible: ver ui/NowPlaying.tsx */}
       <NowPlaying />
 
       <CartelDelCursor />
