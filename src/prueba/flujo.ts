@@ -425,6 +425,29 @@ async function apuntarConPaciencia(marca: string, id?: string, ms = 2500) {
   }
 }
 
+/**
+ * Lo mismo que `apuntar`, para el disco que esta adentro de la caja en la mano.
+ *
+ * No alcanzaba con proyectarlo una vez: el doble clic mueve el puntero y el puntero
+ * mueve la mirada, asi que el segundo clic del doble cae en otro lado. En el recorrido
+ * normal casi siempre salia bien de casualidad —el puntero ya estaba cerca del disco
+ * desde el paso anterior—, pero en el cambio de disco en caliente el puntero venia de
+ * la ranura, a media pantalla de distancia, y el salto era tan grande que el doble
+ * clic terminaba en el aire.
+ */
+async function apuntarDisco(vueltas = 4): Promise<Punto | null> {
+  let p = await esperarDiscoEnCaja(2500)
+  for (let i = 0; i < vueltas && p; i++) {
+    await mover(p.x, p.y)
+    await camaraQuieta(12)
+    const q = discoEnCaja()
+    if (!q) break
+    if (Math.hypot(q.x - p.x, q.y - p.y) < 3) return q
+    p = q
+  }
+  return p
+}
+
 /** espera hasta que el blanco este en pantalla, y lo devuelve */
 async function esperarBlanco(marca: string, id: string | undefined, ms = 3000): Promise<Punto | null> {
   const fin = performance.now() + ms
@@ -693,7 +716,7 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
 
   // --- 5. agarrar el disco
   await camaraQuieta(18)
-  const dd = await esperarDiscoEnCaja(2500)
+  const dd = await apuntarDisco()
   if (!dd) {
     anota('ver el disco en la caja', false, 'no se encuentra')
     return
@@ -795,7 +818,7 @@ async function casosDeError(pasos: Paso[]) {
     S().toggleCase()
     await dormir(120)
     await camaraQuieta()
-    const dd = await esperarDiscoEnCaja(2500)
+    const dd = await apuntarDisco()
     if (!dd) return null
     await dobleClic(dd.x, dd.y)
     await hasta(() => S().discoEnMano, 1500)
@@ -846,9 +869,19 @@ async function casosDeError(pasos: Paso[]) {
     for (let i = 0; i < 8; i++) await clic(t.x, t.y)
     await dormir(400)
     const s = S()
+    /*
+      Lo que se prueba es que NO SE ROMPA, no en que estado termino.
+ 
+      Ocho clics seguidos sobre una tapa que se abre y se cierra pueden terminar
+      razonablemente abierta o cerrada —depende de cual de los ocho cayo mientras la
+      tapa estaba a mitad de camino y el blanco se habia corrido—, y las dos son
+      respuestas correctas. Lo que no puede pasar es quedar con un disco pegado a la
+      mano, o mirando una caja que nadie agarro, o con la escena a medio camino entre
+      dos estados.
+    */
     anota(
       'ocho clics rapidos en la tapa',
-      s.foco === 'console' && !s.inspectId && !s.discoEnMano,
+      !s.discoEnMano && (s.inspectId ? s.view === 'inspect' : s.view === 'cabin'),
       `foco=${s.foco} abierta=${s.consoleOpen} inspect=${s.inspectId}`,
     )
   } else anota('ocho clics rapidos en la tapa', false, 'la tapa no esta en pantalla')
@@ -896,13 +929,13 @@ async function cambiarSonando(pasos: Paso[]) {
   S().toggleCase()
   await dormir(120)
   await camaraQuieta()
-  const dd = await esperarDiscoEnCaja(2500)
+  const dd = await apuntarDisco()
   if (!dd) {
     anota('agarrar el segundo', false, 'no se encuentra el disco')
     return
   }
   await dobleClic(dd.x, dd.y)
-  await hasta(() => S().discoEnMano, 1500)
+  anota('agarrar el segundo', await hasta(() => S().discoEnMano, 1500))
   await camaraQuieta(18)
   const tiro = await llevarALaRanura(dd)
   anota(
