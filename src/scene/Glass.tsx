@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import * as THREE from 'three'
+import { pedirEntornoCabina } from '../shaders/pbr'
 import { markAsGlass } from './RainMask'
 
 /**
@@ -79,7 +80,26 @@ function useVidrio(w: number, h: number) {
   }, [w, h])
 }
 
+/**
+ * EL PARABRISAS REFLEJA LA CABINA, NO LA CALLE.
+ *
+ * Estaba reflejando la calle, y no por un descuido: `scene.environment` es el cubo de
+ * la CIUDAD, y three se lo da por defecto a todo material que no traiga el suyo. Para
+ * la chapa de afuera eso esta bien. Para el vidrio, visto siempre desde ADENTRO, esta
+ * al reves: lo que uno ve reflejado en su propio parabrisas de noche es el tablero, el
+ * volante y su propia cara, no la vidriera de enfrente.
+ *
+ * Y no es un detalle de catalogo: ese reflejo es la razon por la que uno SIEMPRE sabe
+ * que esta adentro de un auto. La calle se ve a traves del vidrio; la cabina, encima
+ * del vidrio. Las dos capas juntas son lo que dice que hay un vidrio.
+ *
+ * El cubo de la cabina ya existe —lo captura la misma sonda, para los materiales del
+ * interior— asi que esto no agrega ni una toma: cambia de que cubo se lee.
+ */
 function GlassMaterial({ opacity = 0.05, debug = '#ff00aa' }: { opacity?: number; debug?: string }) {
+  const pedir = useCallback((m: THREE.MeshPhysicalMaterial | null) => {
+    if (m) pedirEntornoCabina(m)
+  }, [])
   // en depuracion cada vidrio lleva SU color: pintados todos del mismo no se puede
   // contestar la pregunta que importa, que es si se leen como tres o como uno
   if (DEBUG_VIDRIO) return <meshBasicMaterial color={debug} side={THREE.DoubleSide} />
@@ -131,6 +151,7 @@ function GlassMaterial({ opacity = 0.05, debug = '#ff00aa' }: { opacity?: number
       envMapIntensity={1.15}
       depthWrite={false}
       side={THREE.DoubleSide}
+      ref={pedir}
     />
   )
 }

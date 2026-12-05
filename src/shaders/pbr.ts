@@ -203,6 +203,19 @@ export function ponerEntornoCabina(env: THREE.Texture) {
   for (const m of MATERIALES_PBR) darEntorno(m)
 }
 
+/**
+ * Anotar un material que NO es de `materialPBR` para que tambien reciba el entorno de
+ * cabina. Lo usan los vidrios.
+ *
+ * Se lo doy en cuanto exista y, si ya existe, en el acto: el orden entre la sonda y el
+ * montaje del material no esta garantizado y esa carrera ya costo tres pasos de luz
+ * una vez (ver el comentario de `entornoCabina`).
+ */
+export function pedirEntornoCabina(m: THREE.MeshStandardMaterial) {
+  if (!MATERIALES_PBR.includes(m)) MATERIALES_PBR.push(m)
+  darEntorno(m)
+}
+
 /* -------------------------------------------------------------------- GLSL */
 
 const COMUN = /* glsl */ `
