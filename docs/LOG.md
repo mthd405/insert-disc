@@ -1,5 +1,258 @@
 # LOG de la sesión larga
 
+## Ronda 17 — las tres fases de `docs/07-sesion-larga.md`
+
+### LA PRUEBA, AL FINAL DE TODO
+
+**19 de 19. 274 pasos, cero fallos, cero errores de consola, 315 s. El cuadro más
+lento de toda la corrida: 21,9 ms. Ningún cuadro por encima de 33 ms.**
+
+Que es, literalmente, la condición que el documento pone para dar la fase 1 por
+terminada. Pero el número de arriba no es el que había, y la diferencia no es que la
+escena mejorara: es que la prueba estaba midiendo mal.
+
+#### La prueba se estaba haciendo trampa a sí misma
+
+Venía corriendo con `?auto=1`. Esa bandera **saltea el precalentado entero** —está
+escrito en `Precalentar.tsx` desde que existe: "el precio es que con esta bandera las
+transiciones tienen el tirón que el bloque F vino a sacar"—. O sea que la prueba
+medía exactamente el tirón que el proyecto ya había resuelto, y de paso lo escondía:
+los cuadros lentos de verdad se perdían entre los del arranque.
+
+Costo de no haberlo visto antes: una ronda persiguiendo un cuadro de 900 ms al entrar
+a mirar un disco. Con el precalentado hecho son 25.
+
+Ahora la prueba **se niega a arrancar con `?auto=1`** y espera sola a que la escena
+esté lista, que es lo mismo que espera un jugador.
+
+#### El camino, medido
+
+| | antes de la ronda | después |
+|---|---|---|
+| peor cuadro, 3 discos | 1480 ms | 26 ms |
+| pasos con cuadros > 33 ms | 17 de 44 | 0 de 44 |
+| entrar a mirar un disco | 147 ms | 25 ms |
+| abrir el apoyabrazos (1ª vez) | 180 ms | 26 ms |
+| poner el primer CD | 352 ms | 76 ms |
+| corrida completa, 19 discos | — | **21,9 ms el peor** |
+
+---
+
+### FASE 1 — INTERACCIÓN
+
+#### 1.1 El disco entra y sale por la ranura (`T0-disco-en-la-ranura.jpg`)
+
+Lo que había era un rectángulo gris que aparecía un segundo sobre el frente y se
+apagaba: el disco "se lo tragaba todo" sin que se viera entrar nada.
+
+Tres decisiones que no son obvias y que son todo el punto:
+
+1. **El disco entra ACOSTADO.** Lo que pasa por una rendija de cuatro milímetros es
+   el CANTO del disco. La primera versión lo puso parado, paralelo al frente, y así
+   no hay "medio adentro" posible: un disco paralelo al frente está entero de un lado
+   o entero del otro, y el recorte no cuenta nada.
+2. **Recorte y no oclusión.** Lo natural sería dejar que el frente lo tape, pero un
+   CD mide doce centímetros y el frente del equipo cinco y medio de alto: no hay nada
+   detrás que pueda taparlo. El plano de recorte hace lo que haría la chapa.
+3. **Expulsa 38 mm, no la mitad del disco.** Con 60 mm el disco tapaba la botonera
+   entera.
+
+#### 1.1.2 / 1.1.4 / 1.1.5 La caja vacía (`T4-caja-vacia-y-llena.jpg`)
+
+El estado nuevo es uno solo, `enRanura`, y lo que vale la pena contar es por qué NO
+es `loadedId`. Al expulsar, `loadedId` queda en null —el equipo no tiene disco, el
+display dice NO DISC— pero el disco sigue asomando. Son dos preguntas distintas:
+"qué está sonando" y "dónde está el disco". Mezclarlas era lo que hacía que al
+expulsar el disco se evaporara.
+
+De ahí sale todo lo demás sin guardar nada más: una caja está vacía cuando su disco
+es `enRanura`; poner otro disco devuelve el anterior a su caja solo; agarrar el que
+asoma es `enRanura = null`.
+
+#### 1.1.6 El aviso en el display (`T3-aviso-display.jpg`)
+
+Saltar el tema que YouTube no deja insertar ya se hacía; faltaba decirlo. Ahora el
+display pone TRACK UNAVAILABLE parpadeando, y DISC ERROR si se cae el disco entero.
+Tapa la pantalla entera: un aviso que hay que encontrar entre el número de pista y la
+barra de volumen es lo mismo que no estar.
+
+**Lo que no se pudo verificar:** que los 19 suenen DE VERDAD. El navegador no deja
+que arranque audio sin un gesto humano, y los eventos que fabrica la prueba no son
+gestos humanos. La prueba verifica el estado del reproductor, no el sonido.
+
+#### 1.2 Cámara, y los tirones que encontró
+
+Tres causas distintas, las tres encontradas midiendo y ninguna donde parecía:
+
+**1. Cambiar de pose recompilaba toda la cadena de post (140 ms).** El
+`DepthOfField` de @react-three/postprocessing tiene `focalLength` entre las
+dependencias con las que CONSTRUYE el efecto: cambiarlo tira el efecto y arma uno
+nuevo, y un efecto nuevo obliga al `EffectComposer` a recompilar el programa de la
+cadena entera. Y la banda de foco cambia en cada pose. `focalLength` es el nombre
+viejo y deprecado de `focusRange`, que sí está en la lista de propiedades vivas del
+envoltorio: mismo uniform, misma imagen, sin recompilar.
+
+Parecía el costo de montar la caja del CD —es lo que está pasando en ese momento— y
+no lo era: con la caja sin montar el tirón seguía ahí, y con el post apagado
+desaparecía.
+
+**2. Lo que el precalentado no DIBUJABA no estaba precalentado.** Compilar un
+material y subir lo que necesita son dos cosas distintas: la geometría y las
+texturas se suben la primera vez que el objeto se dibuja. Había tres formas de que un
+objeto no se dibujara nunca durante el precalentado, y las tres pasaban:
+
+- *Fuera del campo de visión.* La fila de diecinueve cajas está a la altura del codo,
+  abajo y atrás de donde mira la cámara al arrancar. Ahora el recorte por campo de
+  visión se apaga mientras se precalienta.
+- *Dibujado de a diez y nunca en un cuadro de verdad.* three elige una variante u
+  otra del programa según cómo quede el material EN EL CUADRO, y eso no se resuelve
+  con diez objetos sueltos. Después de cada paso van seis cuadros enteros, y al final
+  una compilada de la escena completa: catorce programas más.
+- *Escondido por el propio estado que se precalienta.* Con un disco en la mano —que
+  es parte del estado— la caja de ESE disco no se dibuja, porque su hueco en la fila
+  queda vacío. Era la única caja que no se precalentaba nunca, y la que costaba el
+  tirón entero.
+
+**3. El logo de carga se levantaba antes de tiempo.** El 100 no es un número: es la
+señal de que la escena está lista. Los lotes del último paso llegaban a 100 solos, y
+la limpieza posterior pisaba lo que el que estaba mirando hubiera tocado.
+
+#### 1.3 Cajas, apoyabrazos y zooms
+
+Verificado por la prueba, que lo recorre entero en los 19 discos. Una diferencia con
+el documento que **se dejó como está, a propósito**: el punto 1.3.1 pide que el
+primer clic en el apoyabrazos cerrado lo abra. Hoy el primer clic te inclina sobre él
+y el segundo levanta la tapa, y el motivo está escrito en `Console.tsx` con tus
+palabras: *"Abrirla de una es como un poco raro"*. Eso es posterior al documento 05 y
+lo contradice, así que gana lo último que dijiste. Si querés volver al clic único,
+son dos líneas.
+
+---
+
+### FASE 2 — VISUAL
+
+#### La costura del parabrisas: no se arregló, pero se sabe qué es
+
+Que es la mitad del trabajo y lo que faltaba. Medido sobre el pico de brillo de esa
+fila de píxeles:
+
+| | pico |
+|---|---|
+| normal | 4,5 |
+| sin `lightMap` en el interior | **0,5** |
+| con rugosidad rasante | 4,4 |
+| sin mipmaps | 4,1 |
+| rehorneado con el triple de separación entre islas | 4,8 |
+
+No es geometría —que es lo que decía el LOG—, ni reflejo, ni filtro: es un valor
+escrito en la textura horneada, en el borde donde el techo se junta con el marco del
+parabrisas. Puede ser legítimo (ahí hay un canto vivo y la luz cambia de golpe) y el
+problema sea sólo que a un píxel, sin multimuestreo, un canto vivo se dibuja como una
+raya. Queda `--margen` en el script de horneado con la cuenta escrita.
+
+#### El brillo del CD en la mano (bloque F1)
+
+Medido girándolo: en el peor ángulo de un barrido de 60 posiciones, la zona del disco
+tiene 974 píxeles al tope de 255 sobre 525.600, un 0,18 %, que es el reflejo
+especular que un CD tiene de verdad. La calle, en el mismo cuadro, tiene 6.703. O sea
+que la regla del documento —"el punto más brillante del CD no puede superar a la luz
+más brillante de la calle"— se cumple. **No se tocó nada.**
+
+#### Lo que NO se hizo de la fase 2
+
+- **El bloque C1 (gotas horneadas en Blender).** Es un proyecto entero: tile de 20 cm
+  con Geometry Nodes, horneado de normales y espesor a 2048, y repetido en
+  coordenadas de metros. No entró.
+- La legibilidad de la radio y la consola se miró en captura y se dio por buena (ver
+  `T0` y `T3`), sin cambios.
+
+---
+
+### FASE 3 — ENTORNO (`T1-calle-reguero.jpg`, `T2-colectivo-y-taxi.jpg`)
+
+Lo que había eran seis cajas iguales con dos esferas blancas adelante y dos
+rectángulos rojos atrás, todas con los faros a la misma distancia.
+
+**El criterio de dónde poner el trabajo:** a veinte metros, de noche y bajo la
+lluvia, de un auto no se ve la chapa. Todo lo de afuera pasa por el desenfoque de la
+lente, por la bruma del parabrisas y por el grano, así que modelar mejor la
+carrocería no devuelve un solo píxel. Lo que sobrevive a esa cadena son las FUENTES y
+lo que las fuentes dejan sobre el asfalto mojado.
+
+- **Cuatro tipos con medidas de verdad, y la separación entre faros es lo que los
+  distingue:** 1,22 m un auto, 1,46 una camioneta, 2,00 un colectivo. No es un número
+  de diseño: es lo único que te dice, de lejos, qué tan grande es lo que viene.
+- El colectivo lleva la tira de ventanillas encendidas, que es lo que lo nombra; el
+  taxi, el cartel amarillo del techo.
+- **Luces de freno** (tres veces la trasera, más el tercer stop) y una camioneta que
+  frena en el semáforo, espera y arranca. No es "velocidad = 0": desacelera, y lo que
+  se ve de eso es que el freno se prende ANTES de que el auto se detenga.
+- **Guiño a 1,4 Hz**, que es el ritmo de un relé de verdad.
+- **El reguero del faro sobre el asfalto**, estirado hacia la cámara. Es un plano
+  aditivo y no una luz: una luz daría un charco redondo, que es lo que da una
+  superficie mate, y el asfalto mojado devuelve la luz ESTIRADA en la dirección en
+  que lo mirás. El espejo de la calle no alcanzaba: a 256 px y con desenfoque 300, un
+  faro de diez centímetros a veinte metros es medio píxel.
+- **El agua de las ruedas**, dos manchas aditivas bajas que sólo existen cuando hay un
+  faro cerca iluminándolas.
+
+El reguero y el spray se apagan de lejos Y de cerca. De cerca porque el reguero
+necesita una tirada de asfalto entre la luz y vos, y con el auto al lado lo que se
+veía era una mancha blanca de media pantalla.
+
+#### La gente: se queda, pero cruzando enfrente
+
+El documento pedía decidirlo comparando capturas. Comparar no alcanzaba, por una
+razón tonta: **no aparecían nunca.** Estaban en la vereda de este lado, a dos metros
+y medio de la puerta del acompañante, o sea detrás del montante y fuera de los topes
+de mirada. Proyectando sus recorridos enteros contra la cámara —cada medio metro, a
+tres alturas, descontando lo que tapa el auto— salen **20 posiciones visibles de
+2.295**. Un uno por ciento del camino.
+
+La primera medición dio todavía menos (1 de 2.295) y estaba mal: contaba el
+parabrisas como algo que tapa. El parabrisas es transparente; si se lo cuenta opaco,
+la medición dice que desde adentro de un auto no se ve nada de la calle, que es
+obviamente falso. Vale anotarlo porque el error no se nota en el número, se nota en
+que el número es absurdo.
+
+Enfrente, a diecisiete metros, aparecen en **45** y aparecen DONDE el documento las
+quería: *"siluetas con paraguas que cruzan, recortadas contra las vidrieras"*. Las
+vidrieras están de ese lado. Verificado prendiéndolas y apagándolas en el mismo
+instante y restando los dos cuadros: en las 18 muestras hay entre 26.000 y 82.000
+píxeles de diferencia, o sea que están tapando vidriera todo el tiempo.
+
+---
+
+### TIEMPO DE GPU
+
+Cuartil inferior de 60 muestras con `EXT_disjoint_timer_query_webgl2`, ventana de
+1440x820 a dpr 2 (2880x1640), misma pose:
+
+| | ms |
+|---|---|
+| antes de la fase 3 | 7,45 |
+| con los ocho vehículos, reguero y spray | 6,85 |
+| final (gente movida, cuatro en vez de cinco) | **6,27** |
+
+El presupuesto era "nada de lo que agregues puede subir el tiempo de GPU más de 2 ms".
+**No subió: bajó 1,2 ms.** Toda la fase 3 es geometría de caja y planos aditivos
+chicos; lo único que podría haber costado —una luz puntual más por vehículo— no se
+hizo, porque una luz puntual no es un objeto más, es un término más en CADA material
+de la escena. Siguen siendo dos.
+
+---
+
+### QUÉ QUEDÓ SIN RESOLVER
+
+1. **La costura del parabrisas.** Identificada (está en el lightmap) y no arreglada.
+   El camino que queda es rehornear mirando qué pasa en ese borde, o aceptar que es
+   un canto vivo y suavizarlo con multimuestreo, que hoy está apagado porque N8AO no
+   puede leer profundidad multimuestreada.
+2. **El bloque C1, las gotas horneadas.** Sin empezar.
+3. **Que los 19 suenen de verdad.** No se puede verificar con la prueba por lo del
+   gesto humano; hay que escucharlos a mano.
+4. **La radio modelada** sigue esperando tu `radio.glb`. El enchufe está puesto.
+
 ## Ronda 16 — la prueba del flujo, y lo que encontró
 
 `docs/07-sesion-larga.md`. Fase 1 primero, y la fase 1 empieza por poder medir.
