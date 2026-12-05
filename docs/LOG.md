@@ -1,5 +1,92 @@
 # LOG de la sesión larga
 
+## Ronda 16 — la prueba del flujo, y lo que encontró
+
+`docs/07-sesion-larga.md`. Fase 1 primero, y la fase 1 empieza por poder medir.
+
+### LA PRUEBA (punto 1.0)
+
+`?prueba=flujo` recorre, con eventos de puntero de verdad sobre el lienzo, el camino
+completo de cada disco: inclinarse sobre el apoyabrazos, abrirlo, sacar el disco,
+abrir la caja, agarrar el disco, llevarlo a la ranura, soltarlo, esperar el READING,
+pasar de tema, volver, subir y bajar el volumen, expulsar y guardar. Después cambia de
+disco con uno sonando y prueba los cuatro casos de error del documento. De cada paso
+anota si llegó al estado esperado, el cuadro más lento, cuántos cuadros pasaron de
+33 ms, cuántos shaders se compilaron, cuántas texturas se subieron, y los errores de
+consola. `?discos=2` recorre sólo los dos primeros, para iterar.
+
+**No es Playwright, y conviene decir por qué:** `npm install` quedó denegado en este
+entorno, por PowerShell y por bash. La prueba corre adentro de la página, en el mismo
+Chromium. Lo único que cambia es que los eventos los fabrica la página en vez del
+sistema operativo, y eso deja afuera sólo el tramo que no tiene bugs nuestros: la
+cadena de react-three-fiber —rayo, reparto, captura de puntero, manejadores— arranca
+en un evento del DOM y no pregunta de dónde vino.
+
+**Resultado, 19 de 19:** 274 pasos, **cero fallos**, cero errores de consola, 178 s.
+Ningún disco necesitó un segundo intento.
+
+### LOS TRES BUGS QUE ENCONTRÓ
+
+**1. El disco no entraba nunca** (el "se traga todo" del punto 1.1). Con el disco en la
+mano, el gesto para ponerlo es soltarlo sobre la ranura: un `pointerdown` y un
+`pointerup` sobre el equipo. Pero había un plano de fondo, detrás de la caja, que
+cerraba la vista con cualquier `pointerdown` — y al cerrarse, la limpieza del efecto
+cancela el arrastre y el disco vuelve a su caja. Apretar el botón para poner el disco
+era exactamente la forma de no ponerlo. La prueba lo dijo con un número: soltaba el
+disco a **0,034** de la ranura, bien adentro del radio de 0,17 que la escena acepta, y
+`loadedId` quedaba vacío.
+
+**2. Segundo y medio de pantalla congelada al agarrar el primer disco.** Los contadores
+dijeron cuál de las dos cosas era: **+13 programas de shader, +1 textura**. El
+precalentado no esperaba a la sonda de entorno, así que montaba el estado de "disco en
+la mano" con el mapa de la ciudad puesto y las variantes del set de producto no las
+compilaba nadie. Se compilaban las trece juntas la primera vez, justo en el cuadro en
+que la cámara arranca a moverse.
+
+**3. Abrir el apoyabrazos subía 25 texturas en un cuadro** (404 ms). Bajar una imagen y
+subirla a la placa son dos cosas distintas: `precargarArte` hacía la primera y la
+segunda pasaba sola, en el primer cuadro en que la tapa se ve. Ahora `subirArte` las
+fuerza con `initTexture` detrás del logo de carga.
+
+| | antes | después |
+|---|---|---|
+| primer disco a la mano | 1458 ms, +13 programas | 170 ms, 0 programas |
+| abrir el apoyabrazos | 404 ms, +25 texturas | 288 ms, +5 texturas |
+
+### LO QUE LA PRUEBA APRENDIÓ SOBRE SÍ MISMA
+
+Tres fallos de la prueba, no de la escena, y los tres valen porque se repiten:
+
+- **Hay que esperar a que la cámara llegue** antes de calcular dónde está algo en
+  pantalla, y la espera se cuenta en **cuadros**, no en milisegundos.
+- **Apuntar es un problema de punto fijo:** mover el mouse hacia una cosa gira la
+  cabeza, y al girar la cabeza la cosa se mueve en la pantalla. Hay que mover,
+  esperar, reproyectar y repetir hasta que el píxel no se mueva más.
+- **El raycaster de three no mira `visible`:** entra en los hijos de un grupo
+  escondido. El disco, una vez puesto, queda en un grupo invisible a 19 cm del ojo, y
+  su anillo fantasma tapaba el equipo entero. react-three-fiber los descarta después,
+  así que la escena estaba bien y la que veía mal era la prueba.
+
+### Y UNA CORRECCIÓN DE MÉTODO, GRANDE
+
+**El panel del navegador no estrangula el dibujado: lo estrangula cuando está
+ESCONDIDO.** Dos rondas enteras midiendo con "el panel va a un cuadro por segundo" y
+escribiéndolo en los comentarios. Con el panel a la vista (`show_pane`), la misma
+página corre a **115 cuadros por segundo** y todas las esperas por cuadro valen.
+Peor: con el panel escondido, el `ResizeObserver` de R3F no dispara nunca y el lienzo
+se queda en 300x150 sin contexto — la escena no arranca, y desde afuera se ve igual
+que una escena rota.
+
+### QUÉ QUEDA
+
+- El cuadro más lento del recorrido es de **302 ms** (72 cuadros de 17.852 por encima
+  de 33 ms, nunca más de dos o tres seguidos). El criterio del documento —ninguno por
+  encima de 33— todavía no se cumple.
+- Abrir el apoyabrazos la primera vez: 288 ms y +5 texturas.
+- "Arranca solo": +10 programas y +14 texturas, que es la tarjeta de reproducción
+  montándose por primera vez.
+
+
 ## Ronda 15 — el dpr medido de verdad, y tres capas que faltaban
 
 "Probá lo que quede mejor y avanzá en detallar más la escena, pero que siga siendo
