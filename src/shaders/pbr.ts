@@ -167,16 +167,40 @@ export function clonarPBR(m: THREE.MeshStandardMaterial) {
   c.onBeforeCompile = m.onBeforeCompile
   c.customProgramCacheKey = m.customProgramCacheKey
   MATERIALES_PBR.push(c)
+  darEntorno(c)
   return c
 }
 
+/**
+ * El ultimo entorno de cabina que se capturo, para los materiales que lleguen TARDE.
+ *
+ * El reparto era de una sola vez: la sonda termina en el cuadro 25 y le pone el
+ * entorno a todos los materiales que existan en ese momento. Un material creado
+ * despues —porque `useMaterials` se volvio a evaluar, o porque una textura termino de
+ * cargar y cambio las dependencias del memo— se quedaba sin entorno para siempre, y
+ * no avisa: simplemente sale oscuro.
+ *
+ * Y oscuro de verdad. Medido con la cabina sin entorno, contra la misma toma con el
+ * entorno puesto:
+ *
+ *     tablero   0.01699 -> 0.00199   -3.1 pasos
+ *     consola   0.05500 -> 0.00888   -2.6 pasos
+ *
+ * O sea que el entorno de cabina NO es un toque de reflejo: es de donde sale casi
+ * toda la luz del interior. Perderlo en silencio es perder la escena.
+ */
+let entornoCabina: THREE.Texture | null = null
+
+function darEntorno(m: THREE.MeshStandardMaterial) {
+  if (!entornoCabina || m.envMap === entornoCabina) return
+  m.envMap = entornoCabina
+  // el mapa de entorno cambia los defines del programa, así que hay que recompilar
+  m.needsUpdate = true
+}
+
 export function ponerEntornoCabina(env: THREE.Texture) {
-  for (const m of MATERIALES_PBR) {
-    if (m.envMap === env) continue
-    m.envMap = env
-    // el mapa de entorno cambia los defines del programa, así que hay que recompilar
-    m.needsUpdate = true
-  }
+  entornoCabina = env
+  for (const m of MATERIALES_PBR) darEntorno(m)
 }
 
 /* -------------------------------------------------------------------- GLSL */
@@ -370,6 +394,7 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
   // opciones y el parche no se aplica: la clave de caché no mira onBeforeCompile.
   mat.customProgramCacheKey = () => 'pbr-triplanar'
   MATERIALES_PBR.push(mat)
+  darEntorno(mat)
   return mat
 }
 
