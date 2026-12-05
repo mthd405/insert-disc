@@ -452,7 +452,7 @@ async function apuntarDisco(vueltas = 4): Promise<Punto | null> {
   let p = await esperarDiscoEnCaja(2500)
   for (let i = 0; i < vueltas && p; i++) {
     await mover(p.x, p.y)
-    await camaraQuieta(12)
+    await camaraQuieta()
     const q = discoEnCaja()
     if (!q) break
     if (Math.hypot(q.x - p.x, q.y - p.y) < 3) return q
@@ -496,33 +496,45 @@ async function esperarDiscoEnCaja(ms = 2500): Promise<Punto | null> {
  * estira la mano. La prueba tiene que hacer lo mismo, y ademas asi MIDE algo util —
  * cuanto tarda de verdad cada transicion — en vez de pelearse con ella.
  */
-async function camaraQuieta(cuadrosMax = 24) {
+/*
+  EL UMBRAL, y por que dejo de alcanzar la igualdad exacta.
+
+  Mientras la camara se movia con suavizado exponencial, el final era abrupto: unos
+  cuadros con cambios y despues la matriz identica. Con el resorte critico hay una
+  COLA: la pose sigue acomodandose por decimas de milimetro durante un segundo y medio
+  despues de haber llegado a donde se ve que llego. Pidiendo igualdad exacta, la espera
+  se comia el tope de cuadros y devolvia "no se asento" justo cuando la camara ya
+  estaba, en la practica, quieta.
+
+  Asi que se mide el MOVIMIENTO y se compara con algo que se pueda ver: un cuarto de
+  milimetro de camara y dos diezmilesimas de cuaternion, que a medio metro son menos
+  de un pixel.
+*/
+const QUIETA_POS = 0.00025
+const QUIETA_ROT = 0.0002
+
+async function camaraQuieta(cuadrosMax = 240) {
   if (!ctx) return false
   const c = ctx.camara
-  let anterior = c.matrixWorld.elements.join(',')
+  const p0 = c.position.clone()
+  const q0 = c.quaternion.clone()
   let quietos = 0
   for (let i = 0; i < cuadrosMax; i++) {
-    /*
-      SE CUENTAN CUADROS, NO MILISEGUNDOS, Y ESA ES LA PARTE QUE IMPORTA.
-
-      La primera version esperaba "tres lecturas iguales separadas 40 ms". En el panel
-      del navegador, que dibuja a uno o dos cuadros por segundo, dos lecturas separadas
-      40 ms caen casi siempre DENTRO DEL MISMO CUADRO: la matriz no cambio porque nadie
-      la movio todavia, no porque la camara haya llegado. Asi que daba por terminada
-      cualquier transicion a los 120 ms y despues apuntaba a donde el objeto no estaba.
-      Los cuatro fallos de "el boton no esta en pantalla" eran eso.
-
-      Contando cuadros la pregunta es la correcta: entre un dibujo y el siguiente, ¿se
-      movio? Y de paso vale igual a 1 cuadro por segundo que a 60.
-    */
     await cuadro()
-    const ahora = c.matrixWorld.elements.join(',')
-    quietos = ahora === anterior ? quietos + 1 : 0
-    anterior = ahora
+    const dp = c.position.distanceTo(p0)
+    const dq =
+      Math.abs(c.quaternion.x - q0.x) +
+      Math.abs(c.quaternion.y - q0.y) +
+      Math.abs(c.quaternion.z - q0.z) +
+      Math.abs(c.quaternion.w - q0.w)
+    p0.copy(c.position)
+    q0.copy(c.quaternion)
+    quietos = dp < QUIETA_POS && dq < QUIETA_ROT ? quietos + 1 : 0
     if (quietos >= 2) return true
   }
   return false
 }
+
 
 /**
  * APUNTAR A UN OBJETO, QUE ES UN PROBLEMA DE PUNTO FIJO.
@@ -552,12 +564,12 @@ async function apuntar(marca: string, id?: string, vueltas = 4): Promise<Punto |
       Math.min(r.width - 6, Math.max(6, q.x)),
       Math.min(r.height - 6, Math.max(6, q.y)),
     )
-    await camaraQuieta(18)
+    await camaraQuieta()
     p = blanco(marca, id)
   }
   for (let i = 0; i < vueltas && p; i++) {
     await mover(p.x, p.y)
-    await camaraQuieta(18)
+    await camaraQuieta()
     const q = blanco(marca, id)
     if (!q) break
     if (Math.hypot(q.x - p.x, q.y - p.y) < 3) return q
@@ -798,7 +810,7 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
   anota('doble clic: abre la caja', await hasta(() => S().caseOpen, 2500))
 
   // --- 5. agarrar el disco
-  await camaraQuieta(18)
+  await camaraQuieta()
   const dd = await apuntarDisco()
   if (!dd) {
     anota('ver el disco en la caja', false, 'no se encuentra')
@@ -812,7 +824,7 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
     anota('llevar el disco', false, 'nunca quedo en la mano')
     return
   }
-  await camaraQuieta(18)
+  await camaraQuieta()
   const tiro = await llevarALaRanura(dd)
   anota(
     'soltar en la ranura: entra',
@@ -1019,7 +1031,7 @@ async function cambiarSonando(pasos: Paso[]) {
   }
   await dobleClic(dd.x, dd.y)
   anota('agarrar el segundo', await hasta(() => S().discoEnMano, 1500))
-  await camaraQuieta(18)
+  await camaraQuieta()
   const tiro = await llevarALaRanura(dd)
   anota(
     'cambiar de disco sin expulsar',

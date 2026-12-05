@@ -205,7 +205,72 @@ export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7136, 0.5629)
 /** inclinación para que la caja quede perpendicular a la mirada en esa pose */
 export const INSPECT_TILT = -0.172
 
-const ease = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), 1.6)
+/**
+ * El mapeo del mouse a angulo, con los extremos BLANDOS.
+ *
+ * Era `|x|^1.6`, que sube suave desde el centro —eso estaba bien y se queda— pero
+ * llega al tope con pendiente 1,6: el ultimo tramo del recorrido del mouse sigue
+ * girando la cabeza a toda velocidad y de golpe no gira mas. Eso es un tope seco, y
+ * el punto 1.2.3 pide que no los haya.
+ *
+ * Multiplicarlo por un smoothstep del propio |x| hace que la pendiente llegue a cero
+ * justo en el borde: la cabeza se frena sola antes de llegar al limite, como se frena
+ * una cabeza de verdad, y el limite deja de ser una pared.
+ */
+const ease = (x: number) => {
+  const a = Math.min(1, Math.abs(x))
+  const suave = a * a * (3 - 2 * a) // smoothstep: derivada cero en 0 y en 1
+  return Math.sign(x) * Math.pow(a, 1.6) * (0.35 + 0.65 * (1 - Math.pow(1 - suave, 2)))
+}
+
+/**
+ * AMORTIGUACION CRITICA, que es lo que pide el punto 1.2.1: "resorte sin rebote,
+ * interrumpible: si cambiás de idea a mitad de camino, sale desde donde está".
+ *
+ * Lo que habia era suavizado exponencial (`lerp` hacia el objetivo con un factor por
+ * cuadro). No rebota y es interrumpible, asi que de lejos cumple. Lo que le falta es
+ * la VELOCIDAD: en un suavizado exponencial la velocidad es proporcional al error, de
+ * modo que en el instante en que el objetivo cambia, la velocidad cambia de golpe. Si
+ * uno va camino a la consola y a mitad de camino decide ir al equipo, la camara da un
+ * codazo: frena y arranca en otra direccion en el mismo cuadro.
+ *
+ * Un resorte criticamente amortiguado lleva la velocidad como estado, asi que el
+ * cambio de idea sale CURVO: la camara sigue con lo que traia y dobla. Es la
+ * diferencia entre cambiar de opinion y arrepentirse.
+ *
+ * La formula es la de Unity (`SmoothDamp`), que es la solucion analitica del resorte
+ * critico evaluada por cuadro: no rebota nunca, no depende del framerate y no se pasa
+ * del objetivo aunque el paso de tiempo sea grande.
+ */
+function amortiguar(
+  actual: THREE.Vector3,
+  objetivo: THREE.Vector3,
+  velocidad: THREE.Vector3,
+  suavizado: number,
+  dt: number,
+  tmpA: THREE.Vector3,
+  tmpB: THREE.Vector3,
+) {
+  const omega = 2 / Math.max(0.0001, suavizado)
+  const x = omega * dt
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+  // cambio = actual - objetivo
+  tmpA.copy(actual).sub(objetivo)
+  // temp = (velocidad + omega * cambio) * dt
+  tmpB.copy(velocidad).addScaledVector(tmpA, omega).multiplyScalar(dt)
+  // sin `clone()`: esto corre dos veces por cuadro y una basura por cuadro es,
+  // tarde o temprano, un cuadro lento con forma de recoleccion
+  velocidad.addScaledVector(tmpB, -omega).multiplyScalar(exp)
+  actual.copy(objetivo).add(tmpA.add(tmpB).multiplyScalar(exp))
+}
+
+/**
+ * Cuanto tarda una transicion. El documento pide de 0,8 a 1,2 s.
+ *
+ * `SmoothDamp` llega a menos del 1 % del error en algo mas del doble del suavizado,
+ * asi que 0,45 s deja la pose asentada en torno al segundo.
+ */
+const SUAVIZADO = 0.45
 
 export function DriverCamera() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
@@ -243,7 +308,13 @@ export function DriverCamera() {
             ? 'console'
             : (openDrawer ?? 'cabin')
 
-  // estado interpolado
+  // estado interpolado, con su velocidad: es lo que hace al resorte critico
+  const vel3 = useRef({
+    pos: new THREE.Vector3(),
+    look: new THREE.Vector3(),
+    a: new THREE.Vector3(),
+    b: new THREE.Vector3(),
+  })
   const cur = useRef({
     pos: POSES.cabin.pos.clone(),
     look: POSES.cabin.look.clone(),
@@ -291,12 +362,15 @@ export function DriverCamera() {
   useFrame((state, delta) => {
     const target = POSES[poseKey]
     const c = cur.current
-    // smoothing independiente del framerate
+    const v3 = vel3.current
+    // el cabeceo y el giro del mouse siguen con suavizado simple: ahi no hay cambios
+    // de objetivo bruscos, el objetivo es el mouse y el mouse ya se mueve suave
     const k = 1 - Math.pow(0.0015, delta)
     const kSlow = 1 - Math.pow(0.02, delta)
 
-    c.pos.lerp(target.pos, k * 0.55)
-    c.look.lerp(target.look, k * 0.55)
+    // la pose, con resorte critico. Ver `amortiguar`.
+    amortiguar(c.pos, target.pos, v3.pos, SUAVIZADO, delta, v3.a, v3.b)
+    amortiguar(c.look, target.look, v3.look, SUAVIZADO, delta, v3.a, v3.b)
     c.fov += (target.fov - c.fov) * k * 0.5
 
     // el mouse manda, pero recortado a los topes de esta pose
