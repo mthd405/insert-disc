@@ -73,6 +73,7 @@ function Film() {
  */
 function Contorno() {
   const size = useThree((s) => s.size)
+  const dpr = useThree((s) => s.viewport.dpr)
   const mask = useHoverMask()
   const effect = useMemo(() => new ContornoEffect(), [])
   const fuerza = useRef(0)
@@ -97,8 +98,8 @@ function Contorno() {
   }, [effect, mask])
 
   useEffect(() => {
-    effect.setMaskSize(Math.floor(size.width), Math.floor(size.height))
-  }, [effect, size.width, size.height])
+    effect.setMaskSize(Math.floor(size.width * dpr), Math.floor(size.height * dpr), dpr)
+  }, [effect, size.width, size.height, dpr])
 
   useFrame((_, dt) => {
     if ((effect as unknown as { congelar?: boolean }).congelar) {

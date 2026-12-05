@@ -34,9 +34,10 @@ import * as THREE from 'three'
 
 const fragmentShader = /* glsl */ `
 uniform sampler2D uMask;
-uniform vec2  uTexel;     // tamano de un pixel en UV
+uniform vec2  uTexel;     // tamano de un texel de la mascara, en UV
 uniform float uFuerza;    // el fundido de entrada y salida, de 0 a 1
 uniform float uAspecto;   // ancho / alto
+uniform float uDpr;       // pixeles de dibujo por pixel de CSS
 
 /*
   El borde sale del GRADIENTE de la mascara, no de su contorno.
@@ -50,7 +51,15 @@ uniform float uAspecto;   // ancho / alto
   detalle fino que una diagonal pueda encontrar y la cruz no.
 */
 float borde(vec2 uv, float centro){
-  vec2 d = uTexel * 1.3;
+  /*
+    El 1,3 esta en PIXELES DE CSS, no de buffer, asi que se multiplica por el dpr.
+
+    Sin eso el filo adelgaza cuando sube la resolucion: a dpr 2 un contorno de "1,3
+    px" mide 0,65 px de los que uno ve, y un trazo de medio pixel no se lee mas
+    nitido, se lee mas debil y titila al moverse. El grosor aparente de una marca de
+    interfaz tiene que ser el mismo en cualquier pantalla.
+  */
+  vec2 d = uTexel * 1.3 * uDpr;
   float s = 0.0;
   s = max(s, abs(centro - texture2D(uMask, uv + vec2( d.x, 0.0)).r));
   s = max(s, abs(centro - texture2D(uMask, uv + vec2(-d.x, 0.0)).r));
@@ -69,19 +78,36 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float filo = borde(uv, m);
 
   /*
-    El rayado, en coordenadas de pantalla.
+    EL RAYADO, Y ES ACA DONDE ESTABA EL ESCALONADO.
 
     La x se multiplica por el aspecto para que las lineas salgan a 45 grados de
-    verdad: sin eso, en una pantalla apaisada quedan tumbadas. El paso es 0,006 del
-    ancho, o sea unas doce lineas por cada diez centimetros de pantalla.
+    verdad: sin eso, en una pantalla apaisada quedan tumbadas. Eso no cambia.
 
-    El ancho de la linea se escribe en fraccion del paso y no en pixeles para que el
-    rayado no se cierre en una mancha gris cuando la pantalla es chica.
+    Lo que estaba mal era el antialias. El ancho de la linea se escribia en fraccion
+    del paso —0,17 a 0,05— y el paso medía unos nueve pixeles de buffer, asi que la
+    transicion del smoothstep caia dentro de UN pixel: el borde de cada diagonal se
+    resolvia a ojo de rasterizador y salia escalonado. Y como son cientos de lineas
+    juntas, el escalon no se ve como un canto sino como un moire: el rayado deja de
+    leerse a lineas y pasa a leerse a trama gris de baja resolucion. Eso es lo que
+    Santi ve mal, y no mejora subiendo la resolucion, porque el problema escala con
+    ella.
+
+    La solucion es la de siempre para un patron procedural: medir CUANTO AVANZA el
+    patron en un pixel —eso es fwidth— y suavizar exactamente esa distancia. Asi la
+    linea tiene el mismo canto a cualquier dpr y en cualquier pantalla, y no hay
+    frecuencia que se pueda meter entre dos pixeles.
+
+    De paso el paso se abre de 0,006 a 0,0105 del ancho (de 8,6 a 15 px de CSS). A
+    nueve pixeles las lineas estaban tan juntas que se tocaban, que es la otra mitad
+    de por que se leian como trama y no como rayado.
   */
-  float paso = 0.006;
-  float t = fract((uv.x * uAspecto + uv.y) / paso);
-  float borde_linea = min(t, 1.0 - t);
-  float lineas = smoothstep(0.17, 0.05, borde_linea);
+  float paso = 0.0105;
+  float u = (uv.x * uAspecto + uv.y) / paso;
+  // 0 en el centro de la linea, 0.5 en el medio del hueco
+  float t = abs(fract(u) - 0.5);
+  float w = fwidth(u) * 0.6;
+  // 1,6 px de CSS de ancho sobre un paso de 15: 0,053 de media anchura
+  float lineas = 1.0 - smoothstep(0.053 - w, 0.053 + w, t);
 
   // el blanco calido de la cabina, no blanco puro
   vec3 tinte = vec3(1.0, 0.93, 0.84);
@@ -100,6 +126,7 @@ export class ContornoEffect extends Effect {
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 320, 1 / 180))],
         ['uFuerza', new THREE.Uniform(0)],
         ['uAspecto', new THREE.Uniform(16 / 9)],
+        ['uDpr', new THREE.Uniform(1)],
       ]),
     })
   }
@@ -112,9 +139,18 @@ export class ContornoEffect extends Effect {
     this.uniforms.get('uFuerza')!.value = v
   }
 
-  /** el tamaño del render target de la máscara, que es un cuarto del de pantalla */
-  setMaskSize(w: number, h: number) {
+  /**
+   * El tamaño del render target de la máscara, EN PÍXELES DE DIBUJO.
+   *
+   * No en píxeles de CSS, que es como venía: la máscara se compara contra el buffer
+   * del compositor, que va a `dpr` veces la medida de CSS. Con el número de CSS, a
+   * dpr 2 la máscara tenía la mitad de la resolución del cuadro —un cuarto de los
+   * píxeles— y el contorno salía de un gradiente muestreado a esa grilla gruesa. Por
+   * eso el contorno se veía pixelado mientras el resto de la escena no.
+   */
+  setMaskSize(w: number, h: number, dpr = 1) {
     ;(this.uniforms.get('uTexel')!.value as THREE.Vector2).set(1 / Math.max(1, w), 1 / Math.max(1, h))
     this.uniforms.get('uAspecto')!.value = w / Math.max(1, h)
+    this.uniforms.get('uDpr')!.value = dpr
   }
 }

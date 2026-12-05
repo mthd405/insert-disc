@@ -81,6 +81,7 @@ void main(){
 
 export function useHoverMask() {
   const size = useThree((s) => s.size)
+  const dpr = useThree((s) => s.viewport.dpr)
 
   const { rt, mat } = useMemo(() => {
     const rt = new THREE.WebGLRenderTarget(2, 2, {
@@ -116,21 +117,31 @@ export function useHoverMask() {
   }, [])
 
   /*
-    RESOLUCION COMPLETA, no un cuarto.
+    RESOLUCION COMPLETA, Y COMPLETA ES LA DEL BUFFER, NO LA DE CSS.
 
-    Estuvo a un cuarto con el argumento de que la mascara no se ve y de ella solo sale
-    un borde de un pixel. El argumento es falso y se nota: el borde se saca del
-    gradiente de la mascara, asi que su ancho y su nitidez son los de la mascara, no
-    los de la pantalla. A un cuarto, un contorno de "1,3 px" media en realidad cinco
-    pixeles de pantalla y tenia el escalon de la grilla gruesa. Por eso el contorno se
-    veia pixelado mientras todo lo demas no.
+    Esto estuvo mal dos veces, y la segunda es mas interesante que la primera.
+
+    La primera: el target estaba a un cuarto, con el argumento de que la mascara no se
+    ve y de ella solo sale un borde de un pixel. El argumento es falso y se nota, porque
+    el borde se saca del GRADIENTE de la mascara: su ancho y su nitidez son los de la
+    mascara, no los de la pantalla.
+
+    La segunda: se subio a `size`, que en R3F son PIXELES DE CSS. El compositor dibuja
+    a `size * dpr`. Mientras el dpr efectivo era 1,25 la diferencia se disimulaba; en
+    cuanto el presupuesto de pixeles lo llevo a 2, la mascara quedo con LA MITAD de la
+    resolucion lineal del cuadro —un cuarto de los pixeles— y el escalonado volvio,
+    peor que antes. Arreglar el dpr de la escena empeoro el contorno, que es el tipo de
+    cosa que solo se encuentra mirando.
 
     Cuesta un render de UN objeto, sin texturas, con un shader de dos lineas. Es de lo
     mas barato que hace esta escena, y cuando no hay nada señalado ni siquiera se hace.
   */
   useMemo(() => {
-    rt.setSize(Math.max(2, Math.floor(size.width)), Math.max(2, Math.floor(size.height)))
-  }, [rt, size.width, size.height])
+    rt.setSize(
+      Math.max(2, Math.floor(size.width * dpr)),
+      Math.max(2, Math.floor(size.height * dpr)),
+    )
+  }, [rt, size.width, size.height, dpr])
 
   /*
     El render target a mano en desarrollo. No es para ver la mascara: es para poder
