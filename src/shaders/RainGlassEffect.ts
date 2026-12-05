@@ -886,7 +886,18 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     como agua, se lee como mugre pegada al vidrio.
   */
   float rim = d.z * (1.0 - d.z) * 4.0 * uIntensity;
-  col += rim * 0.105 * vec3(0.82, 0.9, 1.0);
+  /*
+    El filo tambien toma algo de lo que tiene detras, aunque menos que el especular.
+
+    Con el azulejo hay el doble de gotas que con las capas de antes, y un filo de
+    brillo fijo sobre cada una dejaba el vidrio de abajo —detras del cual no hay
+    nada encendido— salpicado parejo de anillos grises. En la referencia de nitidez
+    las gotas sobre lo oscuro casi no se ven y las que tienen un cartel detras se
+    encienden. Queda un piso del 40 % para que la gota sobre negro siga existiendo,
+    que era el motivo del filo.
+  */
+  float filo = clamp(0.4 + behind * 7.0, 0.0, 1.0);
+  col += rim * 0.105 * filo * vec3(0.82, 0.9, 1.0);
 
   // el agua tira a frío y come un poco de saturación
   col = mix(col, col * vec3(0.93, 0.97, 1.06), 0.3);
