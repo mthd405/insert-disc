@@ -51,6 +51,7 @@ uniform sampler2D uMask;
 uniform float uScatter;
 uniform vec2  uGlassSize;
 uniform vec3  uWipe;   // x: periodo, y: duracion de la pasada, z: cuanto tarda en volver a mojarse
+uniform float uMugre;  // cuanta mugre tiene el vidrio por dentro
 
 float hash11(float p){
   p = fract(p * 0.1031);
@@ -341,6 +342,70 @@ vec3 haze(vec2 uv, float radius){
   return c / 14.0;
 }
 
+/*
+  LA MUGRE DEL VIDRIO, QUE ES POR DENTRO.
+
+  Lo que falta para que el parabrisas se lea como un parabrisas y no como una lamina
+  de agua perfecta: por fuera hay lluvia y por DENTRO hay veinte anios de dedos, humo
+  y trapo. De dia no se ve. De noche, con un farol de sodio del otro lado, es lo
+  primero que se ve, porque la mugre no tapa: DISPERSA. Cada mancha convierte la luz
+  que la atraviesa en un velo.
+
+  Por eso no se dibuja como una capa gris encima —eso seria niebla— sino sumando mas
+  de la imagen YA desenfocada que el efecto calcula igual para la dispersion del agua.
+  Sale gratis en muestras: donde hay mugre, el fondo se derrama mas. Y se apaga sola
+  donde no hay nada brillante detras, que es exactamente lo que hace un vidrio sucio.
+
+  Esta pegada al vidrio (va en p, la coordenada de superficie en metros) asi que NO se
+  mueve con la cabeza. Es la misma razon por la que las gotas tambien van ahi: algo
+  que se desliza con la mirada el cerebro lo lee al instante como suciedad en el
+  lente de una camara, que es lo unico en el mundo que se comporta asi.
+*/
+float ruidoVal(vec2 x){
+  vec2 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float e = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+}
+
+float mugre(vec2 p, vec2 tam, float vert){
+  /*
+    ARCOS DE TRAPO, NO MANCHONES. Dos versiones anteriores salieron mal por el mismo
+    motivo y vale anotarlo: las dos eran ruido, y el ruido —una octava, dos, sumadas o
+    multiplicadas— da MANCHAS REDONDAS. Medido sobre el mapa, la segunda version
+    cubria el 30 % del vidrio con blobs saturados: eso no es un vidrio sucio, es un
+    camuflaje. La mugre de un parabrisas por dentro no tiene esa forma.
+
+    La tiene porque alguien le paso un trapo. Y un trapo deja ARCOS: bandas
+    concentricas alrededor del hombro del que limpio, que es un punto bastante abajo y
+    a la derecha del vidrio. Esas bandas son lo unico que se ve de noche cuando un
+    farol pega del otro lado, y es lo que el ojo reconoce al instante.
+
+    Asi que el mapa es un seno del radio —una banda cada cinco centimetros—, con la
+    fase corrida por un ruido lento para que no sea un dibujo de compas, apagado a
+    pedazos porque el trapo no apreta parejo, y con una pelicula fina de polvo encima
+    que le saca lo prolijo.
+  */
+  vec2 centro = mix(vec2(tam.x * 0.36, -tam.y * 2.4), vec2(-tam.x * 0.45, tam.y * 0.4), vert);
+  float rad = length(p - centro);
+  float arcos = sin(rad * 118.0 + ruidoVal(p * 3.2) * 9.0) * 0.5 + 0.5;
+  // el trapo aprieta de a ratos: la mitad de los arcos no queda marcada
+  float fuerza = smoothstep(0.25, 0.85, ruidoVal(p * 4.6));
+  float polvo = ruidoVal(p * 58.0);
+  float m = arcos * fuerza * 0.82 + polvo * 0.18;
+  // el trapo tampoco llega a los bordes ni a las esquinas, asi que ahi se acumula
+  vec2 q = abs(p / max(tam, vec2(1e-3)) - 0.5) * 2.0;
+  float borde = smoothstep(0.45, 1.1, max(q.x, q.y));
+  /*
+    Y el rango se cierra a mano. La mugre es, por definicion, lo que NO se nota: tiene
+    que sumar entre un cuarto y la mitad de lo que ya dispersa el agua, nunca el doble.
+  */
+  return clamp(m * (0.26 + borde * 0.30), 0.0, 1.0);
+}
+
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor){
   /*
     Dos condiciones, no una. Hay gotas si:
@@ -604,6 +669,65 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   col += disperso * uScatter * (0.45 + agua * 0.55);
 
   /*
+    Y la mugre de adentro, que dispersa sin que haga falta que llueva.
+
+    Va con un tinte apenas mas frio y mas plano que el del agua: el agua dispersa
+    hacia el calido porque el camino optico es largo, y una pelicula de polvo y grasa
+    no hace eso, difunde casi parejo. Si usa el mismo tinte, las dos capas se vuelven
+    una sola y se pierde la unica senial que dice que hay DOS superficies.
+
+    No se multiplica por agua: la escobilla limpia el agua de afuera, no los dedos de
+    adentro. Que el surco limpio del limpiaparabrisas siga teniendo mugre es
+    justamente lo que cuenta que la mugre esta del otro lado del vidrio.
+  */
+  /*
+    DONDE NO HAY LUZ DETRAS, NI SE CALCULA.
+
+    La mugre se ve porque dispersa lo que la atraviesa: sin nada brillante del otro
+    lado no aporta un solo valor, y en esta escena eso es la mayor parte del vidrio
+    —la calle de noche es casi toda negra—. Asi que el mapa se evalua solo donde el
+    fondo ya desenfocado da algo. No es una aproximacion: es la misma cuenta,
+    salteando los pixeles cuyo resultado seria cero.
+
+    Y el uniforme en cero lo apaga del todo, que es distinto de multiplicar por cero:
+    multiplicando igual se pagan las tres octavas de ruido. Sirve para medirlo (es la
+    unica forma de aislar su costo) y para una maquina flaca, con ?mugre=0.
+
+    Medido a dpr 2, 2880x1640, cuartil inferior de las muestras de GPU:
+    con mugre 34,0 y 36,6 ms; sin mugre 31,2. O sea unos 3 ms sobre 34, un 9 %,
+    antes de este salteo.
+  */
+  float brilloDetras = dot(disperso, vec3(0.3333));
+  float sucio = (uMugre > 0.0 && brilloDetras > 0.004) ? mugre(p, uGlassSize, vert) : 0.0;
+  /*
+    SALIDA DE MEDICION, igual que la de las gotas: con MEDIR_MUGRE la pantalla muestra
+    el mapa de mugre y nada mas. Se enciende con ?mugre=ver.
+
+    No es un capricho: la mugre es por definicion lo que NO se nota, asi que mirando
+    la imagen terminada es imposible saber si el mapa tiene la escala y la forma que
+    uno cree. La primera version se veia bien en la escena y el mapa eran manchones
+    de treinta centimetros saturados en blanco, que es una nube, no un vidrio sucio.
+  */
+  #ifdef MEDIR_MUGRE
+    // el mapa ENTERO, salteando el filtro de brillo: la pregunta aca es que forma
+    // tiene la mugre, no cuanta se llega a ver en esta toma
+    outputColor = vec4(vec3(mugre(p, uGlassSize, vert) * 3.0), 1.0);
+    return;
+  #endif
+  /*
+    Y lo mismo con el valor en negativo, que es el mismo mapa pero SIN recargar: la
+    define hay que elegirla al arrancar y el mapa hay que mirarlo justo al lado de la
+    imagen terminada, porque la pregunta siempre es "cuanto de esto se ve". Con
+    "window.__lluvia.mugre = -1" desde la consola se va y se vuelve.
+  */
+  if (uMugre < 0.0) {
+    outputColor = vec4(vec3(sucio * 3.0), 1.0);
+    return;
+  }
+  sucio *= uMugre;
+  col += disperso * sucio * vec3(0.86, 0.9, 1.0) * 0.55;
+
+  /*
     El brillo de la gota NO es libre: lo toma de lo que tiene detrás.
 
     Con un especular de valor fijo, las gotas sobre una pared oscura se encienden
@@ -645,18 +769,23 @@ export interface RainGlassOptions {
   blur?: number
   /** cuanta luz dispersa la pelicula de agua hacia el observador */
   scatter?: number
+  /** cuanta mugre tiene el vidrio POR DENTRO: dispersa aunque no llueva */
+  mugre?: number
 }
 
 export class RainGlassEffect extends Effect {
-  constructor({ intensity = 1, blur = 1, scatter = 0.55 }: RainGlassOptions = {}) {
+  constructor({ intensity = 1, blur = 1, scatter = 0.55, mugre = 1 }: RainGlassOptions = {}) {
     super('RainGlassEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
-      defines:
-        typeof window !== 'undefined' &&
-        new URLSearchParams(location.search).has('gotas')
-          ? new Map([['MEDIR_GOTAS', '1']])
-          : undefined,
+      defines: (() => {
+        if (typeof window === 'undefined') return undefined
+        const q = new URLSearchParams(location.search)
+        const d = new Map<string, string>()
+        if (q.has('gotas')) d.set('MEDIR_GOTAS', '1')
+        if (q.get('mugre') === 'ver') d.set('MEDIR_MUGRE', '1')
+        return d.size ? d : undefined
+      })(),
       uniforms: new Map<string, THREE.Uniform>([
         ['uTime', new THREE.Uniform(0)],
         ['uNear', new THREE.Uniform(0.05)],
@@ -667,6 +796,7 @@ export class RainGlassEffect extends Effect {
         ['uTexel', new THREE.Uniform(new THREE.Vector2(1 / 1280, 1 / 720))],
         ['uMask', new THREE.Uniform(null)],
         ['uScatter', new THREE.Uniform(scatter)],
+        ['uMugre', new THREE.Uniform(mugre)],
         ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.41, 0.215))],
 
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
@@ -700,6 +830,10 @@ export class RainGlassEffect extends Effect {
 
   set scatter(v: number) {
     this.uniforms.get('uScatter')!.value = v
+  }
+
+  set mugre(v: number) {
+    this.uniforms.get('uMugre')!.value = v
   }
 
   /** periodo del ciclo, duracion de la pasada y cuanto tarda en volver a mojarse */

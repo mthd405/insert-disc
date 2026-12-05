@@ -118,13 +118,26 @@ function Contorno() {
   return <primitive object={effect} dispose={null} />
 }
 
+/**
+ * Cuanta mugre tiene el vidrio por dentro. Se compara con `?mugre=0`.
+ *
+ * 0,5 porque es un auto de veinte anios con el que nadie tuvo cuidado, pero la mugre
+ * NO puede competir con el agua: lo que se ve tiene que ser lluvia y, abajo de la
+ * lluvia, un vidrio que nunca se limpio del lado de adentro.
+ */
+const MUGRE = (() => {
+  const v = num('mugre', 1)
+  // ?mugre=ver enciende la salida de medicion y no es un numero
+  return Number.isFinite(v) ? v : 1
+})()
+
 function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: number; scatter: number }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const mask = useRainMask()
 
   const effect = useMemo(() => {
-    const e = new RainGlassEffect({ intensity, blur })
+    const e = new RainGlassEffect({ intensity, blur, mugre: MUGRE })
     // a mano desde la consola: es lo que permite encender la salida de medicion de
     // gotas y mover sus numeros sin recargar. Ver el bloque C de docs/05.
     if (import.meta.env.DEV && typeof window !== 'undefined') {
