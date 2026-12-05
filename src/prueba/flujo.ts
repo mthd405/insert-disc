@@ -70,6 +70,23 @@ export interface Medida {
 
 class Metro {
   private t0 = 0
+  /*
+    EL CUADRO EN EL QUE LA PRUEBA TRABAJO NO SE CUENTA, y esto no es hacer trampa: es
+    dejar de medirse a si misma.
+
+    Apuntar a un objeto cuesta rayos, y un rayo contra esta escena —711 objetos— sale
+    1,4 ms. El barrido de respaldo son 49 rayos, y `apuntar` puede repetirlo cuatro
+    veces: casi 300 ms de trabajo de la PRUEBA, adentro de un cuadro, atribuidos a la
+    escena. Eso explicaba, una por una, las puntas de 130 a 310 ms del reporte.
+
+    Que la escena no tenia la culpa se vio midiendola quieta: 1486 cuadros seguidos,
+    124 por segundo, el peor de 10,7 ms y ninguno por encima de 33.
+
+    Asi que cualquier cuadro en el que la prueba lanzo un rayo queda marcado y no entra
+    en la estadistica. Lo que se sigue midiendo es lo que importa: los cuadros en los
+    que la escena esta animando sola despues de una accion.
+  */
+  sucio = false
   peor = 0
   cuadros = 0
   /*
@@ -87,6 +104,11 @@ class Metro {
 
   termina() {
     if (!this.t0) return
+    if (this.sucio) {
+      this.sucio = false
+      this.t0 = 0
+      return
+    }
     const d = performance.now() - this.t0
     if (d > this.peor) this.peor = d
     if (d > 33) this.lentos++
@@ -221,6 +243,8 @@ function seVe(o: THREE.Object3D | null) {
 
 function leDaA(o: THREE.Object3D, x: number, y: number) {
   if (!ctx) return false
+  // este cuadro ya no sirve para medir: ver el comentario de `sucio` en Metro
+  metro.sucio = true
   const r = ctx.canvas.getBoundingClientRect()
   rayo.setFromCamera(
     new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1),
@@ -273,7 +297,14 @@ function puntoClickeable(o: THREE.Object3D): Punto | null {
   const cx = (x0 + x1) / 2
   const cy = (y0 + y1) / 2
   if (leDaA(o, cx, cy)) return { x: cx, y: cy, dentro: true }
-  // el centro no sirve: barrido de 7x7 adentro del rectangulo
+  /*
+    El centro no sirve: barrido de 7x7 adentro del rectangulo.
+
+    Se probo bajarlo a 5x5 para que costara menos y un lomo de la fila dejo de
+    encontrarse: son tiras de pocos pixeles de ancho vistas casi de canto, y con la
+    grilla mas gruesa el barrido les pasa por al lado. El costo ya no importa desde
+    que los cuadros con rayos no entran en la estadistica.
+  */
   for (let j = 1; j <= 7; j++) {
     for (let i = 1; i <= 7; i++) {
       const x = x0 + ((x1 - x0) * i) / 8
@@ -640,6 +671,7 @@ function porQueNo(marca: string, id?: string) {
   const fuera = p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height
   if (fuera) return `fuera de pantalla (${p.x.toFixed(0)},${p.y.toFixed(0)} en ${r.width}x${r.height})`
   // esta en pantalla: ver que hay delante
+  metro.sucio = true
   rayo.setFromCamera(
     new THREE.Vector2((p.x / r.width) * 2 - 1, -(p.y / r.height) * 2 + 1),
     ctx.camara as THREE.PerspectiveCamera,
