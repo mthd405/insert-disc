@@ -1,5 +1,107 @@
 # LOG de la sesión larga
 
+## Ronda 15 — el dpr medido de verdad, y tres capas que faltaban
+
+"Probá lo que quede mejor y avanzá en detallar más la escena, pero que siga siendo
+optimizada hacia web."
+
+### LO PRIMERO: SE PUEDE MEDIR, Y YO DECÍA QUE NO
+
+Dos rondas seguidas dejé el `dpr` sin decidir con la excusa de que el panel del
+navegador dibuja a medio cuadro por segundo y "cualquier número de rendimiento sería
+inventado". Era una excusa. **El tiempo de GPU no se mide con el reloj de la página**:
+se mide con una consulta de tiempo de WebGL2 (`EXT_disjoint_timer_query_webgl2`), que
+le pregunta a la placa cuánto tardó en ejecutar los comandos de ese cuadro. Que rAF
+vaya lento no le afecta en nada.
+
+Dos detalles del método, porque me costaron:
+
+- En WebGL2 el `beginQuery`/`endQuery` son del CONTEXTO, no de la extensión; la
+  extensión sólo aporta la constante `TIME_ELAPSED_EXT`. Con `ext.beginQuery` tira
+  "is not a function" y el medidor devuelve cero muestras sin decir por qué.
+- Hay que quedarse con el **cuartil inferior** de las muestras, no con la mediana: la
+  consulta abarca de un cuadro al siguiente, así que cuando el panel se queda quieto
+  mide la pausa y devuelve novecientos milisegundos.
+
+Barrido, ventana de 1440x820:
+
+| dpr | píxeles | ms de GPU |
+|---|---|---|
+| 0,5 | 720x410 | 15,0 |
+| 1,0 | 1440x820 | 21,1 |
+| 1,25 | 1800x1025 | 19,8 |
+| 1,5 | 2160x1230 | 23,2 |
+| 1,75 | 2520x1435 | 23,1 |
+| 2,0 | 2880x1640 | 26,8 |
+
+Hay un **piso de unos 15 ms** que no depende de la resolución —las llamadas de dibujo,
+el blanco de 256 del reflejo del asfalto, los cambios de estado— y encima unos **2,5 ms
+por megapíxel**. Pasar de 1,5 a 2 cuesta 3,5 ms, un 15 %, no el doble que parecía.
+
+**Así que el dpr dejó de ser un número y pasó a ser un presupuesto de píxeles.** Fijar
+un dpr suelto está mal en los dos extremos: en una ventana chica deja calidad sin usar,
+y en una pantalla de 1440 a pantalla completa un dpr de 2 son 14,7 megapíxeles, unos
+37 ms sólo de relleno. Lo que se fija es cuántos píxeles se dibujan en total:
+
+    dpr = raíz( 5.000.000 / (ancho * alto) ), recortado a [1,25 ; 2]
+
+Una ventana de 1440x820 se dibuja a 2, una de 1920x1080 a 1,55, una de 2560x1440 cae
+al piso de 1,25. Se recalcula al cambiar el tamaño, redondeado a un cuarto.
+
+### LAS TRES CAPAS QUE FALTABAN
+
+**El parabrisas ahora está sucio por dentro.** Por fuera hay lluvia y por dentro hay
+veinte años de dedos, humo y trapo. De día no se ve; de noche, con un farol de sodio
+del otro lado, es lo primero que se ve, porque la mugre no tapa: **dispersa**. Se dibuja
+sumando más de la imagen ya desenfocada que el efecto calcula igual para el agua, así
+que no cuesta ni una toma más.
+
+La forma costó tres intentos y los dos primeros fallaron por el mismo motivo: eran
+ruido, y el ruido —una octava, dos, sumadas o multiplicadas— da **manchas redondas**.
+Medido sobre el mapa, la segunda versión cubría el 30 % del vidrio con blobs saturados
+en blanco: eso no es un vidrio sucio, es un camuflaje. La mugre de adentro tiene la
+forma que le dejó el trapo, y un trapo deja **arcos**: bandas concéntricas alrededor del
+hombro del que limpió. El mapa es un seno del radio con la fase corrida por un ruido
+lento, apagado a pedazos, con polvo fino encima. Media 0,106, máximo 0,332, y sobre el
+cartel del hotel —lo único estático y brillante del cuadro— un 9 % más de luz.
+
+Hay salida de medición (`?mugre=ver`) porque la mugre es por definición lo que no se
+nota: mirando la imagen terminada es imposible saber si el mapa tiene la forma que uno
+cree. Las dos versiones malas se veían bien en la escena.
+
+**El parabrisas reflejaba la calle y tenía que reflejar la cabina.** No era un
+descuido: `scene.environment` es el cubo de la ciudad y three se lo da por defecto a
+todo material que no traiga el suyo. Para la chapa de afuera está bien; para el vidrio,
+visto siempre desde adentro, está al revés. Y ese reflejo es la razón por la que uno
+siempre sabe que está adentro de un auto: la calle se ve **a través** del vidrio y la
+cabina **encima**, y las dos capas juntas son lo que dice que hay un vidrio. Con el cubo
+de la ciudad, el reflejo y lo que se ve a través son la misma cosa y el vidrio
+desaparece. Medido: 22,02 contra 23,92 en la banda del parabrisas.
+
+**El entorno de cabina ya no se pierde** (venía de la ronda anterior, se cerró acá):
+`pedirEntornoCabina` anota cualquier material ajeno a `materialPBR` y se lo da en
+cuanto exista, o en el acto si ya existe.
+
+### EL COSTO DE LO AGREGADO, MEDIDO Y DESPUÉS SACADO
+
+Las tres octavas de ruido de la mugre daban unos 3 ms sobre 34 a 2880x1640, un 9 %.
+Pero **la mugre sólo se ve donde hay luz detrás**, y en esta escena eso es una minoría
+del vidrio: salteando los píxeles cuyo resultado sería cero, la diferencia entre
+encendida y apagada se pierde en el ruido de la medición. No es una aproximación, es la
+misma cuenta sin los ceros. Y `?mugre=0` la apaga de verdad, sin evaluar el mapa.
+
+### QUÉ NO ANDA, O NO LO CERRÉ
+
+**Sigue la costura horizontal de un píxel** cerca del borde de arriba del parabrisas,
+que es el canto del vidrio aliaseado. A dpr 2 se nota menos.
+
+**Las vidrieras de enfrente siguen siendo rectángulos planos**, aunque tienen montantes
+y estanterías. Con el término rasante de la ronda pasada ya no se reflejan como una
+hoja en la puerta.
+
+**El bloque C1 de `docs/05-correcciones.md`** sigue sin hacerse.
+
+
 ## Ronda 14 — la periferia, y por qué no tenía nada
 
 "Seguí puliendo la escena." Lo que había para pulir resultó ser un bug viejo y
