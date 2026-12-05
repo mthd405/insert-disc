@@ -2,10 +2,11 @@ import { RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { albumById } from '../data/albums'
+import { albumById, type Album } from '../data/albums'
 import { useStore } from '../state/store'
 import { marcarSenalado } from '../scene/HoverMask'
 import { RadioModelada, useRadioDisponible } from './RadioModelo'
+import { Disco } from './Disco'
 
 /**
  * El equipo de CD. Un frente DIN de 178 x 50 mm metido en el hueco del tablero:
@@ -324,6 +325,117 @@ export const RANURA = new THREE.Vector3(
   UNIT_Z + 0.0146,
 )
 
+/**
+ * EL DISCO QUE ENTRA Y SALE POR LA RANURA. Punto 1.1 de docs/07-sesion-larga.md:
+ * "se desliza adentro y desaparece detrás del frente de la radio (recortado por la
+ * ranura, no se esfuma ni se encoge)".
+ *
+ * Lo que habia era un rectangulo gris que aparecia un segundo y se apagaba. Esto es el
+ * disco de verdad, con su etiqueta, entrando.
+ *
+ * ---------------------------------------------------------------------------
+ * COMO ENTRA UN CD EN UN EQUIPO DE RANURA, que es lo que fija toda la geometria
+ *
+ * El disco entra ACOSTADO. La ranura es una rendija horizontal de cuatro milimetros
+ * en un frente vertical, y lo que pasa por ahi es el CANTO del disco: el disco queda
+ * en un plano horizontal y se desliza hacia adentro del tablero. Por eso, mientras
+ * entra, se ve la mitad de adelante asomando y la de atras ya no: el frente del equipo
+ * tapa lo que ya paso.
+ *
+ * Dicho asi parece obvio y no lo es: la primera version lo puso parado, paralelo al
+ * frente, y asi no hay "medio adentro" posible —un disco paralelo al frente esta
+ * entero de un lado o entero del otro— y el recorte no puede contar nada.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE RECORTE Y NO OCLUSION
+ *
+ * Lo natural seria dejar que el frente lo tape. No se puede: un CD mide doce
+ * centimetros y el frente del equipo cinco y medio de alto, asi que no hay nada
+ * detras que pueda taparlo. El plano de recorte hace exactamente lo que haria la
+ * chapa del equipo si existiera.
+ */
+const Z_RANURA = 0.0146
+/*
+  Cuanto asoma el disco al expulsar, en la misma escala que `fuera` (0 adentro, 1
+  afuera del todo). Da 38 mm de disco afuera, que es lo que saca un equipo de verdad:
+  lo suficiente para agarrarlo con dos dedos y no tanto como para que el disco se
+  coma la botonera del frente. La primera version sacaba la mitad del disco —60 mm—
+  y tapaba el equipo entero.
+*/
+const EXPULSADO = 0.356
+const PLANO_FRENTE = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(UNIT_Z + Z_RANURA))
+const PLANOS = [PLANO_FRENTE]
+
+function DiscoRanura({
+  album,
+  fuera,
+  onAgarrar,
+  onHover,
+}: {
+  album: Album | null
+  fuera: number
+  onAgarrar: () => void
+  onHover: (h: string | null) => void
+}) {
+  const g = useRef<THREE.Group>(null)
+  const t = useRef(0)
+  useFrame((_, dt) => {
+    // el mismo suavizado del resto de la escena: llega decidido y se asienta
+    t.current += (fuera - t.current) * (1 - Math.pow(0.004, dt))
+    if (g.current) {
+      // de 7 cm adentro a 6,5 cm afuera, medido desde la boca de la ranura
+      g.current.position.z = Z_RANURA - 0.07 + t.current * 0.135
+      g.current.visible = t.current > 0.002
+    }
+  })
+  if (!album) return null
+  return (
+    /*
+      Acostado (un cuarto de vuelta sobre X) y sin el estiramiento del grupo: el equipo
+      va con `scale={[K, K, 1]}` y el disco tiene que medir lo que mide.
+    */
+    <group
+      ref={g}
+      position={[-0.028, -0.015 + 0.0008, Z_RANURA]}
+      rotation={[Math.PI / 2, 0, 0]}
+      scale={[1 / K, 1, 1]}
+      /*
+        Punto 1.1.4: "Expulsar: el disco sale a medias por la ranura. Clic en el disco:
+        lo agarrás". Solo responde cuando de verdad asoma — un disco que ya entro no
+        es un blanco, y dejarlo clickeable seria poner un boton invisible sobre el
+        tablero.
+      */
+      onClick={
+        fuera > 0.3
+          ? (e) => {
+              e.stopPropagation()
+              onAgarrar()
+            }
+          : undefined
+      }
+      onPointerOver={
+        fuera > 0.3
+          ? (e) => {
+              e.stopPropagation()
+              onHover('Take the disc')
+              marcarSenalado(e.eventObject)
+            }
+          : undefined
+      }
+      onPointerOut={
+        fuera > 0.3
+          ? () => {
+              onHover(null)
+              marcarSenalado(null)
+            }
+          : undefined
+      }
+    >
+      <Disco album={album} visible clip={PLANOS} />
+    </group>
+  )
+}
+
 export function HeadUnit() {
   const lcd = useLcdTexture()
 
@@ -392,13 +504,38 @@ export function HeadUnit() {
     if (knob.current) knob.current.rotation.z = -volume * Math.PI * 1.4 + Math.PI * 0.7
   })
 
-  // el disco asoma de la ranura un momento cuando entra
-  const [inserting, setInserting] = useState(0)
+  /*
+    EL DISCO EN LA RANURA: cuanto asoma, de 0 (adentro del todo) a 1 (afuera).
+
+    Tres estados y una sola variable:
+      * acaba de entrar  -> arranca en 1 y se va a 0: se lo traga
+      * expulsado        -> se va a EXPULSADO: queda asomando, para agarrarlo
+      * sin disco        -> 0
+
+    El album que se dibuja no es siempre `loadedId`: al expulsar, `loadedId` queda en
+    null y el disco TIENE que seguir ahi, asomando. Por eso se recuerda aparte.
+  */
+  const [enRanura, setEnRanura] = useState<string | null>(null)
+  const [fuera, setFuera] = useState(0)
+  const yaEstuvo = useRef<string | null>(null)
+
   useEffect(() => {
-    if (!loadedId) return
-    setInserting(1)
-    const t = setTimeout(() => setInserting(0), 1100)
-    return () => clearTimeout(t)
+    if (loadedId) {
+      setEnRanura(loadedId)
+      // si es un disco nuevo, entra: arranca asomando y se mete
+      if (yaEstuvo.current !== loadedId) {
+        yaEstuvo.current = loadedId
+        setFuera(1)
+        const t = setTimeout(() => setFuera(0), 60)
+        return () => clearTimeout(t)
+      }
+      setFuera(0)
+      return
+    }
+    // expulsado: queda a medias si habia alguno
+    if (yaEstuvo.current) {
+      setFuera(EXPULSADO)
+    }
   }, [loadedId])
 
   /*
@@ -598,13 +735,20 @@ export function HeadUnit() {
         </mesh>
       </group>
 
-      {/* el disco entrando, apenas un segundo */}
-      {inserting > 0 && (
-        <mesh position={[-0.028, -0.013, 0.012]}>
-          <planeGeometry args={[0.1, 0.012]} />
-          <meshStandardMaterial color="#c9ced6" metalness={0.9} roughness={0.2} />
-        </mesh>
-      )}
+      {/* el disco entrando o asomando, recortado por el frente. Ver `DiscoRanura` */}
+      <DiscoRanura
+        album={albumById(enRanura) ?? null}
+        fuera={fuera}
+        onHover={setHover}
+        onAgarrar={() => {
+          // se lo lleva: el disco sale del todo y la ranura queda vacia
+          setFuera(1)
+          setHover(null)
+          marcarSenalado(null)
+          yaEstuvo.current = null
+          setTimeout(() => setEnRanura(null), 420)
+        }}
+      />
 
       {/* perilla de volumen */}
       <group

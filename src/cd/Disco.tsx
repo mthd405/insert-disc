@@ -23,10 +23,19 @@ const HUECO = 0.0075
 export interface DiscoProps {
   album: Album
   visible: boolean
+  /**
+   * Planos de recorte, en coordenadas de mundo.
+   *
+   * Los usa el disco que entra en la ranura: la parte que ya entro no se dibuja,
+   * asi que el disco DESAPARECE DETRAS DEL FRENTE en vez de encogerse o esfumarse.
+   * Hace falta recorte y no oclusion porque un CD mide doce centimetros y el frente
+   * del equipo cinco y medio de alto: no hay nada detras que lo pueda tapar.
+   */
+  clip?: THREE.Plane[] | null
 }
 
 export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
-  { album, visible },
+  { album, visible, clip = null },
   ref,
 ) {
   const geo = useMemo(() => {
@@ -93,16 +102,28 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
     Solo mientras está en la mano. En la caja el disco es un objeto más y se ordena
     por profundidad como cualquiera.
   */
+  const cantoMat = useMemo(
+    () => new THREE.MeshPhysicalMaterial({ color: '#aeb4bd', metalness: 0.85, roughness: 0.3 }),
+    [],
+  )
+
   useLayoutEffect(() => {
-    for (const m of [labelMat, dataMat]) {
-      m.depthTest = !visible
-      m.depthWrite = !visible
+    /*
+      Con recorte, el disco se ordena por profundidad como cualquier objeto: esta
+      METIDO en el tablero, no por delante de todo. Dibujarlo encima seria verlo
+      flotar sobre el equipo en el que acaba de entrar.
+    */
+    const encima = visible && !clip
+    for (const m of [labelMat, dataMat, cantoMat]) {
+      m.depthTest = !encima
+      m.depthWrite = !encima
+      m.clippingPlanes = clip
       m.needsUpdate = true
     }
-  }, [visible, labelMat, dataMat])
+  }, [visible, clip, labelMat, dataMat, cantoMat])
 
   return (
-    <group ref={ref} visible={visible} renderOrder={visible ? 9000 : 0}>
+    <group ref={ref} visible={visible} renderOrder={visible && !clip ? 9000 : 0}>
       <mesh geometry={geo} position={[0, 0, 0.0006]} material={labelMat} />
       <mesh
         geometry={geo}
@@ -110,9 +131,8 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         rotation={[0, Math.PI, 0]}
         material={dataMat}
       />
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={cantoMat}>
         <cylinderGeometry args={[R, R, 0.0012, 128, 1, true]} />
-        <meshPhysicalMaterial color="#aeb4bd" metalness={0.85} roughness={0.3} />
       </mesh>
     </group>
   )

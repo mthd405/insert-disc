@@ -160,6 +160,13 @@ export function App() {
         camera={{ fov: 37.8, near: 0.05, far: 220, position: [-0.3657, 0.782, 0.9569] }}
         onCreated={({ gl }) => {
           gl.setClearColor('#04060a')
+          /*
+            Recorte local: lo usa el disco que entra en la ranura para desaparecer
+            detras del frente del equipo. Ver `DiscoRanura` en cd/HeadUnit.tsx. Sin
+            esto, three ignora los planos de recorte de los materiales y el disco se
+            ve entero, atravesando el tablero.
+          */
+          gl.localClippingEnabled = true
         }}
       >
         <Suspense fallback={null}>
