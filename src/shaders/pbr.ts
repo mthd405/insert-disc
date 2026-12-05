@@ -122,6 +122,16 @@ export interface OpcionesPBR {
   relieve: number
   /** cuánto pesa el mapa de uso sobre la rugosidad: 0 pieza de museo, 1 veinte años */
   desgaste?: number
+  /**
+   * Hasta qué ángulo rasante la pieza se vuelve mate. Es el coseno del ángulo entre
+   * la normal y la cámara: 0.32 son unos diecinueve grados del horizonte.
+   *
+   * Viene APAGADO (0) y se enciende pieza por pieza, a propósito: el brillo rasante
+   * no siempre sobra. En el aro del volante es el filo que lo dibuja y en el espejo
+   * es la pieza entera. Donde sí sobra es en el panel de puerta, que tiene una tira
+   * de geometría de un polígono de ancho vista casi de canto.
+   */
+  rasante?: number
   envMapIntensity?: number
   side?: THREE.Side
   nombre?: string
@@ -189,6 +199,7 @@ uniform float uRelieve;
 uniform float uDesgaste;
 uniform sampler2D tDesgaste;
 uniform vec2 uDesgSrc;
+uniform float uRasante;
 
 // Los pesos de la mezcla. El exponente alto es lo que mantiene las caras planas
 // limpias: con 1.0 un plano horizontal mezclaria las tres proyecciones y el grano
@@ -245,6 +256,31 @@ if ( uDesgaste > 0.0 ) {
   // brille donde se agarra y no en el resto, que es el punto A2 del documento.
   float dg = normaliza( triMuestra( tDesgaste, vTriPos, triW, uEscala * 0.09 ).g, uDesgSrc );
   roughnessFactor *= mix( 1.0 - uDesgaste * 0.75, 1.0 + uDesgaste * 0.3, dg );
+}
+/*
+  DE CANTO, TODO SE PONE MATE. Y no es un truco: es lo que le falta al modelo.
+
+  La raya celeste que cruza el panel de puerta —la que Santi ve por el rabillo del
+  ojo y llama artifact— es la vidriera de enfrente reflejada en una tira de
+  geometria de un poligono de ancho, puesta casi de canto a la camara. Pasa por
+  arriba del rollo del tablero y sigue de largo, que es lo que la delata: no es un
+  brillo sobre una pieza, es una hoja.
+
+  Lo que la deja entrar es que el mapa de entorno de three NO TIENE OCLUSION DE
+  HORIZONTE: a incidencia rasante devuelve lo que hay del otro lado de la superficie
+  como si estuviera del lado de aca. Una superficie de verdad no hace eso — el
+  relieve microscopico se tapa a si mismo y a noventa grados ya no refleja casi
+  nada— pero GGX a secas no lo sabe y la IBL menos.
+
+  Asi que la rugosidad sube cuando la cara se ve de canto: dentro de unos doce
+  grados del horizonte la pieza va a su valor mas mate, y para cuando se ve de
+  frente ya quedo en el suyo. Lo que mata es la hoja; la franja especular del
+  tablero, que se ve a cuarenta grados, no se entera.
+*/
+if ( uRasante > 0.0 ) {
+  vec3 haciaCamara = normalize( cameraPosition - vTriPos );
+  float nv = abs( dot( triN, haciaCamara ) );
+  roughnessFactor = mix( max( uRug.y, 0.85 ), roughnessFactor, smoothstep( 0.0, uRasante, nv ) );
 }
 roughnessFactor = clamp( roughnessFactor, 0.015, 1.0 );
 
@@ -310,6 +346,7 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
     uDesgaste: { value: o.desgaste ?? 0 },
     tDesgaste: { value: t.desgaste_rough },
     uDesgSrc: { value: new THREE.Vector2(...RUG_SRC.desgaste) },
+    uRasante: { value: o.rasante ?? 0 },
   }
   // queda a mano para poder tocarlo desde la consola del navegador sin recompilar
   ;(mat as unknown as Record<string, unknown>).uniforms = uniforms

@@ -181,6 +181,16 @@ const PESO_ENTORNO =
     ? parseFloat(new URLSearchParams(location.search).get('envcab')!)
     : 1.15
 
+/**
+ * Cuanto de canto tiene que verse una cara del panel de puerta para ponerse mate.
+ * Se puede tocar con `?rasante=` para comparar sin recompilar. Ver la nota del
+ * termino rasante en `shaders/pbr.ts`.
+ */
+const RASANTE =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('rasante')
+    ? parseFloat(new URLSearchParams(location.search).get('rasante')!)
+    : 0.32
+
 function useMaterials() {
   const sets = usePBR()
   return useMemo(() => {
@@ -218,6 +228,8 @@ function useMaterials() {
       relieve: 0.4,
       desgaste: 0.5,
       envMapIntensity: 0.9,
+      // es LA pieza del canto de un poligono de ancho, asi que se le da mas que al resto
+      rasante: RASANTE,
     })
 
     /** el techo: fieltro de fibra fina, lo más claro de la cabina y lo más mate */
