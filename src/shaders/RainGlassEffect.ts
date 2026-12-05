@@ -52,6 +52,7 @@ uniform float uScatter;
 uniform vec2  uGlassSize;
 uniform vec3  uWipe;   // x: periodo, y: duracion de la pasada, z: cuanto tarda en volver a mojarse
 uniform float uMugre;  // cuanta mugre tiene el vidrio por dentro
+uniform sampler2D uTile; // el azulejo de gotas horneado: RG normal, B espesor
 
 float hash11(float p){
   p = fract(p * 0.1031);
@@ -406,6 +407,102 @@ float mugre(vec2 p, vec2 tam, float vert){
   return clamp(m * (0.26 + borde * 0.30), 0.0, 1.0);
 }
 
+/*
+  EL AZULEJO DE GOTAS. Bloque C1 de docs/05-correcciones.md.
+
+  Una textura horneada en Blender (blender/gotas_tile.py): 20 x 20 cm de vidrio con
+  2.432 gotas de verdad, casquetes achatados que se rozan y algunas que se juntaron.
+  R y G son la normal de la superficie del agua, B el espesor. Se repite sobre el
+  vidrio en METROS, igual que antes las capas procedurales, asi que se queda pegado
+  al vidrio cuando la camara se mueve.
+
+  Lo que no hace falta escribir aca y antes si: el tamaño de cada gota, la mezcla de
+  grandes y chicas, la forma de mani de las que se juntaron. Todo eso ya esta en la
+  textura. Y los mipmaps hacen solos lo que la grilla no podia: las gotas de menos de
+  un pixel se promedian en una pelicula de agua apenas rugosa, en vez de titilar.
+
+  DOS LECTURAS CRUZADAS, para que no se vea que se repite. Veinte centimetros sobre
+  un parabrisas de metro veinte son seis copias de lo mismo una al lado de la otra, y
+  el ojo encuentra enseguida a la misma gota gorda seis veces. Una segunda lectura,
+  girada y corrida, se mezcla con la primera por zonas de un palmo: no hay dos zonas
+  iguales y no hay costura, porque lo que se cruza son dos vidrios mojados enteros.
+*/
+const float TILE_M = 0.2;
+
+vec4 leerAzulejo(vec2 q, float umbral){
+  vec3 s = texture2D(uTile, q / TILE_M).rgb;
+  vec2 n = s.rg * 2.0 - 1.0;
+  float esp = s.b;
+  /*
+    EL BORDE, A LA ALTURA DE LA PANTALLA Y NO DE LA TEXTURA.
+
+    La textura tiene diez texeles por milimetro y la pantalla uno: se lee casi siempre
+    por un mipmap tres o cuatro niveles abajo, donde el espesor de una gota chica ya
+    se promedio con el vidrio seco de alrededor. Con un umbral bajo, ese promedio
+    quedaba entero en la zona de "borde", y el menisco —un filo claro que se suma— se
+    comia la gota entera: el parabrisas salia sembrado de discos grises, como sal.
+
+    Con el umbral arriba, lo que el promedio dejo flaco cae por debajo y se vuelve
+    pelicula, que es lo que una gota de medio milimetro es a un metro y medio, y la
+    gota que de verdad se ve tiene interior lleno y filo de un pixel.
+  */
+  /*
+    Y el filo se resuelve con la derivada en pantalla, no con un rango fijo de
+    espesor: un rango fijo es ancho en pixeles cuando la gota es chica en pantalla, y
+    ahi otra vez el menisco tapa la gota. Con fwidth el borde mide un pixel siempre.
+  */
+  float fw = max(fwidth(esp), 0.002);
+  float mask = smoothstep(umbral - fw, umbral + fw, esp);
+  float nz = sqrt(max(0.0, 1.0 - dot(n, n)));
+  /*
+    La refraccion, negativa como antes: hacia el centro, y con fuerza suficiente para
+    que la miniatura de adentro quede invertida. 6,5 mm por unidad de pendiente es lo
+    que daba la capa procedural para la gota tipica de 1,2 mm (4,4 veces la distancia
+    al centro); el azulejo no sabe el radio de cada gota, sabe su pendiente, y para
+    una esfera las dos cosas van juntas.
+  */
+  vec2 off = -n * 0.0065;
+  vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
+  float ndl = max(0.0, dot(normalize(vec3(n * 0.8, nz)), L));
+  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.16;
+  return vec4(off, mask, spec);
+}
+
+vec4 azulejoDeGotas(vec2 p, float retencion, float vert){
+  /*
+    Las dos lecturas NO se promedian. Promediar dos mascaras da medias mascaras, y
+    una media mascara es justo donde el menisco brilla mas: en las zonas de cruce
+    cada gota salia rellena de gris. Lo que cambia por zonas es el UMBRAL de espesor
+    de cada una: donde manda una, la otra sube el umbral y sus gotas se achican hasta
+    desaparecer, las chicas primero. Cada gota sigue teniendo su filo de un pixel; lo
+    que se cruza es cuales estan.
+  */
+  float w = smoothstep(0.3, 0.7, ruidoVal(p * 4.0));
+  /*
+    Y cada lectura se hace solo donde aporta. Fuera de las zonas de cruce una de las
+    dos tiene el umbral en 0,6 y no deja pasar ninguna gota: leerla es pagar una
+    textura anisotropica de 2048 para multiplicarla por cero. El ruido es de un palmo,
+    asi que pixeles vecinos toman la misma rama y la bifurcacion no cuesta.
+
+    El umbral del lado que se apaga llega a 1,05, por encima del espesor de la gota
+    mas gorda (0,88): en el punto donde se deja de leer ya no quedaba ninguna gota de
+    esa lectura, asi que nada desaparece de golpe. Y por eso tampoco importa que
+    fwidth adentro de una rama no este definido en el borde de la rama: ahi la
+    lectura no deja pasar nada.
+  */
+  vec4 g = vec4(0.0);
+  if (w < 0.98) g = leerAzulejo(p, mix(0.05, 1.05, w));
+  if (w > 0.02) g = topmost(g, leerAzulejo(rot(1.13) * p * 0.93 + vec2(0.071, 0.137), mix(1.05, 0.05, w)));
+  /*
+    retencion: el parabrisas, inclinado 37 grados, sostiene la gota; la ventanilla
+    vertical no. En la ventanilla el agua queda a parches que el viento barrio, que es
+    como se ve de verdad un vidrio lateral bajo la lluvia.
+  */
+  float parches = mix(1.0, smoothstep(0.38, 0.62, ruidoVal(p * 22.0 + 3.1)), vert);
+  g.z *= parches * mix(1.0, retencion * 2.0, vert);
+  return g;
+}
+
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor){
   /*
     Dos condiciones, no una. Hay gotas si:
@@ -516,6 +613,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     hace eso en un vidrio mojado.
   */
   vec4 d = vec4(0.0);
+#ifdef GOTAS_PROCEDURALES
   //                      celdas  semilla   rMin    rMax   relleno          angulo
   // 0,81 a 1,38 mm de radio -> 1,9 a 3,3 px. Son la mayoria por lejos.
   d = topmost(d, dropLayer(p, 170.0,  3.3, 0.137, 0.235, 0.42 * retencion, 0.9));
@@ -529,6 +627,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // El relleno bajisimo es el punto: tiene que ser rara, no habitual. Y el tope de
   // 11,3 px es a proposito: el documento permite "algunas hasta 12".
   d = topmost(d, dropLayer(p,  22.0, 43.1, 0.055, 0.105, 0.045 * retencion, 1.9));
+#else
+  // Las gotas quietas salen del azulejo horneado. Ver azulejoDeGotas mas arriba.
+  // Con ?gotas=proc vuelven las capas de antes, para comparar.
+  d = azulejoDeGotas(p, retencion, vert);
+#endif
 
   /*
     El agua que corre, distinta en cada vidrio.
@@ -782,7 +885,8 @@ export class RainGlassEffect extends Effect {
         if (typeof window === 'undefined') return undefined
         const q = new URLSearchParams(location.search)
         const d = new Map<string, string>()
-        if (q.has('gotas')) d.set('MEDIR_GOTAS', '1')
+        if (q.get('gotas') === 'proc') d.set('GOTAS_PROCEDURALES', '1')
+        else if (q.has('gotas')) d.set('MEDIR_GOTAS', '1')
         if (q.get('mugre') === 'ver') d.set('MEDIR_MUGRE', '1')
         return d.size ? d : undefined
       })(),
@@ -797,6 +901,7 @@ export class RainGlassEffect extends Effect {
         ['uMask', new THREE.Uniform(null)],
         ['uScatter', new THREE.Uniform(scatter)],
         ['uMugre', new THREE.Uniform(mugre)],
+        ['uTile', new THREE.Uniform(null)],
         ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.41, 0.215))],
 
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
@@ -847,6 +952,11 @@ export class RainGlassEffect extends Effect {
     const tc = t % periodo
     if (tc > pasada) return null
     return 0.55 + (tc / pasada) * (2.45 - 0.55)
+  }
+
+  /** el azulejo de gotas horneado. Ver blender/gotas_tile.py */
+  set tile(t: THREE.Texture | null) {
+    this.uniforms.get('uTile')!.value = t
   }
 
   /** el render target donde se dibujaron los vidrios solos */

@@ -157,6 +157,33 @@ function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: numb
     effect.mask = mask
   }, [effect, mask])
 
+  /*
+    El azulejo de gotas, horneado en Blender (blender/gotas_tile.py).
+
+    NoColorSpace: es una normal y un espesor, no un color; pasado por sRGB la
+    pendiente de cada gota saldria torcida. Y con mipmaps y anisotropico, que aca no
+    son un lujo: sobre el vidrio hay 1,2 px de pantalla por milimetro y en la textura
+    hay diez, asi que se lee casi siempre achicada, y el parabrisas se mira muy de
+    costado.
+  */
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    let vivo = true
+    new THREE.TextureLoader().load('/textures/gotas.png', (t) => {
+      if (!vivo) return
+      t.colorSpace = THREE.NoColorSpace
+      t.wrapS = t.wrapT = THREE.RepeatWrapping
+      t.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy())
+      t.needsUpdate = true
+      // a la placa ya, detras del logo de carga: no en el primer cuadro con lluvia
+      gl.initTexture(t)
+      effect.tile = t
+    })
+    return () => {
+      vivo = false
+    }
+  }, [effect, gl])
+
   // el mismo ciclo que mueve las escobillas, importado de Glass para que no se
   // puedan desincronizar por tocar un numero en un solo lado
   useEffect(() => {
