@@ -116,6 +116,17 @@ const pasos = (): Record<string, unknown>[] => [
   },
   // la visera, que no puede estar abierta al mismo tiempo que la guantera
   { openDrawer: 'visor', caseFlipped: true },
+  /*
+    LA FILA ENTERA, SIN NADA EN LA MANO.
+
+    Con `inspectId` puesto, la caja de ESE disco no se dibuja: es la que tenes en la
+    mano, asi que su hueco en la fila queda vacio. Y es la unica caja que entonces no
+    se precalienta nunca —ni sus diez geometrias ni el material del canto de su
+    disco—, que es precisamente lo que costaba 170 ms la primera vez que abrias el
+    apoyabrazos. El apoyabrazos sigue abierto de los pasos anteriores; lo que cambia
+    aca es que no hay disco en la mano y la fila esta completa.
+  */
+  { view: 'cabin', inspectId: null, caseOpen: false, discoEnMano: false },
 ]
 
 /** el estado al que se vuelve cuando termina */
@@ -297,9 +308,29 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
     const compilarPorLotes = async (desde: number, hasta: number) => {
       const mallas: THREE.Object3D[] = []
       const apagadas: THREE.Object3D[] = []
+      const culling: boolean[] = []
       scene.traverse((o) => {
         if (!(o as THREE.Mesh).isMesh) return
         mallas.push(o)
+        culling.push(o.frustumCulled)
+        /*
+          SIN RECORTE POR CAMPO DE VISION MIENTRAS SE PRECALIENTA, y es la mitad que
+          faltaba.
+
+          Compilar el programa no sube nada a la placa: la geometria se sube la
+          primera vez que el objeto se DIBUJA, y lo mismo las texturas. Un objeto que
+          queda fuera del campo de vision no se dibuja nunca, asi que no se subia:
+          la fila de diecinueve cajas del apoyabrazos esta a la altura del codo,
+          abajo y atras de donde mira la camara al arrancar, y por eso seguia
+          costando 180 ms abrirla por primera vez aunque estuviera montada y
+          compilada. Sesenta y dos geometrias y cuatro texturas, todas juntas, en el
+          cuadro en que se abre.
+
+          Apagando el recorte durante el precalentado, cada lote se dibuja aunque
+          este fuera de cuadro —son diez mallas por vez, no cuesta nada— y sube lo
+          suyo. Se devuelve como estaba en el `finally`, igual que la visibilidad.
+        */
+        o.frustumCulled = false
         // Lo que esta apagado tambien hay que compilarlo: lo mas caro de todo es el
         // disco suelto que se lleva hasta la radio, y vive apagado hasta que lo sacas.
         if (!o.visible) apagadas.push(o)
@@ -342,6 +373,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         */
         for (const m of mallas) m.visible = true
         for (const m of apagadas) m.visible = false
+        for (let i = 0; i < mallas.length; i++) mallas[i].frustumCulled = culling[i]
       }
     }
 
@@ -392,6 +424,36 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       // y subirlas a la placa, que es un paso aparte. Ver `subirArte`.
       subirArte(gl)
 
+      /*
+        EL CUADRO COMPLETO, QUE ES OTRA COSA QUE COMPILAR.
+
+        `compilarPorLotes` dibuja de a diez mallas, y asi cada material se compila
+        y cada geometria se sube. Pero se dibuja en un cuadro que no es el cuadro de
+        verdad: hay diez objetos y nada mas. Lo que falta son los programas que
+        dependen de COMO queda el material cuando esta todo junto —three tiene una
+        variante distinta segun el material sea opaco o no, y eso se resuelve al
+        armar el cuadro—, y esos se compilaban igual la primera vez que abrias el
+        apoyabrazos: un programa y 180 ms.
+
+        Entonces, despues de compilar, unos cuadros enteros: todo encendido, sin
+        recorte por campo de vision, como se va a ver de verdad. Son seis cuadros.
+      */
+      const asentar = async () => {
+        const mallas: THREE.Object3D[] = []
+        const culling: boolean[] = []
+        scene.traverse((o) => {
+          if (!(o as THREE.Mesh).isMesh) return
+          mallas.push(o)
+          culling.push(o.frustumCulled)
+          o.frustumCulled = false
+        })
+        try {
+          await esperar(6)
+        } finally {
+          for (let i = 0; i < mallas.length; i++) mallas[i].frustumCulled = culling[i]
+        }
+      }
+
       for (let i = 0; i < PASOS.length; i++) {
         if (!vivo) return
         useStore.setState(PASOS[i] as never)
@@ -409,8 +471,28 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         if (!vivo || abortado) return
         await compilarPorLotes(i / PASOS.length, (i + 1) / PASOS.length)
         if (!vivo || abortado) return
+        await asentar()
+        if (!vivo || abortado) return
       }
+      /*
+        Y UNA COMPILADA ENTERA AL FINAL, sobre la escena ya limpia.
+
+        Compilar de a diez mallas mantiene viva la pagina, pero se deja cosas: medido,
+        una compilada de la escena COMPLETA justo despues arma catorce programas mas
+        que los lotes no habian armado. Uno de ellos es el canto del disco dentro de
+        la caja, y es el que hacia que abrir el apoyabrazos por primera vez costara
+        180 ms.
+
+        No se reemplazan los lotes por esto: los lotes son los que le dan aire al
+        navegador durante el grueso del trabajo. Esto es el barrido final, con casi
+        todo ya compilado, asi que es corto.
+      */
       useStore.setState(LIMPIO as never)
+      await esperar(2)
+      if (!vivo || abortado) return
+      await gl.compileAsync(scene, camera)
+      if (!vivo || abortado) return
+      await asentar()
       completo = true
       avisar.current?.(100, 100)
     }
