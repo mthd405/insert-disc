@@ -230,6 +230,7 @@ function Button({
   hint,
   active,
   activo = true,
+  prueba,
 }: {
   position: [number, number, number]
   size?: [number, number]
@@ -240,12 +241,14 @@ function Button({
   active?: boolean
   /** el boton RESPONDE. Falso mientras no estes mirando el equipo */
   activo?: boolean
+  /** nombre del boton para la prueba del flujo. Ver prueba/flujo.ts */
+  prueba?: string
 }) {
   const [hovered, setHovered] = useState(false)
   const setHover = useStore((s) => s.setHover)
 
   return (
-    <group position={position}>
+    <group position={position} userData={prueba ? { prueba: 'boton', pruebaId: prueba } : undefined}>
       {/*
         SIN MANEJADORES NO ES UN BLANCO.
 
@@ -606,6 +609,8 @@ export function HeadUnit() {
       {/* perilla de volumen */}
       <group
         position={[0.062, 0.006, 0.014]}
+        // blanco de la prueba del flujo. Ver prueba/flujo.ts
+        userData={{ prueba: 'perilla' }}
         onWheel={
           enfocada
             ? (e) => {
@@ -655,6 +660,7 @@ export function HeadUnit() {
       <Button
         position={[0.0255, -0.0145, 0.0146]}
         label="prev"
+        prueba="prev"
         hint="Previous track"
         onClick={prev}
         activo={enfocada}
@@ -662,6 +668,7 @@ export function HeadUnit() {
       <Button
         position={[0.0445, -0.0145, 0.0146]}
         label="play"
+        prueba="play"
         hint={playing ? 'Pause' : 'Play'}
         onClick={togglePlay}
         active={playing}
@@ -670,6 +677,7 @@ export function HeadUnit() {
       <Button
         position={[0.0635, -0.0145, 0.0146]}
         label="next"
+        prueba="next"
         hint="Next track"
         onClick={next}
         activo={enfocada}
@@ -680,6 +688,7 @@ export function HeadUnit() {
         hint="Eject"
         onClick={eject}
         activo={enfocada}
+        prueba="eject"
       />
 
       {/*

@@ -513,8 +513,26 @@ export function InspectView() {
         El fondo. Un plano grande detras de todo: un clic ahi guarda el disco. Es la
         version espacial de "hacer clic afuera", y solo existe mientras mirás algo,
         asi que no se cruza con nada.
+
+        PERO NO MIENTRAS LLEVAS EL DISCO, y acá estaba el bug de "se traga todo".
+
+        Con el disco en la mano, el gesto para ponerlo es soltarlo sobre la ranura: un
+        `pointerdown` en algún lado y un `pointerup` sobre el equipo. Mientras este
+        plano escuchaba el `pointerdown`, ese primer medio gesto cerraba la vista — y
+        al cerrarse, la limpieza del efecto cancela el arrastre y el disco vuelve a su
+        caja. O sea que apretar el botón para poner el disco era exactamente la forma
+        de NO ponerlo, y desde afuera se ve como que el equipo se traga el disco y no
+        pasa nada.
+
+        Lo encontró la prueba del flujo: soltaba el disco a 0,049 de la ranura —bien
+        adentro del radio de 0,17 que la escena acepta— y `loadedId` quedaba vacío.
+        Con el número en la mano, el "no entra" dejó de ser una impresión.
+
+        Mientras llevas el disco, soltar lejos de la ranura ya hace lo correcto por
+        otro camino: `terminar` lo devuelve a su caja. Esto no es un caso menos; es el
+        mismo caso resuelto donde corresponde.
       */}
-      {active && (
+      {active && !llevandoDisco && (
         <mesh
           position={[INSPECT_ANCHOR.x, INSPECT_ANCHOR.y, INSPECT_ANCHOR.z - 0.6]}
           onPointerDown={() => stopInspect()}
@@ -531,7 +549,12 @@ export function InspectView() {
         doble clic sobre la caja le llegaba tambien al plano de fondo que esta detras,
         y el plano de fondo guarda el disco: abrir la caja la guardaba.
       */}
-      <group ref={group} onPointerDown={(e) => e.stopPropagation()}>
+      <group
+        ref={group}
+        // blanco de la prueba del flujo. Ver prueba/flujo.ts
+        userData={{ prueba: 'caja' }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <JewelCase
           album={album}
           open={caseOpen ? 1 : 0}

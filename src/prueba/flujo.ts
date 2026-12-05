@@ -1,0 +1,980 @@
+import * as THREE from 'three'
+import { RANURA } from '../cd/HeadUnit'
+import { INSPECT_ANCHOR } from '../scene/DriverCamera'
+import { ALBUMS } from '../data/albums'
+import { useStore } from '../state/store'
+
+/**
+ * LA PRUEBA DEL FLUJO COMPLETO.
+ *
+ * Punto 1.0 de docs/07-sesion-larga.md: "hoy se rompe y no hay forma de saberlo sin
+ * probarlo a mano". Esto es la forma de saberlo sin probarlo a mano.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE NO ES PLAYWRIGHT
+ *
+ * El documento pide instalarlo si no esta. No se pudo: el permiso de `npm install`
+ * quedo denegado en este entorno (las dos veces, por PowerShell y por bash). Asi que
+ * la prueba corre ADENTRO de la pagina, en el mismo Chromium de verdad, y lo que
+ * cambia respecto de Playwright es UNA cosa: los eventos de puntero los fabrica la
+ * pagina en vez del sistema operativo.
+ *
+ * Esa diferencia importa menos de lo que parece y hay que decir exactamente por que:
+ * lo que se prueba igual es la cadena entera de react-three-fiber —el rayo, el
+ * reparto de eventos, la captura de puntero, los manejadores— porque esa cadena
+ * arranca en un evento del DOM y no le pregunta a nadie de donde vino. Lo que NO se
+ * prueba es el camino del sistema operativo hasta el DOM, que es justamente la parte
+ * que no tiene bugs nuestros.
+ *
+ * Hay un detalle que si hubo que resolver y vale anotarlo porque costo una ronda
+ * entera descubrirlo: R3F calcula el puntero con `offsetX`/`offsetY` del evento, y un
+ * `PointerEvent` sintetico los trae en CERO porque el navegador los deriva del
+ * destino y no se pueden pasar al constructor. Un pointermove fabricado "a la buena
+ * de Dios" deja el puntero en la esquina de la pantalla y la camara se va de paseo
+ * sin que nadie entienda por que. Se definen a mano sobre la instancia.
+ *
+ * ---------------------------------------------------------------------------
+ * COMO SE MIDE EL CUADRO MAS LENTO
+ *
+ * El panel del navegador estrangula `requestAnimationFrame` a uno o dos cuadros por
+ * segundo cuando la ventana no esta adelante. Asi que el tiempo ENTRE cuadros no
+ * mide nada: mide la pausa del panel.
+ *
+ * Lo que si mide es el TRABAJO de cada cuadro, y eso se toma con dos `useFrame`, uno
+ * con prioridad muy negativa (corre antes que todo) y otro con prioridad muy alta
+ * (corre despues del compositor). La diferencia es lo que la pagina tardo en ese
+ * cuadro, y eso no lo toca el estrangulamiento. Es la misma medida que encontro el
+ * tiron de 115 ms de la ronda 13.
+ */
+
+export const PRUEBA_FLUJO =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).get('prueba') === 'flujo'
+
+/** cuantos discos recorre: `?discos=3` para iterar rapido, sin parametro los 19 */
+export const CUANTOS_DISCOS = (() => {
+  if (typeof window === 'undefined') return 0
+  const v = parseInt(new URLSearchParams(location.search).get('discos') ?? '', 10)
+  return Number.isFinite(v) && v > 0 ? v : ALBUMS.length
+})()
+
+/* ------------------------------------------------------------------ medidor */
+
+export interface Medida {
+  /** el cuadro con mas trabajo de CPU, en ms */
+  cpu: number
+  /** cuantos cuadros se dibujaron */
+  cuadros: number
+}
+
+class Metro {
+  private t0 = 0
+  peor = 0
+  cuadros = 0
+
+  empieza() {
+    this.t0 = performance.now()
+  }
+
+  termina() {
+    if (!this.t0) return
+    const d = performance.now() - this.t0
+    if (d > this.peor) this.peor = d
+    this.cuadros++
+    this.t0 = 0
+  }
+
+  reset() {
+    this.peor = 0
+    this.cuadros = 0
+  }
+
+  lee(): Medida {
+    return { cpu: +this.peor.toFixed(2), cuadros: this.cuadros }
+  }
+}
+
+export const metro = new Metro()
+
+/* ------------------------------------------------------------------ errores */
+
+const errores: string[] = []
+
+function engancharErrores() {
+  const original = console.error.bind(console)
+  console.error = (...args: unknown[]) => {
+    errores.push(args.map((a) => String(a)).join(' ').slice(0, 300))
+    original(...args)
+  }
+  window.addEventListener('error', (e) => {
+    errores.push('error: ' + e.message)
+  })
+  window.addEventListener('unhandledrejection', (e) => {
+    errores.push('promesa: ' + String((e as PromiseRejectionEvent).reason).slice(0, 200))
+  })
+}
+
+/* ------------------------------------------------------------------ blancos */
+
+interface Contexto {
+  canvas: HTMLCanvasElement
+  camara: THREE.Camera
+  escena: THREE.Scene
+}
+
+let ctx: Contexto | null = null
+
+export function registrarContexto(c: Contexto) {
+  ctx = c
+}
+
+export interface Punto {
+  x: number
+  y: number
+  dentro: boolean
+}
+
+/** de un punto del mundo a pixeles de CSS dentro del lienzo */
+function aPantalla(p: THREE.Vector3): Punto {
+  if (!ctx) throw new Error('sin contexto')
+  const v = p.clone().project(ctx.camara)
+  const r = ctx.canvas.getBoundingClientRect()
+  return {
+    x: ((v.x + 1) / 2) * r.width,
+    y: ((1 - v.y) / 2) * r.height,
+    dentro: v.x > -1 && v.x < 1 && v.y > -1 && v.y < 1 && v.z < 1,
+  }
+}
+
+/** busca en la escena el primer objeto visible con esta marca */
+function buscar(marca: string, id?: string): THREE.Object3D | null {
+  if (!ctx) return null
+  let hallado: THREE.Object3D | null = null
+  ctx.escena.traverse((o) => {
+    if (hallado) return
+    if (o.userData?.prueba !== marca) return
+    if (id !== undefined && o.userData?.pruebaId !== id) return
+    // un objeto escondido no es un blanco
+    if (!seVe(o)) return
+    hallado = o
+  })
+  return hallado
+}
+
+/**
+ * UN PUNTO DE LA PANTALLA DONDE ESTE OBJETO SE PUEDE CLICKEAR.
+ *
+ * La primera version devolvia el centro de la caja envolvente, y eso esta mal por un
+ * motivo que aparecio en la primera corrida: la tapa del apoyabrazos tiene su centro
+ * a 862 px en una ventana de 820, o sea FUERA de la pantalla, aunque se vea un buen
+ * pedazo de tapa abajo a la derecha. Con el centro, la prueba decidia que la tapa "no
+ * esta" y abandonaba el disco entero.
+ *
+ * Asi que se hace lo que haria una persona: mirar donde se ve el objeto y pinchar
+ * ahi. Se proyectan las ocho esquinas de la caja, se recorta el rectangulo resultante
+ * contra la ventana, y despues se COMPRUEBA con un rayo que el punto elegido de
+ * verdad le pega al objeto — porque un rectangulo puede quedar sobre una pieza que
+ * esta delante. Si el centro del rectangulo no sirve, se barre una grilla chica.
+ */
+export function blanco(marca: string, id?: string): Punto | null {
+  const o = buscar(marca, id)
+  if (!o) return null
+  return puntoClickeable(o)
+}
+
+const rayo = new THREE.Raycaster()
+
+/**
+ * SE VE DE VERDAD: el objeto Y TODOS SUS PADRES.
+ *
+ * El raycaster de three NO mira `visible`. Entra igual en los hijos de un grupo
+ * escondido y devuelve impactos sobre cosas que nadie ve; react-three-fiber los
+ * descarta despues, por eso los clics de la escena funcionan igual.
+ *
+ * La prueba miraba solo `visible` del objeto golpeado, no el de sus padres, y ahi se
+ * le colo el disco: cuando lo ponés en el equipo, el grupo del disco en la mano queda
+ * en `visible = false` pero el anillo adentro sigue en `true`. A 19 cm del ojo, ese
+ * anillo fantasma tapaba el equipo entero y la prueba informaba "el boton no esta en
+ * pantalla" cuatro veces por disco. La escena estaba bien; la que veia mal era la
+ * prueba, que es la peor clase de fallo porque manda a arreglar lo que no esta roto.
+ */
+function seVe(o: THREE.Object3D | null) {
+  let v = o
+  while (v) {
+    if (!v.visible) return false
+    v = v.parent
+  }
+  return true
+}
+
+function leDaA(o: THREE.Object3D, x: number, y: number) {
+  if (!ctx) return false
+  const r = ctx.canvas.getBoundingClientRect()
+  rayo.setFromCamera(
+    new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1),
+    ctx.camara as THREE.PerspectiveCamera,
+  )
+  const golpes = rayo.intersectObjects(ctx.escena.children, true)
+  for (const g of golpes) {
+    if (!seVe(g.object)) continue
+    let v: THREE.Object3D | null = g.object
+    while (v) {
+      if (v === o) return true
+      v = v.parent
+    }
+    // lo primero que se toca no es el objeto: hay algo delante
+    return false
+  }
+  return false
+}
+
+function puntoClickeable(o: THREE.Object3D): Punto | null {
+  if (!ctx) return null
+  const caja = new THREE.Box3().setFromObject(o)
+  if (caja.isEmpty()) return null
+  const r = ctx.canvas.getBoundingClientRect()
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  const v = new THREE.Vector3()
+  for (let i = 0; i < 8; i++) {
+    v.set(
+      i & 1 ? caja.max.x : caja.min.x,
+      i & 2 ? caja.max.y : caja.min.y,
+      i & 4 ? caja.max.z : caja.min.z,
+    )
+    const p = aPantalla(v)
+    x0 = Math.min(x0, p.x)
+    y0 = Math.min(y0, p.y)
+    x1 = Math.max(x1, p.x)
+    y1 = Math.max(y1, p.y)
+  }
+  // recortado contra la ventana, con un margen para no pinchar justo en el borde
+  const m = 4
+  x0 = Math.max(m, x0)
+  y0 = Math.max(m, y0)
+  x1 = Math.min(r.width - m, x1)
+  y1 = Math.min(r.height - m, y1)
+  if (x1 <= x0 || y1 <= y0) return null
+
+  const cx = (x0 + x1) / 2
+  const cy = (y0 + y1) / 2
+  if (leDaA(o, cx, cy)) return { x: cx, y: cy, dentro: true }
+  // el centro no sirve: barrido de 7x7 adentro del rectangulo
+  for (let j = 1; j <= 7; j++) {
+    for (let i = 1; i <= 7; i++) {
+      const x = x0 + ((x1 - x0) * i) / 8
+      const y = y0 + ((y1 - y0) * j) / 8
+      if (leDaA(o, x, y)) return { x, y, dentro: true }
+    }
+  }
+  return null
+}
+
+/** el disco que esta adentro de la caja en la mano */
+function discoEnCaja(): Punto | null {
+  if (!ctx) return null
+  let hallado: THREE.Object3D | null = null
+  ctx.escena.traverse((o) => {
+    if (hallado || !o.userData?.disco) return
+    if (!seVe(o)) return
+    // el de la vista de inspeccion esta cerca del ancla, no en la fila
+    const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())
+    if (c.distanceTo(INSPECT_ANCHOR) < 0.25) hallado = o
+  })
+  if (!hallado) return null
+  return puntoClickeable(hallado)
+}
+
+/* ------------------------------------------------------------------ eventos */
+
+/**
+ * Un evento de puntero que R3F entiende.
+ *
+ * `offsetX`/`offsetY` NO se pueden pasar al constructor —el navegador los deriva del
+ * destino— y R3F los usa para calcular el puntero normalizado. En un evento sintetico
+ * valen cero, o sea la esquina de arriba a la izquierda. Se definen sobre la
+ * instancia, que es configurable.
+ */
+function evento(tipo: string, x: number, y: number, extra: PointerEventInit = {}) {
+  if (!ctx) throw new Error('sin contexto')
+  const r = ctx.canvas.getBoundingClientRect()
+  const e = new PointerEvent(tipo, {
+    clientX: r.left + x,
+    clientY: r.top + y,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerId: 1,
+    isPrimary: true,
+    pointerType: 'mouse',
+    button: 0,
+    ...extra,
+  })
+  Object.defineProperty(e, 'offsetX', { value: x, configurable: true })
+  Object.defineProperty(e, 'offsetY', { value: y, configurable: true })
+  return e
+}
+
+function soltar(tipo: string, x: number, y: number, extra: PointerEventInit = {}) {
+  if (!ctx) throw new Error('sin contexto')
+  ctx.canvas.dispatchEvent(evento(tipo, x, y, extra))
+}
+
+export async function mover(x: number, y: number) {
+  soltar('pointermove', x, y, { buttons: 0 })
+  await cuadro()
+}
+
+export async function clic(x: number, y: number) {
+  await mover(x, y)
+  soltar('pointerdown', x, y, { buttons: 1 })
+  soltar('pointerup', x, y, { buttons: 0 })
+  // R3F dispara onClick desde el evento `click` del DOM, no del par down/up
+  ctx!.canvas.dispatchEvent(
+    new MouseEvent('click', {
+      clientX: ctx!.canvas.getBoundingClientRect().left + x,
+      clientY: ctx!.canvas.getBoundingClientRect().top + y,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      button: 0,
+    }),
+  )
+  await cuadro()
+}
+
+/** la rueda del mouse sobre un punto: es como se gira la perilla */
+export async function rueda(x: number, y: number, deltaY: number) {
+  if (!ctx) throw new Error('sin contexto')
+  const r = ctx.canvas.getBoundingClientRect()
+  const e = new WheelEvent('wheel', {
+    clientX: r.left + x,
+    clientY: r.top + y,
+    deltaY,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  })
+  Object.defineProperty(e, 'offsetX', { value: x, configurable: true })
+  Object.defineProperty(e, 'offsetY', { value: y, configurable: true })
+  ctx.canvas.dispatchEvent(e)
+  await cuadro()
+}
+
+export async function dobleClic(x: number, y: number) {
+  await clic(x, y)
+  await clic(x, y)
+  ctx!.canvas.dispatchEvent(
+    new MouseEvent('dblclick', {
+      clientX: ctx!.canvas.getBoundingClientRect().left + x,
+      clientY: ctx!.canvas.getBoundingClientRect().top + y,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      button: 0,
+      detail: 2,
+    }),
+  )
+  await cuadro()
+}
+
+/* ------------------------------------------------------------------ esperas */
+
+/** un cuadro de verdad */
+export function cuadro() {
+  return new Promise<void>((r) => requestAnimationFrame(() => r()))
+}
+
+export function dormir(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms))
+}
+
+/**
+ * Espera a que se cumpla algo, con tope.
+ *
+ * El tope va en MILISEGUNDOS y no en cuadros a proposito: casi todo lo que esta
+ * prueba espera lo decide un manejador de eventos o un temporizador, y esos corren a
+ * velocidad normal aunque el panel dibuje a un cuadro por segundo. Esperar por
+ * cuadros haria que la prueba entera tardara horas sin medir nada mejor.
+ */
+export async function hasta(que: () => boolean, ms = 4000, paso = 16) {
+  const fin = performance.now() + ms
+  while (performance.now() < fin) {
+    if (que()) return true
+    await dormir(paso)
+  }
+  return que()
+}
+
+/**
+ * Apunta, pero con paciencia: reintenta mientras algo lo tape.
+ *
+ * Despues de poner el disco, la caja se va con un fundido de aproximadamente un
+ * segundo y mientras tanto sigue estorbando el rayo, porque un objeto que se esta
+ * desvaneciendo todavia es un objeto. Una persona esperaria a que se vaya; la prueba
+ * tambien.
+ */
+async function apuntarConPaciencia(marca: string, id?: string, ms = 2500) {
+  const fin = performance.now() + ms
+  for (;;) {
+    const p = await apuntar(marca, id)
+    if (p) return p
+    if (performance.now() > fin) return null
+    await cuadro()
+  }
+}
+
+/** espera hasta que el blanco este en pantalla, y lo devuelve */
+async function esperarBlanco(marca: string, id: string | undefined, ms = 3000): Promise<Punto | null> {
+  const fin = performance.now() + ms
+  for (;;) {
+    const p = blanco(marca, id)
+    if (p) return p
+    if (performance.now() > fin) return null
+    await dormir(16)
+  }
+}
+
+/** lo mismo para el disco que esta adentro de la caja en la mano */
+async function esperarDiscoEnCaja(ms = 2500): Promise<Punto | null> {
+  const fin = performance.now() + ms
+  for (;;) {
+    const p = discoEnCaja()
+    if (p) return p
+    if (performance.now() > fin) return null
+    await dormir(16)
+  }
+}
+
+/**
+ * ESPERA A QUE LA CAMARA SE QUEDE QUIETA.
+ *
+ * Esto no es una comodidad, es la diferencia entre una prueba y un generador de
+ * fallos al azar. La primera corrida fallo cinco pasos de trece y los cinco por lo
+ * mismo: se calculaba donde estaba un objeto en pantalla MIENTRAS la camara todavia
+ * estaba viajando hacia la pose nueva. El doble clic caia en el aire, el disco de la
+ * fila no se encontraba, el arrastre soltaba el disco lejos de la ranura.
+ *
+ * Una persona no hace eso: espera a que la cabeza termine de girar y recien ahi
+ * estira la mano. La prueba tiene que hacer lo mismo, y ademas asi MIDE algo util —
+ * cuanto tarda de verdad cada transicion — en vez de pelearse con ella.
+ */
+async function camaraQuieta(cuadrosMax = 24) {
+  if (!ctx) return false
+  const c = ctx.camara
+  let anterior = c.matrixWorld.elements.join(',')
+  let quietos = 0
+  for (let i = 0; i < cuadrosMax; i++) {
+    /*
+      SE CUENTAN CUADROS, NO MILISEGUNDOS, Y ESA ES LA PARTE QUE IMPORTA.
+
+      La primera version esperaba "tres lecturas iguales separadas 40 ms". En el panel
+      del navegador, que dibuja a uno o dos cuadros por segundo, dos lecturas separadas
+      40 ms caen casi siempre DENTRO DEL MISMO CUADRO: la matriz no cambio porque nadie
+      la movio todavia, no porque la camara haya llegado. Asi que daba por terminada
+      cualquier transicion a los 120 ms y despues apuntaba a donde el objeto no estaba.
+      Los cuatro fallos de "el boton no esta en pantalla" eran eso.
+
+      Contando cuadros la pregunta es la correcta: entre un dibujo y el siguiente, ¿se
+      movio? Y de paso vale igual a 1 cuadro por segundo que a 60.
+    */
+    await cuadro()
+    const ahora = c.matrixWorld.elements.join(',')
+    quietos = ahora === anterior ? quietos + 1 : 0
+    anterior = ahora
+    if (quietos >= 2) return true
+  }
+  return false
+}
+
+/**
+ * APUNTAR A UN OBJETO, QUE ES UN PROBLEMA DE PUNTO FIJO.
+ *
+ * Mover el mouse hacia una cosa GIRA LA CABEZA, y al girar la cabeza la cosa se mueve
+ * en la pantalla. Asi que no alcanza con proyectar una vez: hay que mover, dejar que
+ * la camara llegue, volver a proyectar, y repetir hasta que el pixel deje de moverse.
+ * Es exactamente lo que hace una persona y por eso no se nota.
+ *
+ * Esto ademas destapo algo de la escena que no sabiamos: la tapa del apoyabrazos, con
+ * la camara en la pose de manejo y el mouse en el centro, cae ENTERA por debajo del
+ * borde de abajo (su rectangulo va de y=869 a y=1138 en una ventana de 820). O sea
+ * que en reposo el apoyabrazos no se ve: hay que mirar para abajo para encontrarlo.
+ * La mirada da 21 grados de cabeceo y con tres alcanza, asi que se puede; pero la
+ * prueba tiene que mirar primero, igual que uno.
+ */
+async function apuntar(marca: string, id?: string, vueltas = 4): Promise<Punto | null> {
+  let p = blanco(marca, id)
+  // si no se ve desde donde estamos, primero mirar hacia donde deberia estar
+  if (!p) {
+    const o = buscar(marca, id)
+    if (!o) return null
+    const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3())
+    const q = aPantalla(c)
+    const r = ctx!.canvas.getBoundingClientRect()
+    await mover(
+      Math.min(r.width - 6, Math.max(6, q.x)),
+      Math.min(r.height - 6, Math.max(6, q.y)),
+    )
+    await camaraQuieta(18)
+    p = blanco(marca, id)
+  }
+  for (let i = 0; i < vueltas && p; i++) {
+    await mover(p.x, p.y)
+    await camaraQuieta(18)
+    const q = blanco(marca, id)
+    if (!q) break
+    if (Math.hypot(q.x - p.x, q.y - p.y) < 3) return q
+    p = q
+  }
+  return p
+}
+
+/**
+ * LLEVAR EL DISCO A LA RANURA Y SOLTARLO.
+ *
+ * Con el disco en la mano la camara se va a la pose del equipo, y mientras viaja la
+ * ranura se mueve en la pantalla. Encima, cada `pointermove` del arrastre tambien
+ * mueve la mirada. O sea que la ranura es un blanco que se corre mientras uno se
+ * acerca: hay que PERSEGUIRLA, reproyectando en cada paso, y comprobar que se llego
+ * antes de soltar.
+ *
+ * El criterio de "llegue" es el mismo que usa la escena para decidir si el disco
+ * entra (`cercaDeLaRanura` en InspectView): la distancia entre el puntero y la
+ * ranura en coordenadas normalizadas, con la Y pesada por 0,75. Se devuelve para que
+ * el reporte pueda decir de cuanto fallo, que es la diferencia entre "no entro" y
+ * "no entro por 0,02".
+ */
+async function llevarALaRanura(desde: Punto) {
+  if (!ctx) return { ok: false, dist: 9 }
+  const r = ctx.canvas.getBoundingClientRect()
+  const aNdc = (p: Punto) => ({ x: (p.x / r.width) * 2 - 1, y: -(p.y / r.height) * 2 + 1 })
+  const ranura = () => {
+    const v = RANURA.clone().project(ctx!.camara)
+    return { x: v.x, y: v.y }
+  }
+  const dist = (p: Punto) => {
+    const a = aNdc(p)
+    const b = ranura()
+    return Math.hypot(a.x - b.x, (a.y - b.y) * 0.75)
+  }
+
+  soltar('pointerdown', desde.x, desde.y, { buttons: 1 })
+  await cuadro()
+
+  let p = desde
+  for (let i = 0; i < 14; i++) {
+    const v = RANURA.clone().project(ctx.camara)
+    const meta = { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height, dentro: true }
+    // un tercio del camino por paso: es un arrastre, no un salto
+    p = { x: p.x + (meta.x - p.x) * 0.45, y: p.y + (meta.y - p.y) * 0.45, dentro: true }
+    soltar('pointermove', p.x, p.y, { buttons: 1 })
+    await cuadro()
+    await dormir(30)
+    if (dist(p) < 0.05) break
+  }
+  const d = dist(p)
+  soltar('pointerup', p.x, p.y, { buttons: 0 })
+  window.dispatchEvent(evento('pointerup', p.x, p.y, { buttons: 0 }))
+  return { ok: d < 0.17, dist: +d.toFixed(3) }
+}
+
+/** por que no se encontro un blanco: para que el reporte diga algo util */
+function porQueNo(marca: string, id?: string) {
+  if (!ctx) return 'sin contexto'
+  const o = buscar(marca, id)
+  if (!o) return 'no esta en la escena (o algun padre esta invisible)'
+  const caja = new THREE.Box3().setFromObject(o)
+  if (caja.isEmpty()) return 'sin geometria'
+  const c = caja.getCenter(new THREE.Vector3())
+  const p = aPantalla(c)
+  const r = ctx.canvas.getBoundingClientRect()
+  const fuera = p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height
+  if (fuera) return `fuera de pantalla (${p.x.toFixed(0)},${p.y.toFixed(0)} en ${r.width}x${r.height})`
+  // esta en pantalla: ver que hay delante
+  rayo.setFromCamera(
+    new THREE.Vector2((p.x / r.width) * 2 - 1, -(p.y / r.height) * 2 + 1),
+    ctx.camara as THREE.PerspectiveCamera,
+  )
+  const g = rayo.intersectObjects(ctx.escena.children, true).filter((h) => seVe(h.object))[0]
+  if (!g) return 'el rayo no pega en nada'
+  // queda a mano para poder identificarlo desde la consola despues de la corrida
+  ;(window as unknown as Record<string, unknown>).__estorbo = g.object
+  const malla = g.object as THREE.Mesh
+  const mat = Array.isArray(malla.material) ? malla.material[0] : malla.material
+  const linaje: string[] = []
+  let n: THREE.Object3D | null = g.object
+  while (n && linaje.length < 5) {
+    linaje.push(n.name || (n.userData?.prueba ? `[${n.userData.prueba}]` : n.type))
+    n = n.parent
+  }
+  const pm = g.object.getWorldPosition(new THREE.Vector3())
+  return `tapado por ${mat?.name || g.object.type} (${linaje.join(' < ')}) geo=${(g.object as THREE.Mesh).geometry?.type} en ${pm.toArray().map((n2) => n2.toFixed(2)).join(',')} a ${g.distance.toFixed(2)} m`
+}
+
+/* ------------------------------------------------------------------ reporte */
+
+export interface Paso {
+  disco: string
+  paso: string
+  ok: boolean
+  detalle?: string
+  cpu: number
+}
+
+export interface Reporte {
+  pasos: Paso[]
+  fallos: Paso[]
+  errores: string[]
+  peorCuadro: number
+  discos: number
+  segundos: number
+}
+
+let reporte: Reporte | null = null
+let corriendo = false
+
+function anotar(pasos: Paso[], disco: string, paso: string, ok: boolean, detalle?: string) {
+  const m = metro.lee()
+  pasos.push({ disco, paso, ok, detalle, cpu: m.cpu })
+  metro.reset()
+}
+
+const S = () => useStore.getState()
+
+/* ------------------------------------------------------- el recorrido de uno */
+
+async function unDisco(pasos: Paso[], id: string, titulo: string) {
+  const anota = (p: string, ok: boolean, d?: string) => anotar(pasos, titulo, p, ok, d)
+
+  // --- 1. inclinarse sobre el apoyabrazos
+  S().mirar(null)
+  if (S().consoleOpen) S().toggleConsole()
+  await cuadro()
+  metro.reset()
+
+  await camaraQuieta()
+  let t = await apuntar('tapa')
+  if (!t) {
+    anota('ver la tapa', false, 'la tapa no esta en pantalla')
+    return
+  }
+  await clic(t.x, t.y)
+  anota('clic 1 en la tapa: foco', await hasta(() => S().foco === 'console', 2000))
+
+  // --- 2. abrirla
+  t = (await apuntar('tapa')) ?? t
+  await clic(t.x, t.y)
+  anota('clic 2 en la tapa: abre', await hasta(() => S().consoleOpen, 2500))
+  if (!S().consoleOpen) return
+
+  // --- 3. sacar el disco de la fila
+  await camaraQuieta()
+  await esperarBlanco('disco', id, 3000)
+  const d = await apuntar('disco', id)
+  if (!d) {
+    anota('ver el disco en la fila', false, 'no aparece o queda fuera de pantalla')
+    return
+  }
+  await clic(d.x, d.y)
+  anota(
+    'clic en el disco: a la mano',
+    await hasta(() => S().view === 'inspect' && S().inspectId === id, 2500),
+    S().inspectId ?? 'sin inspectId',
+  )
+  if (S().inspectId !== id) return
+
+  // --- 4. abrir la caja
+  await camaraQuieta()
+  await esperarBlanco('caja', undefined, 2000)
+  const caja = (await apuntar('caja')) ?? aPantalla(INSPECT_ANCHOR)
+  await dobleClic(caja.x, caja.y)
+  anota('doble clic: abre la caja', await hasta(() => S().caseOpen, 2500))
+
+  // --- 5. agarrar el disco
+  await camaraQuieta(18)
+  const dd = await esperarDiscoEnCaja(2500)
+  if (!dd) {
+    anota('ver el disco en la caja', false, 'no se encuentra')
+    return
+  }
+  await dobleClic(dd.x, dd.y)
+  anota('doble clic en el disco: a la mano', await hasta(() => S().discoEnMano, 2000))
+
+  // --- 6. llevarlo a la ranura y soltarlo
+  if (!S().discoEnMano) {
+    anota('llevar el disco', false, 'nunca quedo en la mano')
+    return
+  }
+  await camaraQuieta(18)
+  const tiro = await llevarALaRanura(dd)
+  anota(
+    'soltar en la ranura: entra',
+    await hasta(() => S().loadedId === id, 2500),
+    `${S().loadedId ?? 'vacio'} (a ${tiro.dist} de la ranura, entra con <0.17)`,
+  )
+  if (S().loadedId !== id) return
+
+  // --- 7. READING y que suene
+  anota('READING', S().leyendo, S().leyendo ? undefined : 'no paso por leyendo')
+  anota('arranca solo', await hasta(() => !S().leyendo && S().playing, 6000))
+
+  // --- 8. siguiente y anterior. Los botones solo responden con el equipo enfocado
+  S().mirar('radio')
+  await camaraQuieta()
+  const i0 = S().trackIndex
+  let b = await apuntarConPaciencia('boton', 'next')
+  if (b) {
+    await clic(b.x, b.y)
+    anota('siguiente tema', await hasta(() => S().trackIndex !== i0, 1500), `${i0} -> ${S().trackIndex}`)
+  } else anota('siguiente tema', false, 'no se pudo apuntar: ' + porQueNo('boton', 'next') + ` foco=${S().foco}`)
+
+  b = await apuntarConPaciencia('boton', 'prev')
+  if (b) {
+    // el equipo vuelve al principio del tema si pasaron mas de 3 s: se fuerza a 0
+    S().setElapsed(0)
+    const i1 = S().trackIndex
+    await clic(b.x, b.y)
+    anota('tema anterior', await hasta(() => S().trackIndex !== i1, 1500), `${i1} -> ${S().trackIndex}`)
+  } else anota('tema anterior', false, 'no se pudo apuntar: ' + porQueNo('boton', 'prev'))
+
+  /*
+    --- 9. volumen con la perilla
+
+    Se gira con la RUEDA, que es lo que dice el cartelito del equipo ("scroll for
+    volume"). La prueba usa el gesto que la escena ofrece, no el que a uno le
+    gustaria que ofreciera: si manana la perilla tambien se arrastra, se agrega otro
+    paso, pero una prueba que falla porque probo un gesto que nadie implemento no
+    esta midiendo la escena, esta midiendo mi expectativa.
+  */
+  const vol0 = S().volume
+  const per = await apuntarConPaciencia('perilla')
+  if (per) {
+    await mover(per.x, per.y)
+    for (let i = 0; i < 3; i++) await rueda(per.x, per.y, -120)
+    anota(
+      'subir el volumen',
+      await hasta(() => S().volume > vol0 + 0.01, 1500),
+      `${vol0.toFixed(2)} -> ${S().volume.toFixed(2)}`,
+    )
+    const vol1 = S().volume
+    for (let i = 0; i < 3; i++) await rueda(per.x, per.y, 120)
+    anota(
+      'bajar el volumen',
+      await hasta(() => S().volume < vol1 - 0.01, 1500),
+      `${vol1.toFixed(2)} -> ${S().volume.toFixed(2)}`,
+    )
+  } else {
+    anota('volumen con la perilla', false, 'no se pudo apuntar: ' + porQueNo('perilla'))
+  }
+
+  // --- 10. expulsar
+  const e = await apuntarConPaciencia('boton', 'eject')
+  if (e) {
+    await clic(e.x, e.y)
+    anota('expulsar', await hasta(() => S().loadedId === null, 2000), S().loadedId ?? 'vacio')
+  } else anota('expulsar', false, 'no se pudo apuntar: ' + porQueNo('boton', 'eject'))
+
+  // --- 11. guardar: la caja vuelve a su hueco
+  if (S().view === 'inspect') S().stopInspect()
+  await hasta(() => S().view === 'cabin', 1500)
+  anota('guardar la caja', S().view === 'cabin' && S().inspectId === null)
+}
+
+/* --------------------------------------------------------- casos de error */
+
+async function casosDeError(pasos: Paso[]) {
+  const anota = (p: string, ok: boolean, d?: string) => anotar(pasos, 'casos de error', p, ok, d)
+  const id = ALBUMS[0].id
+
+  const alEstadoDeArrastre = async (): Promise<Punto | null> => {
+    S().mirar(null)
+    if (!S().consoleOpen) S().toggleConsole()
+    S().inspect(id)
+    await cuadro()
+    S().toggleCase()
+    await dormir(120)
+    await camaraQuieta()
+    const dd = await esperarDiscoEnCaja(2500)
+    if (!dd) return null
+    await dobleClic(dd.x, dd.y)
+    await hasta(() => S().discoEnMano, 1500)
+    return dd
+  }
+
+  // a. soltar el clic FUERA de la ventana
+  let dd = await alEstadoDeArrastre()
+  if (dd && S().discoEnMano) {
+    soltar('pointerdown', dd.x, dd.y, { buttons: 1 })
+    await cuadro()
+    soltar('pointermove', dd.x + 40, dd.y - 30, { buttons: 1 })
+    await cuadro()
+    // el puntero sale de la ventana y se suelta afuera: solo llega el blur
+    window.dispatchEvent(new Event('blur'))
+    anota(
+      'soltar el clic fuera de la ventana',
+      await hasta(() => !S().discoEnMano, 1500) && S().loadedId === null,
+      `discoEnMano=${S().discoEnMano} loadedId=${S().loadedId}`,
+    )
+  } else anota('soltar el clic fuera de la ventana', false, 'no se pudo llegar al arrastre')
+
+  // b. cambiar de pestana a mitad del arrastre
+  S().stopInspect()
+  await dormir(100)
+  dd = await alEstadoDeArrastre()
+  if (dd && S().discoEnMano) {
+    soltar('pointerdown', dd.x, dd.y, { buttons: 1 })
+    await cuadro()
+    const r = aPantalla(RANURA)
+    soltar('pointermove', r.x, r.y, { buttons: 1 })
+    await cuadro()
+    // la pagina se esconde JUSTO encima de la ranura: no tiene que entrar
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    const ok = (await hasta(() => !S().discoEnMano, 1500)) && S().loadedId === null
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    anota('cambiar de pestana a mitad del arrastre', ok, `loadedId=${S().loadedId}`)
+  } else anota('cambiar de pestana a mitad del arrastre', false, 'no se pudo llegar al arrastre')
+
+  // c. clics rapidos seguidos sobre la tapa
+  S().stopInspect()
+  S().mirar(null)
+  if (S().consoleOpen) S().toggleConsole()
+  const t = await apuntar('tapa')
+  if (t) {
+    for (let i = 0; i < 8; i++) await clic(t.x, t.y)
+    await dormir(400)
+    const s = S()
+    anota(
+      'ocho clics rapidos en la tapa',
+      s.foco === 'console' && !s.inspectId && !s.discoEnMano,
+      `foco=${s.foco} abierta=${s.consoleOpen} inspect=${s.inspectId}`,
+    )
+  } else anota('ocho clics rapidos en la tapa', false, 'la tapa no esta en pantalla')
+
+  // d. doble clic en mitad de una transicion
+  S().mirar(null)
+  if (S().consoleOpen) S().toggleConsole()
+  const t2 = await apuntar('tapa')
+  if (t2) {
+    await clic(t2.x, t2.y) // arranca la transicion a la consola
+    await cuadro()
+    await dobleClic(t2.x, t2.y) // y encima, un doble clic
+    await dormir(600)
+    const s = S()
+    anota(
+      'doble clic durante la transicion',
+      !s.discoEnMano && (s.view === 'cabin' || !!s.inspectId),
+      `foco=${s.foco} abierta=${s.consoleOpen} view=${s.view}`,
+    )
+  } else anota('doble clic durante la transicion', false, 'la tapa no esta en pantalla')
+
+  // limpieza
+  S().stopInspect()
+  S().setDiscoEnMano(false)
+  if (S().consoleOpen) S().toggleConsole()
+  S().mirar(null)
+}
+
+/* ------------------------------------------------- cambiar de disco sonando */
+
+async function cambiarSonando(pasos: Paso[]) {
+  const anota = (p: string, ok: boolean, d?: string) => anotar(pasos, 'cambio en caliente', p, ok, d)
+  const a = ALBUMS[0].id
+  const b = ALBUMS[1].id
+  S().load(a)
+  await hasta(() => !S().leyendo && S().playing, 6000)
+  if (S().loadedId !== a) {
+    anota('poner el primero', false, S().loadedId ?? 'vacio')
+    return
+  }
+  anota('poner el primero', true)
+  // y ahora el segundo, SIN expulsar
+  S().inspect(b)
+  await cuadro()
+  S().toggleCase()
+  await dormir(120)
+  await camaraQuieta()
+  const dd = await esperarDiscoEnCaja(2500)
+  if (!dd) {
+    anota('agarrar el segundo', false, 'no se encuentra el disco')
+    return
+  }
+  await dobleClic(dd.x, dd.y)
+  await hasta(() => S().discoEnMano, 1500)
+  await camaraQuieta(18)
+  const tiro = await llevarALaRanura(dd)
+  anota(
+    'cambiar de disco sin expulsar',
+    await hasta(() => S().loadedId === b, 3000),
+    `${S().loadedId ?? 'vacio'} (a ${tiro.dist})`,
+  )
+  anota('y arranca', await hasta(() => !S().leyendo && S().playing, 6000))
+  S().eject()
+}
+
+/* --------------------------------------------------------------- el programa */
+
+export async function correr(): Promise<Reporte> {
+  if (corriendo) throw new Error('ya esta corriendo')
+  corriendo = true
+  errores.length = 0
+  const t0 = performance.now()
+  const pasos: Paso[] = []
+
+  try {
+    const lista = ALBUMS.slice(0, CUANTOS_DISCOS)
+    for (const a of lista) {
+      await unDisco(pasos, a.id, `${a.artist} — ${a.title}`)
+      // entre disco y disco, la escena vuelve a cero
+      S().stopInspect()
+      S().eject()
+      S().setDiscoEnMano(false)
+      if (S().consoleOpen) S().toggleConsole()
+      S().mirar(null)
+      await dormir(150)
+    }
+    await cambiarSonando(pasos)
+    await casosDeError(pasos)
+  } catch (e) {
+    pasos.push({
+      disco: '(la prueba)',
+      paso: 'excepcion',
+      ok: false,
+      detalle: String(e).slice(0, 300),
+      cpu: 0,
+    })
+  }
+
+  corriendo = false
+  reporte = {
+    pasos,
+    fallos: pasos.filter((p) => !p.ok),
+    errores: [...errores],
+    peorCuadro: pasos.reduce((m, p) => Math.max(m, p.cpu), 0),
+    discos: Math.min(CUANTOS_DISCOS, ALBUMS.length),
+    segundos: +((performance.now() - t0) / 1000).toFixed(1),
+  }
+  return reporte
+}
+
+export function ultimoReporte() {
+  return reporte
+}
+
+/* ------------------------------------------------------------------ enganche */
+
+export function instalarPrueba() {
+  if (!PRUEBA_FLUJO || typeof window === 'undefined') return
+  engancharErrores()
+  const w = window as unknown as Record<string, unknown>
+  w.__prueba = {
+    correr,
+    reporte: ultimoReporte,
+    blanco,
+    metro,
+    discos: CUANTOS_DISCOS,
+    listo: () => !!ctx,
+  }
+}

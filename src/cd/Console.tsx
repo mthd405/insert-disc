@@ -207,6 +207,8 @@ export function Console() {
             <mesh
               geometry={tapa?.geometry}
               material={material}
+              // blanco de la prueba del flujo. Ver prueba/flujo.ts
+              userData={{ prueba: 'tapa' }}
               /*
                 PRIMERO INCLINARSE, DESPUES ABRIR. Ver `Foco` en state/store.ts.
 
@@ -344,6 +346,8 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     <group
       ref={g}
       position={[K.cx + d.lado, baseY() + d.alto, z]}
+      // blanco de la prueba del flujo, uno por disco. Ver prueba/flujo.ts
+      userData={{ prueba: 'disco', pruebaId: album.id }}
       /*
         Girada 90 grados sobre Z: el ancho de 142 mm de la caja pasa a ser su altura
         y el lomo, que vive en el canto, queda mirando al techo. Mas el desfase de

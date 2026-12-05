@@ -17,6 +17,8 @@ import { VisorHolder } from '../cd/VisorHolder'
 import { HeadUnit } from '../cd/HeadUnit'
 import { Console } from '../cd/Console'
 import { InspectView } from '../cd/InspectView'
+import { Prueba } from '../prueba/Prueba'
+import { PRUEBA_FLUJO } from '../prueba/flujo'
 
 export function Scene() {
   /*
@@ -71,6 +73,8 @@ export function Scene() {
       />
       {/* mide cuanto tarda cada cuadro; se lee con __cuadros en la consola */}
       <Medidor />
+      {/* la prueba del flujo completo, solo con ?prueba=flujo. Ver prueba/flujo.ts */}
+      {PRUEBA_FLUJO && <Prueba />}
       <Effects />
     </>
   )
