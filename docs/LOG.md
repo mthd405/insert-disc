@@ -90,6 +90,47 @@ del vidrio: salteando los píxeles cuyo resultado sería cero, la diferencia ent
 encendida y apagada se pierde en el ruido de la medición. No es una aproximación, es la
 misma cuenta sin los ceros. Y `?mugre=0` la apaga de verdad, sin evaluar el mapa.
 
+### Y DESPUÉS: EL CONTORNO DE SELECCIÓN, QUE YO MISMO HABÍA EMPEORADO
+
+"La UI de selección tiene como muy poca resolución, se ve escalonado." Dos causas, y
+la segunda es consecuencia del `dpr` de más arriba.
+
+**El rayado no tenía antialias.** El ancho de cada diagonal estaba escrito en fracción
+del paso —`smoothstep(0.17, 0.05, …)`— y el paso medía unos nueve píxeles, así que
+toda la transición del smoothstep caía **dentro de un píxel**: el borde de cada línea
+lo resolvía el rasterizador y salía escalonado. Y como son cientos de líneas juntas, el
+escalón no se lee como un canto sino como un **moiré**: el rayado deja de verse a
+líneas y pasa a verse a trama gris de baja resolución. No mejora subiendo la
+resolución, porque el problema escala con ella.
+
+Ahora el ancho se mide contra `fwidth` —cuánto avanza el patrón en un píxel— así que la
+línea tiene el mismo canto a cualquier dpr. Y el paso se abre de 0,006 a 0,0105 del
+ancho (de 8,6 a 15 px de CSS): a nueve píxeles las líneas se tocaban.
+
+**La máscara iba a la mitad de la resolución.** El render target de la silueta se
+dimensionaba con `size` de R3F, que son **píxeles de CSS**, mientras el compositor
+dibuja a `size * dpr`. Con el dpr efectivo en 1,25 la diferencia se disimulaba; en
+cuanto el presupuesto de píxeles lo llevó a 2, la máscara quedó con la mitad de la
+resolución lineal del cuadro y el contorno salió de un gradiente muestreado en esa
+grilla gruesa. **Arreglar el dpr de la escena empeoró el contorno**, que es el tipo de
+cosa que no avisa: las dos partes estaban bien por separado.
+
+El grosor del filo también se multiplica ahora por el dpr, porque el 1,3 está en
+píxeles de CSS: sin eso el trazo adelgaza al subir la resolución, y medio píxel de
+trazo no se ve más nítido, se ve más débil y titila al moverse.
+
+Medido sobre el rayado, la parte del trazo que cae en valores intermedios —que es,
+literalmente, lo que pone el antialias—:
+
+| | antes | después |
+|---|---|---|
+| dpr 1,25 | 45,0 % | 56,1 % |
+| dpr 2 | 33,3 % | 51,1 % |
+
+A dpr 1,25, que es como lo venía viendo Santi, cada diagonal era una hilera de puntos
+sueltos; ahora es una línea. Probado sobre las tres cosas que usan el contorno: la tapa
+del apoyabrazos, la ranura del CD y los botones del equipo.
+
 ### QUÉ NO ANDA, O NO LO CERRÉ
 
 **Sigue la costura horizontal de un píxel** cerca del borde de arriba del parabrisas,
