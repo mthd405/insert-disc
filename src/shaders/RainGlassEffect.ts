@@ -53,6 +53,7 @@ uniform vec2  uGlassSize;
 uniform vec3  uWipe;   // x: periodo, y: duracion de la pasada, z: cuanto tarda en volver a mojarse
 uniform float uMugre;  // cuanta mugre tiene el vidrio por dentro
 uniform sampler2D uTile; // el azulejo de gotas horneado: RG normal, B espesor
+uniform vec2  uMaskSize; // texeles de la mascara de vidrios, para leerla sin filtrar
 
 float hash11(float p){
   p = fract(p * 0.1031);
@@ -513,6 +514,33 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     que están delante del parabrisas y por lo tanto de este lado del agua.
   */
   vec4 m = texture2D(uMask, uv);
+  /*
+    LA COSTURA DEL PARABRISAS ERA ESTO.
+
+    La raya de un pixel que cruzaba la pantalla de lado a lado arriba del cuadro.
+    Durante dos rondas se la busco en la geometria y despues en el lightmap, y no
+    estaba en ninguno: con el posproceso apagado desaparece, y con SOLO este pase
+    prendido aparece entera.
+
+    La mascara de vidrios es de media resolucion —un texel son cuatro pixeles del
+    lienzo— y se lee con filtro lineal. En el borde de arriba del parabrisas, que
+    queda escondido detras del techo, ese filtro mezcla un texel de vidrio (a 1,1 m)
+    con uno vacio (a 0 m) y entrega un vidrio inventado a medio metro: MAS CERCA que
+    el techo. Con eso las dos condiciones de abajo se cumplen, y durante una fila
+    llueve sobre el techo, con su bruma y su dispersion. De ahi una raya clara,
+    recta y de punta a punta: la forma de un borde de textura, no de un objeto.
+
+    La presencia y la distancia se leen entonces del texel entero, sin mezclar: un
+    vidrio esta o no esta, y a una distancia o a otra, pero no a la mitad. Las
+    coordenadas de superficie (zw) siguen saliendo de la lectura filtrada, porque
+    esas si son continuas y de ellas cuelgan las gotas.
+
+    No se ve escalonado en ningun borde visible: todos los bordes del vidrio estan
+    tapados por algo que esta DELANTE (el marco, el pilar, el tablero), y ahi el corte
+    lo decide la profundidad de la escena, que va a resolucion completa.
+  */
+  vec4 mN = texture2D(uMask, (floor(uv * uMaskSize) + 0.5) / uMaskSize);
+  m.rg = mN.rg;
   float sceneDist = linearDepth(depth);
   float beyond = smoothstep(0.03, 0.30, sceneDist - m.g);
   /*
@@ -902,6 +930,7 @@ export class RainGlassEffect extends Effect {
         ['uScatter', new THREE.Uniform(scatter)],
         ['uMugre', new THREE.Uniform(mugre)],
         ['uTile', new THREE.Uniform(null)],
+        ['uMaskSize', new THREE.Uniform(new THREE.Vector2(2, 2))],
         ['uGlassSize', new THREE.Uniform(new THREE.Vector2(1.41, 0.215))],
 
         ['uWipe', new THREE.Uniform(new THREE.Vector3(0, 0, 0))],
@@ -924,6 +953,12 @@ export class RainGlassEffect extends Effect {
   syncCamera(camera: THREE.PerspectiveCamera) {
     this.uniforms.get('uNear')!.value = camera.near
     this.uniforms.get('uFar')!.value = camera.far
+    // el tamaño de la mascara cambia con la ventana: se copia cada cuadro, es gratis
+    const m = this.uniforms.get('uMask')!.value as THREE.Texture | null
+    const img = m?.image as { width?: number; height?: number } | undefined
+    if (img?.width && img?.height) {
+      ;(this.uniforms.get('uMaskSize')!.value as THREE.Vector2).set(img.width, img.height)
+    }
   }
 
   set intensity(v: number) {

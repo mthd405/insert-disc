@@ -406,10 +406,13 @@ def main():
         costura queda igual. Queda el argumento porque la cuenta sigue siendo cierta
         y porque probar otro valor no tiene que costar editar el archivo.
 
-        Lo que si se sabe de la costura: esta EN el lightmap. Apagando `lightMap` en
-        los materiales del interior desaparece (el pico de brillo de esa fila pasa de
-        4.5 a 0.5), y no se mueve ni con rugosidad rasante ni sacando los mipmaps, o
-        sea que no es reflejo ni filtrado.
+        La costura al final no tenia nada que ver con el horneado: era la mascara de
+        vidrios del efecto de lluvia, leida con filtro lineal en un borde escondido
+        detras del techo (ver src/shaders/RainGlassEffect.ts, "LA COSTURA DEL
+        PARABRISAS ERA ESTO"). Apagar el lightmap la hacia desaparecer solo porque
+        dejaba esa zona a oscuras: la raya era luz SUMADA, y sin luz debajo no hay
+        nada que sumar. Vale como advertencia sobre lo que prueba un "si lo apago, se
+        va".
         '''
         margen = float(C.arg('margen', '0.012'))
         for o in objs:
