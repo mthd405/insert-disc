@@ -50,7 +50,24 @@ const WINDSHIELD = {
   tilt: 0.651, // 37.3 grados respecto de la vertical
 }
 
-const VENTANILLA = { x: 0.7, y: 0.845, z: 0.08, largo: 0.78, alto: 0.19 }
+/*
+  DOC 09, C: LA VENTANILLA DEL CONDUCTOR ESTABA MOJADA A MEDIAS.
+
+  El plano iba de y 0.75 a 0.94 y de z -0.31 a 0.47, y la abertura de verdad —medida
+  tirando rayos desde el ojo del conductor contra el modelo— va del alfeizar, que baja
+  en diagonal de 0.73 adelante a 0.63 en el medio, hasta 0.88 arriba. Todo el tercio
+  de abajo de la ventanilla no tenia vidrio, y sin vidrio no hay gotas: se veia la
+  calle limpia debajo de una franja mojada.
+
+  No alcanzaba con bajarlo. El tapizado de la puerta esta entre x 0.69 y 0.80, o sea
+  DETRAS del plano viejo (en 0.70): con el vidrio bajado, la mascara —que moja lo que
+  esta mas lejos que el vidrio— mojaba la puerta. Es exactamente el bug que habia
+  hecho subir el plano la otra vez. La solucion es ponerlo donde esta un vidrio de
+  verdad, AFUERA, en la piel de la puerta: en x 0.80 todo el marco (puerta, pilar,
+  riel del techo) queda delante y seco solo, y el plano puede ser tan grande como la
+  abertura mas un margen, sin cortar nada.
+*/
+const VENTANILLA = { x: 0.8, y: 0.775, z: 0.325, largo: 1.55, alto: 0.35 }
 
 /** `?vidrio=1` pinta los vidrios de fucsia opaco, para verificar que calcen. */
 const DEBUG_VIDRIO =

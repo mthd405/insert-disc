@@ -499,7 +499,13 @@ vec4 azulejoDeGotas(vec2 p, float retencion, float vert){
     vertical no. En la ventanilla el agua queda a parches que el viento barrio, que es
     como se ve de verdad un vidrio lateral bajo la lluvia.
   */
-  float parches = mix(1.0, smoothstep(0.38, 0.62, ruidoVal(p * 22.0 + 3.1)), vert);
+  /*
+    Doc 09, C: los parches iban de 0 a 1, o sea que la mitad de la ventanilla quedaba
+    SIN gotas, a manchas de cinco centimetros. Leido de lejos era un vidrio seco con
+    islas mojadas. Ahora el parche mas barrido conserva el 55 % del agua: la variacion
+    sigue, pero el vidrio esta mojado parejo en toda su superficie.
+  */
+  float parches = mix(1.0, mix(0.55, 1.0, smoothstep(0.38, 0.62, ruidoVal(p * 22.0 + 3.1))), vert);
   g.z *= parches * mix(1.0, retencion * 2.0, vert);
   return g;
 }
@@ -727,7 +733,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     lo que hace el agua.
   */
   float agua = 1.0;
-  if (uWipe.x > 0.0) {
+  /*
+    SOLO EN EL PARABRISAS. Doc 09, C: "la ventanilla izquierda tiene gotas en una
+    mitad y la otra mitad lisa, como si estuviera limpia". Era esto: el barrido se
+    calculaba en TODOS los vidrios, con el pivote puesto en las coordenadas de cada
+    uno, asi que sobre la ventanilla del conductor la escobilla tambien pasaba —un
+    arco que recorria el vidrio de un lado al otro— y detras suyo el agua volvia de a
+    poco. Una ventanilla no tiene limpiaparabrisas. El parabrisas tiene verticalidad
+    0,39 (37 grados) y las ventanillas 1, asi que el corte en 0,7 los separa sin dudas.
+  */
+  if (uWipe.x > 0.0 && vert < 0.7) {
     // el pivote tambien va en coordenadas del vidrio: la escobilla barre el
     // parabrisas, no la pantalla
     vec2 pivote = vec2(uGlassSize.x * 0.46, -uGlassSize.y * 1.3);
