@@ -421,12 +421,13 @@ const Z_CORTINAS = FRENTE - 0.0015
 let cortinasAbiertas = 0
 /*
   Cuanto asoma el disco al expulsar, en la misma escala que `fuera` (0 adentro, 1
-  afuera del todo). Da 38 mm de disco afuera, que es lo que saca un equipo de verdad:
-  lo suficiente para agarrarlo con dos dedos y no tanto como para que el disco se
-  coma la botonera del frente. La primera version sacaba la mitad del disco —60 mm—
-  y tapaba el equipo entero.
+  afuera del todo). Da 50 mm de disco afuera: lo suficiente para agarrarlo con dos
+  dedos y para que desde la pose de radio, que lo ve casi de canto, se lea una
+  medialuna y no una rayita (con 38 mm no se encontraba). No mas: la primera version
+  sacaba la mitad del disco —60 mm— y tapaba el equipo entero; con 50 la medialuna
+  llega al borde de arriba del display y no toca el texto ni la botonera.
 */
-const EXPULSADO = 0.356
+const EXPULSADO = 0.445
 /*
   CUANDO EL DISCO SE VA DE LA RANURA, que pasa dos veces: cuando lo agarras y cuando
   lo echa el que entra detras.
@@ -439,7 +440,7 @@ const EXPULSADO = 0.356
 
   Agarrado es mas corto que echado a proposito: tu mano es mas rapida que el motor.
 */
-const AGARRADO = 0.44
+const AGARRADO = 0.53
 const SALIDA_MANO = 170
 const SALIDA = 520
 const PLANO_FRENTE = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(UNIT_Z + Z_RANURA))
@@ -527,12 +528,16 @@ function DiscoRanura({
   if (!album) return null
   return (
     /*
-      Acostado (un cuarto de vuelta sobre X), centrado en la abertura de la ranura.
+      Acostado, centrado en la abertura de la ranura, CON LA ETIQUETA ARRIBA, como se
+      pone un disco en un equipo de auto. Con +PI/2 quedaba al reves: desde la pose de
+      radio la camara lo ve casi de canto (unos 11 grados) y lo que veia era la cara
+      espejada, que refleja el interior oscuro: el disco expulsado no se veia. Con la
+      etiqueta arriba se lee una medialuna con el arte del disco encima del display.
     */
     <group
       ref={g}
       position={[SLOT_X, SLOT_Y, Z_RANURA]}
-      rotation={[Math.PI / 2, 0, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
       // blanco de la prueba del flujo: el disco que asoma. Ver prueba/flujo.ts
       userData={{ prueba: 'disco-ranura', pruebaId: album.id }}
       /*
