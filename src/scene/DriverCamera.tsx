@@ -359,6 +359,8 @@ export function DriverCamera() {
     [],
   )
 
+  const ultimoRayo = useRef({ q: new THREE.Quaternion(), p: new THREE.Vector3() })
+
   useFrame((state, delta) => {
     const target = POSES[poseKey]
     const c = cur.current
@@ -409,6 +411,39 @@ export function DriverCamera() {
     if (Math.abs(camera.fov - c.fov) > 0.001) {
       camera.fov = c.fov
       camera.updateProjectionMatrix()
+    }
+
+    /*
+      LO QUE QUEDA BAJO EL CURSOR CUANDO SE MUEVE LA CAMARA Y NO EL MOUSE (doc 08, A).
+
+      R3F solo hace el raycast cuando llega un evento del puntero. Si la camara se
+      mueve sola —el resorte que te lleva al apoyabrazos, el mouse quieto en un borde
+      con la cabeza todavia girando— el objeto se va de abajo del cursor y el cartel y
+      el contorno se quedan pegados a algo que ya no estas señalando. Con el mouse
+      quieto, eso era el "se buguea".
+
+      `events.update` repite el ultimo movimiento del puntero contra la camara de
+      ahora. Se llama solo cuando la vista cambio de verdad (mas que la respiracion) y
+      nunca con un boton apretado: en mitad de un arrastre, repetir un movimiento viejo
+      moveria el disco.
+    */
+    /*
+      Y no mientras la camara VIAJA entre poses: bajando al apoyabrazos con el mouse
+      quieto, cada caja de la fila pasaba bajo el cursor, se levantaba y sonaba su
+      golpecito, una matraca. En el viaje el contorno igual sigue al objeto (se dibuja
+      donde esta, ver HoverMask); el rayo se repite en cuanto la camara se asienta.
+    */
+    const viajando = v3.pos.lengthSq() > 0.05 * 0.05 || v3.look.lengthSq() > 0.08 * 0.08
+    const ult = ultimoRayo.current
+    const giro = 1 - Math.abs(camera.quaternion.dot(ult.q))
+    if (!viajando && (giro > 2e-6 || camera.position.distanceToSquared(ult.p) > 0.004 * 0.004)) {
+      const ev = (state.internal.lastEvent as { current: PointerEvent | null }).current
+      if (ev && !ev.buttons && !useStore.getState().discoEnMano) {
+        camera.updateMatrixWorld()
+        state.events.update?.()
+      }
+      ult.q.copy(camera.quaternion)
+      ult.p.copy(camera.position)
     }
   })
 
