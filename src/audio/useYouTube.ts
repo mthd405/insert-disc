@@ -159,13 +159,18 @@ export function useYouTube(contenedor: HTMLDivElement | null): EstadoReproductor
   }, [playing, power, leyendo, videoId])
 
   // --- volumen y mudo, que son los de la perilla y la tecla M
+  /*
+    Dependen tambien del `estado`: antes de que el reproductor este listo estas
+    llamadas no hacen nada (ver `llamar` en youtube.ts), asi que se repiten cuando
+    pasa a listo y el volumen de la perilla no se pierde.
+  */
   useEffect(() => {
     repro.current?.setVolumen(volume)
-  }, [volume])
+  }, [volume, estado])
 
   useEffect(() => {
     repro.current?.setMudo(mute)
-  }, [mute])
+  }, [mute, estado])
 
   /*
     --- EL RELOJ

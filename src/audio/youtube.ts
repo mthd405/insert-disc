@@ -219,30 +219,47 @@ export class ReproductorYT {
     else this.player.cueVideoById(videoId)
   }
 
+  /*
+    LOS METODOS DEL REPRODUCTOR EXISTEN RECIEN CUANDO ESTA LISTO.
+
+    `new YT.Player` devuelve el objeto en el acto, pero `stopVideo`, `setVolume` y
+    compañia los pega la API despues, cuando el iframe termino de cargar. Llamarlos
+    antes tira un TypeError, y como estas llamadas salen de un efecto de React, el
+    error tumbaba la pagina entera: la prueba del flujo lo encontro expulsando un disco
+    con el reproductor todavia cargando (doc 09). Antes de `onReady` no hay nada que
+    parar ni que bajar: lo que importa queda en `pendiente` o se aplica al llegar.
+  */
+  private llamar(f: (p: NonNullable<typeof this.player>) => void) {
+    if (!this.player || !this.listo) return
+    try {
+      f(this.player)
+    } catch {
+      // el iframe se fue o la API cambio: el equipo sigue andando sin musica
+    }
+  }
+
   play() {
-    this.player?.playVideo()
+    this.llamar((p) => p.playVideo())
   }
 
   pause() {
-    this.player?.pauseVideo()
+    this.llamar((p) => p.pauseVideo())
   }
 
   stop() {
     this.videoActual = null
     this.pendiente = null
-    this.player?.stopVideo()
+    this.llamar((p) => p.stopVideo())
     this.avisos.onEstado?.('vacio')
   }
 
   /** volumen de 0 a 1, como lo maneja la perilla */
   setVolumen(v: number) {
-    this.player?.setVolume(Math.round(Math.min(1, Math.max(0, v)) * 100))
+    this.llamar((p) => p.setVolume(Math.round(Math.min(1, Math.max(0, v)) * 100)))
   }
 
   setMudo(m: boolean) {
-    if (!this.player) return
-    if (m) this.player.mute()
-    else this.player.unMute()
+    this.llamar((p) => (m ? p.mute() : p.unMute()))
   }
 
   /** segundos del tema, leidos del reproductor. Es lo que muestra el display. */
