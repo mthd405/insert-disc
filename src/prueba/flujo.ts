@@ -1334,6 +1334,29 @@ async function casosDeError(pasos: Paso[]) {
     `vistos=${vistos} dobles=${dobles} contorno=${hayContorno()} cartel=${S().hover}`,
   )
 
+  /*
+    f. doc 09, B: el interruptor de la luz, encastrado en el lateral del hueco. Con el
+    apoyabrazos enfocado: cartel, contorno, y un clic que prende y otro que apaga.
+  */
+  S().mirar('console')
+  if (!S().consoleOpen) S().toggleConsole()
+  await camaraQuieta()
+  const sw = await apuntarConPaciencia('interruptor')
+  if (sw) {
+    const antes = S().luzConsola
+    await mover(sw.x, sw.y)
+    await cuadro()
+    anota(
+      'interruptor: cartel y contorno',
+      /Turn the light/.test(S().hover ?? '') && (await hasta(() => hayContorno(), 1000)),
+      `cartel=${S().hover} contorno=${hayContorno()}`,
+    )
+    await clic(sw.x, sw.y)
+    anota('interruptor: un clic cambia la luz', await hasta(() => S().luzConsola !== antes, 1000), `luz=${S().luzConsola}`)
+    await clic(sw.x, sw.y)
+    anota('interruptor: otro clic la vuelve', await hasta(() => S().luzConsola === antes, 1000), `luz=${S().luzConsola}`)
+  } else anota('interruptor', false, 'no se pudo apuntar: ' + porQueNo('interruptor'))
+
   // limpieza
   S().stopInspect()
   S().setDiscoEnMano(false)

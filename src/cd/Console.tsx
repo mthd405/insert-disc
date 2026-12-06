@@ -344,7 +344,7 @@ export function Console() {
       </group>
 
       <ConsoleLight on={open} />
-      <Interruptor visible={open} />
+      <Interruptor />
     </group>
   )
 }
@@ -501,55 +501,132 @@ function baseY() {
 /**
  * El interruptor de la luz del compartimento.
  *
- * Es un botoncito en el borde de adelante del hueco, del tamano de una una. Existe
- * porque la luz tiene que ser una decision y no un automatismo: con la luz apagada
- * los lomos se leen solo con lo que entra de la calle, que es como se veian de
- * verdad, y prenderla es un gesto que uno elige. Eso ademas le da a la escena algo
- * que hacer con las manos, que es de lo que se trata.
+ * Existe porque la luz tiene que ser una decision y no un automatismo: con la luz
+ * apagada los lomos se leen solo con lo que entra de la calle, que es como se veian
+ * de verdad, y prenderla es un gesto que uno elige.
  *
- * Se ilumina a si mismo apenas cuando esta prendido, que es lo que hace cualquier
- * interruptor de auto para que lo encuentres a oscuras.
+ * DOC 09, B: ESTABA FLOTANDO. Era una cajita a 2,8 cm del borde del hueco, sobre el
+ * vacio entre el hueco y la consola del auto. Ahora va donde la pondria una fabrica:
+ * ENCASTRADA en la pared lateral del hueco, del lado del conductor, cerca del borde de
+ * arriba y hacia atras, que es donde cae la mano izquierda apoyada en el apoyabrazos.
+ *
+ * Es una tecla basculante de los 90: un marco negro rebajado en el plastico, la tecla
+ * adentro que se hunde de un lado o del otro, y un LED ambar del tamano de una cabeza
+ * de alfiler que dice si esta prendida. El LED apagado conserva un rescoldo, que es
+ * lo que hace cualquier tecla de auto para que la encuentres a oscuras.
  */
-function Interruptor({ visible }: { visible: boolean }) {
+/** la cara de afuera de la pared del hueco, del lado del conductor */
+const PARED_X = K.cx - 0.075 - 0.009
+const TECLA = { w: 0.019, h: 0.0105 }
+const BASCULA = 0.16
+
+function Interruptor() {
   const encendida = useStore((s) => s.luzConsola)
   const toggle = useStore((s) => s.toggleLuzConsola)
   const setHover = useStore((s) => s.setHover)
-  if (!visible) return null
+  const foco = useStore((s) => s.foco)
+  const discoEnMano = useStore((s) => s.discoEnMano)
+  const tecla = useRef<THREE.Mesh>(null)
+  const led = useRef<THREE.MeshBasicMaterial>(null)
+  const ang = useRef(encendida ? BASCULA : -BASCULA)
+  const angVel = useRef(0)
   /*
-    Va en el borde de ACA, el que te queda cerca (z1), no en el del fondo. La primera
-    version estaba en el borde lejano y quedaba tapada por la fila de cajas: el
-    compartimento se mira desde arriba y hacia adelante, asi que todo lo que este
-    detras de los discos no existe.
+    Responde con el apoyabrazos enfocado, como todo lo chico (ver `Foco` en el store):
+    desde la pose de cabina la tecla mide cuatro pixeles.
   */
+  const activo = foco === 'console' && !discoEnMano
+
+  useFrame((_, dt) => {
+    /*
+      La tecla bascula con un resorte firme y corto: un clic de tecla de auto es
+      seco, pasa un pelo y se clava. Sin esto el cambio de lado era de un cuadro.
+    */
+    const quiero = encendida ? BASCULA : -BASCULA
+    let resto = Math.min(dt, 0.1)
+    while (resto > 0) {
+      const h = Math.min(resto, 1 / 240)
+      const a = 1400 * (quiero - ang.current) - 2 * 0.45 * Math.sqrt(1400) * angVel.current
+      angVel.current += a * h
+      ang.current += angVel.current * h
+      resto -= h
+    }
+    if (tecla.current) tecla.current.rotation.y = ang.current
+    if (led.current) {
+      // el LED llega en un instante pero no de golpe: es un LED detras de un difusor
+      const k = 1 - Math.pow(0.0005, dt)
+      const o = encendida ? 1 : 0.1
+      led.current.opacity += (o - led.current.opacity) * k
+    }
+  })
+
   return (
-    <group position={[K.cx - 0.112, K.top + 0.006, K.z1 - 0.03]} rotation={[-0.2, 0, 0]}>
-      {/* el embellecedor, para que se lea como un interruptor y no como una mancha */}
-      <mesh>
-        <boxGeometry args={[0.034, 0.006, 0.02]} />
-        <meshStandardMaterial color="#09090b" roughness={0.6} metalness={0.2} />
+    <group
+      /*
+        Sobre la cara exterior de la pared, 2,2 cm por debajo del borde y 4 cm antes
+        de la bisagra. Girado para que su frente (+Z local) mire al conductor (-X).
+      */
+      position={[PARED_X - 0.0004, K.top - 0.024, K.z1 - 0.045]}
+      rotation={[0, -Math.PI / 2, 0]}
+      userData={{ prueba: 'interruptor' }}
+      onClick={
+        activo
+          ? (e) => {
+              e.stopPropagation()
+              audio.clickPlastic(0.8)
+              toggle()
+              setHover(useStore.getState().luzConsola ? 'Turn the light off' : 'Turn the light on')
+            }
+          : undefined
+      }
+      onPointerOver={
+        activo
+          ? (e) => {
+              e.stopPropagation()
+              setHover(encendida ? 'Turn the light off' : 'Turn the light on')
+              marcarSenalado(e.eventObject)
+            }
+          : undefined
+      }
+      onPointerOut={
+        activo
+          ? () => {
+              setHover(null)
+              marcarSenalado(null)
+            }
+          : undefined
+      }
+    >
+      {/* el marco: un bisel negro apenas saliente, mas grande que la tecla */}
+      <mesh position={[0, 0, 0.0007]}>
+        <boxGeometry args={[TECLA.w + 0.0055, TECLA.h + 0.0055, 0.0014]} />
+        <meshStandardMaterial color="#0b0b0d" roughness={0.5} metalness={0.15} />
       </mesh>
-      <mesh
-        position={[0, 0.0042, 0]}
-        onClick={(e) => {
-          e.stopPropagation()
-          audio.clickPlastic(0.7)
-          toggle()
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          setHover(encendida ? 'Turn the light off' : 'Turn the light on')
-        }}
-        onPointerOut={() => setHover(null)}
-      >
-        <boxGeometry args={[0.022, 0.004, 0.012]} />
-        <meshStandardMaterial
-          color={encendida ? '#3a2514' : '#141418'}
-          emissive={encendida ? '#ffb04c' : '#ff7a1c'}
-          // apagado tambien tiene un rescoldo: un interruptor de auto se ilumina
-          // apenas para que lo encuentres a oscuras
-          emissiveIntensity={encendida ? 1.6 : 0.26}
-          roughness={0.45}
-        />
+      {/* el hueco del marco, donde se hunde la tecla */}
+      <mesh position={[0, 0, 0.00145]}>
+        <planeGeometry args={[TECLA.w + 0.0008, TECLA.h + 0.0008]} />
+        <meshBasicMaterial color="#010102" />
+      </mesh>
+      {/*
+        La tecla, que bascula sobre su eje vertical: se hunde de un lado o del otro. El
+        simbolo y el LED van PEGADOS a ella, como hijos, y basculan con ella.
+      */}
+      <mesh ref={tecla} position={[0, 0, 0.0016]}>
+        <boxGeometry args={[TECLA.w, TECLA.h, 0.0026]} />
+        <meshStandardMaterial color="#17171b" roughness={0.42} metalness={0.05} />
+        {/* una lamparita grabada, apenas mas clara que la tecla */}
+        <mesh position={[-0.004, 0.0006, 0.00135]}>
+          <circleGeometry args={[0.0017, 16]} />
+          <meshBasicMaterial color="#3a3a40" />
+        </mesh>
+        <mesh position={[-0.004, -0.0018, 0.00135]}>
+          <planeGeometry args={[0.0014, 0.0012]} />
+          <meshBasicMaterial color="#3a3a40" />
+        </mesh>
+        {/* el LED */}
+        <mesh position={[0.0055, 0, 0.0014]}>
+          <circleGeometry args={[0.0009, 12]} />
+          <meshBasicMaterial ref={led} color="#ffae3c" transparent opacity={encendida ? 1 : 0.1} toneMapped={false} />
+        </mesh>
       </mesh>
     </group>
   )
