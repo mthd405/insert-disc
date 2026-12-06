@@ -1,5 +1,115 @@
 # LOG de la sesión larga
 
+## Ronda 20 — doc 08: selección, el CD en la mano, la radio modelada y el pulido
+
+### LA PRUEBA
+
+**Completa, 19 de 19 discos: 259 pasos, cero fallos, cero errores de consola, 354 s.
+Peor cuadro de toda la corrida: 17,5 ms.** Además, con un disco, después de cada cambio
+de interacción (25 pasos, cero fallos cada vez) y en tres tamaños de ventana: 1280 x
+800, 800 x 900 y 1400 x 560.
+
+### A — EL CONTORNO SIGUE AL OBJETO (`capturas/A1-contorno-sigue-al-objeto.jpg`)
+
+La máscara se dibuja adentro del `update` del efecto de contorno, o sea durante el
+render del compositor, con la cámara y las matrices del MISMO cuadro. El fundido de
+salida sigue dibujando el objeto que se fue en su posición actual, y cada objeto tiene
+su fuerza propia: pasar rápido de uno a otro apaga uno y prende el otro. Medido con la
+cámara moviéndose 80 px por cuadro: el contorno queda a 3,8 px del objeto (mediana).
+La tira A1 son doce cuadros seguidos de la perilla con la cámara en movimiento.
+
+### B — EL CD EN LA MANO
+
+- **B1, nunca sale del cuadro.** El disco vive en el espacio de la cámara, no del
+  mundo: antes, mientras la cámara viajaba a la radio, el disco "se quedaba atrás", y
+  atrás era más cerca del lente (la prueba lo midió a 20 cm de la cara, ocupando 1,4
+  veces el alto de la pantalla). Ahora su esfera se recorta al 80 % central con la
+  profundidad real, y se ubica DESPUÉS de que la cámara se movió (prioridad 0.5, la
+  misma lección que el contorno). Va a 40 cm en vez de 30: a 30 ocupaba el 58 % del alto
+  y el recorte no lo dejaba ir a la mano, quedaba tapando el display.
+- **B2, near.** Queda en 5 cm, que ya estaba en el rango que pide el documento. Lo más
+  cerca que hay desde la pose de radio es el disco en la mano (32 a 64 cm) y el frente
+  del equipo (57 cm), muy lejos de cortarse.
+- **B3.** Agarrar el disco lleva la cámara sola a la radio con el disco en la mano; la
+  caja vacía vuelve a su lugar en la consola, abierta.
+- **B4.** La ranura lo atrapa desde unos centímetros: alcanza con dejarlo un instante
+  en la boca (0,35 s) o soltarlo cerca; se alinea solo y entra tapado por el frente.
+  Soltado lejos vuelve a la mano, no se cae ni desaparece. Lo mismo si soltás el clic
+  fuera de la ventana o cambiás de pestaña.
+- **B5.** Casos nuevos en la prueba: el disco en el cuadro durante 60 cuadros y en ocho
+  posiciones extremas del puntero, soltar lejos, rueda hacia atrás, soltar fuera de la
+  ventana, cambiar de pestaña.
+
+### C — LA RADIO, MODELADA POR SCRIPT (`blender/radio_modelo.py`)
+
+Clay: `capturas/C2-radio-clay.jpg`. Control Blender contra web desde la pose de radio:
+`capturas/C1-radio-blender-vs-web.jpg`.
+
+- **Medidas de un single DIN de los 90**: marco 206 x 58 mm que tapa el hueco medido
+  (201,5 x 54,2), nariz desmontable 200 x 53 x 4,3 mm con el canto redondeado.
+- **Piezas separadas con su pivote**: `radio_body`, `radio_bisel`, `radio_display`,
+  `radio_slot`, `radio_cortina_sup/inf`, `radio_knob_vol`, `radio_btn_*` (prev, play,
+  next, eject, vol_menos, vol_mas) y sus `radio_icono_*`. El export de este script NO
+  aplica la posición, así que el nodo del glb trae el pivote, y `HeadUnit` toma de ahí
+  dónde va cada cosa: el modelo manda.
+- **La ranura**: abertura de 125 x 2,2 mm, labio plateado con chaflán hacia adentro
+  (agarra el filo de luz), cavidad negra de 3,5 cm y dos cortinas de fieltro que se
+  abren cuando el disco las atraviesa.
+- **Forma corregida contra referencias** antes de materializar. El primer clay copiaba
+  la procedural (ranura abajo, botones apretados al lado de la perilla). Comparado con
+  equipos de CD de la época —la foto de dominio público "Kenwood KDC-W4527" de Wikimedia
+  Commons y la familia Pioneer DEH / Sony CDX— quedó: ranura arriba casi de lado a
+  lado, display grande con marco plateado, perilla al costado, fila de teclas anchas
+  abajo y el eject chico al lado de la ranura.
+- **Partes que se pierden, encontradas y medidas**:
+  1. La radio VIEJA, la que viene dibujada en el tablero del modelo, sobresale hasta
+     -0.4262 (su perilla) y -0.4276 (botones y esquinas), y la cara nueva estaba en
+     -0.4296: se veía la perilla vieja atravesando el display. Medido vértice por vértice
+     en el navegador. El equipo avanzó 4,5 mm (cara en -0.4251) y el marco llega a
+     -0.4266, así que la tapa entera.
+  2. Los íconos que apuntan a la izquierda (anterior) tenían las caras al revés y el
+     navegador los descartaba: el "anterior" era una rayita.
+  3. El LCD salía cabeza abajo sobre la geometría del glb (las UV de glTF vienen con la V
+     invertida); va en un plano propio con el tamaño y el lugar del glb.
+  4. La luz horneada no se conectaba: el material del horneado nace como `body.001` y
+     se lo buscaba por nombre. Ahora se lee de la malla.
+  El script además revisa caras sin área y aristas abiertas en cada pieza: cero.
+- **Luz horneada** en Cycles con las mismas luces y albedos que el interior
+  (`--bake` sobre `radio_base.blend`), como lightMap del frente.
+- **Display legible desde la pose de radio** (TRACK 01 / SPEAK TO ME se lee en la
+  captura C1), íconos que se iluminan en verde con el equipo prendido.
+- Se borraron `src/cd/RadioModelo.tsx` y `blender/radio_prueba.py`: el enchufe para una
+  radio hecha a mano y su carta de ajuste, que escribía el mismo `radio.glb`.
+
+### D — PULIDO
+
+- **El disco en la mano tiene inercia**: un resorte subamortiguado (zeta 0.72) en vez
+  del exponencial. Al soltarlo lejos vuelve y se pasa un pelo, como algo con peso.
+- **El tirón del mecanismo**: entrando, la mano empuja a velocidad de mano hasta el 62 %
+  del recorrido (0,4 s) y ahí los rodillos lo chupan en 0,15 s. Simulado fuera del
+  navegador antes de ponerlo: estable, el sobrepaso queda adentro, donde no se ve.
+- **La tapa rebota apenas** contra el marco al cerrarse (restitución 0.12, solo si llega
+  con velocidad; no alcanza para que se vea la fila de discos). Abriendo ya frenaba al
+  final: es el resorte de la ronda 19.
+- **Teclas que se hunden** 1,4 mm con un pulso de 0,16 s y vuelven solas.
+- **GPU**: medido con la consulta de tiempo de WebGL2 desde la pose de radio, con el
+  equipo y sin él: 5,7 ms contra 6,0. El equipo nuevo no cuesta nada medible (tapa lo
+  que hay detrás). Muy dentro del presupuesto de 2 ms.
+
+### QUÉ QUEDÓ PENDIENTE
+
+- **Los testigos rojos de `DashDetails.tsx`** están 8 cm por delante de la cara de la
+  radio: desde la pose de radio caen sobre la fila de teclas y se leen como luces del
+  equipo. No los toqué porque son de la composición del tablero; si querés, los bajo
+  al instrumental de verdad.
+- **El frente es oscuro de noche.** Es lo honesto con esta luz, y lo que se lee son el
+  LCD, los íconos encendidos y los filos plateados; el relieve de las teclas se ve
+  apenas. Si lo querés más legible, la palanca es una luz de cortesía del tablero, no
+  aclarar el plástico.
+- El lightmap del equipo es de 1024 px y pesa casi todo el `radio.glb` (1 MB).
+- No se grabó video del contorno: la evidencia es la tira de doce cuadros (A1) y la
+  medición de 3,8 px.
+
 ## Ronda 19 — el apoyabrazos se abre con un clic
 
 Decisión de Santi: "Pasalo a un clic". Un clic sobre la tapa (o sobre una caja que
