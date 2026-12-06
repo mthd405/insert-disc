@@ -9,6 +9,39 @@ import { ALBUMS, useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
 import { Disco } from './Disco'
 
+/** a que distancia de los ojos se lleva el disco: cerca, pero entero en cuadro */
+/*
+  40 cm y no 30: con el 35 mm, a 30 cm el CD ocupaba el 58 % del alto del cuadro y el
+  recorte no lo dejaba ir a la mano —quedaba en el medio, tapando el display—. A 40 cm
+  ocupa el 44 %, descansa abajo a la derecha y la radio, a 60 cm, sigue detras.
+*/
+const DISTANCIA_MANO = 0.4
+/** el radio del CD, para el recorte al cuadro */
+const RADIO_DISCO = 0.06
+/** la esfera del disco queda adentro del 80 % central del cuadro: 10 % de margen por lado */
+const MARGEN_CUADRO = 0.8
+/** el disco descansando en la mano: abajo a la derecha */
+const DESCANSO = new THREE.Vector2(0.5, -0.36)
+/** cuanto tarda la ranura en tomar el disco una vez atrapado */
+const ATRAPE_MS = 170
+/** cuanto hay que dejarlo en la boca para que la ranura lo atrape sola */
+const BOCA_S = 0.35
+
+/** donde empieza el disco de la ranura respecto de la boca: ver DiscoRanura */
+const BOCA_AFUERA = new THREE.Vector3(0, 0.0009, 0.065)
+
+const ranuraNdcFrame = new THREE.Vector3()
+const tmpMano = {
+  n: new THREE.Vector2(),
+  r: new THREE.Vector2(),
+  p: new THREE.Vector3(),
+  l: new THREE.Vector3(),
+  e: new THREE.Euler(),
+  q: new THREE.Quaternion(),
+  eAcostado: new THREE.Euler(),
+  qAcostado: new THREE.Quaternion(),
+}
+
 /** donde esta la ranura del equipo, para soltar el disco ahi */
 // La ranura la exporta HeadUnit: es un punto que depende de donde este el equipo.
 
@@ -65,13 +98,37 @@ export function InspectView() {
     saberlo. Meterlo en el store haria que toda la escena se vuelva a evaluar en
     cada cuadro del arrastre.
   */
-  const disco = useRef<{ llevando: boolean; pos: THREE.Vector3; cerca: boolean }>({
+  const disco = useRef<{
+    llevando: boolean
+    /** el puntero, en coordenadas normalizadas: el disco va ahi */
+    ndc: THREE.Vector2
+    cerca: boolean
+    /** quieto en la mano, abajo a la derecha, hasta que el puntero se vuelva a mover */
+    enMano: boolean
+    /** donde se solto lejos, en pixeles: moverse de ahi lo vuelve a levantar */
+    soltadoEn: { x: number; y: number } | null
+    /** cuanto lleva quieto en la boca de la ranura; pasado ATRAPA, entra solo */
+    enBoca: number
+    /** el momento en que la ranura lo atrapo, o null */
+    atrapado: number | null
+    /** cuanto se inclina hacia la ranura, de 0 a 1 */
+    tilt?: number
+    /** donde esta respecto de la CAMARA; null hasta el primer cuadro */
+    local: THREE.Vector3 | null
+  }>({
     llevando: false,
-    pos: new THREE.Vector3(),
+    ndc: new THREE.Vector2(),
     cerca: false,
+    enMano: true,
+    soltadoEn: null,
+    enBoca: 0,
+    atrapado: null,
+    local: null,
   })
 
   const [llevandoDisco, setLlevandoDisco] = useState(false)
+  /** el atrape vive en el efecto de los eventos; el cuadro lo llama por aca */
+  const atraparRef = useRef<() => void>(() => {})
   const discoRef = useRef<THREE.Group>(null)
   const destino = useRef(new THREE.Vector3()).current
 
@@ -105,15 +162,37 @@ export function InspectView() {
       contar el GESTO de sacarlo. Con doce el disco quedaba a 28 cm de la cara y
       ocupaba la pantalla entera.
     */
-    disco.current.pos.copy(INSPECT_ANCHOR)
-    disco.current.pos.z += 0.05
     disco.current.cerca = false
-    if (discoRef.current) discoRef.current.position.copy(disco.current.pos)
+    disco.current.enMano = true
+    disco.current.soltadoEn = null
+    disco.current.enBoca = 0
+    disco.current.atrapado = null
+    disco.current.local = null
+    if (discoRef.current) {
+      discoRef.current.position.copy(INSPECT_ANCHOR)
+      discoRef.current.position.z += 0.05
+    }
     setLlevandoDisco(true)
     setDiscoEnMano(true)
   }, [setDiscoEnMano])
 
+  /** el disco deja de estar en la mano, de cualquier forma: entro, se guardo, se cerro la vista */
+  const soltarDelTodo = useCallback(() => {
+    if (!disco.current.llevando) return
+    disco.current.llevando = false
+    disco.current.cerca = false
+    disco.current.atrapado = null
+    setLlevandoDisco(false)
+    setDiscoEnMano(false)
+    setHover(null)
+  }, [setDiscoEnMano, setHover])
+
   const active = view === 'inspect' && !!elegido
+
+  // blanco de la prueba del flujo: el disco en la mano. Ver prueba/flujo.ts
+  useEffect(() => {
+    if (discoRef.current) discoRef.current.userData.prueba = 'disco-mano'
+  })
 
   // al agarrar un disco nuevo, arranca derecho
   useEffect(() => {
@@ -149,18 +228,24 @@ export function InspectView() {
     if (!active) return
     const el = gl.domElement
 
-    const puntero = new THREE.Vector2()
-    const rayo = new THREE.Raycaster()
-    // el plano donde se mueve el disco mientras lo llevas: el mismo en el que estaba
-    const plano = new THREE.Plane()
-    const golpe = new THREE.Vector3()
+    const puntero = disco.current.ndc
     const ranuraNdc = new THREE.Vector3()
 
-    const enPlano = (e: PointerEvent, destino: THREE.Vector3) => {
+    /*
+      RONDA 19 (doc 08, B1): EL DISCO VIVE EN COORDENADAS DE LA CAMARA.
+
+      Antes se movia sobre un plano que pasaba por el ancla de la caja, fijado al
+      entrar a la vista. Con el disco en la mano la camara se va a la radio —39 cm mas
+      adelante— y ese plano quedaba DETRAS de ella: medido, el disco estaba entre 5 y
+      56 cm a espaldas de la camara. No se veia. La prueba no lo notaba porque mide la
+      cercania a la ranura con el puntero, no con el disco.
+
+      Ahora aca solo se guarda el puntero; el cuadro pone el disco delante de la
+      camara, a una distancia fija, y lo recorta al cuadro visible (ver useFrame).
+    */
+    const leerPuntero = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
       puntero.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
-      rayo.setFromCamera(puntero, camera)
-      if (rayo.ray.intersectPlane(plano, golpe)) destino.copy(golpe)
     }
 
     /*
@@ -231,33 +316,63 @@ export function InspectView() {
         }
       }
 
-      if (disco.current.llevando) {
+      if (disco.current.llevando && disco.current.atrapado === null) {
         if (fueSoltar && e) {
           /*
             Se vuelve a medir ACA, con la posicion donde se solto, y no se confia en
-            lo que haya quedado del ultimo movimiento. Un gesto rapido —agarrar y
-            tirar de un saque— puede terminar sin que haya llegado un solo evento de
-            movimiento intermedio, y entonces el disco se soltaba sobre el equipo y no
-            pasaba nada.
+            lo que haya quedado del ultimo movimiento. Un gesto rapido puede terminar
+            sin un solo evento de movimiento intermedio.
           */
-          enPlano(e, disco.current.pos)
+          leerPuntero(e)
           disco.current.cerca = cercaDeLaRanura()
-          /*
-            Si quedo cerca de la ranura, entra y suena; si no, vuelve solo a su lugar
-            en la caja. Que vuelva solo y no se quede flotando es lo que hace que
-            soltar en cualquier lado no sea un error: es simplemente no poner el disco.
-          */
-          if (disco.current.cerca && album) load(album.id)
         }
-        disco.current.llevando = false
-        disco.current.cerca = false
-        setLlevandoDisco(false)
-        setDiscoEnMano(false)
-        setHover(null)
+        if (fueSoltar && e && disco.current.cerca) {
+          atrapar()
+        } else {
+          /*
+            RONDA 19 (doc 08, B4): SOLTARLO LEJOS LO DEVUELVE A LA MANO.
+
+            Antes volvia a la caja y la camara se iba de la radio: soltar sin punteria
+            era perder el gesto entero. Ahora el disco vuelve a la mano —abajo a la
+            derecha, quieto— y sigue ahi hasta que muevas el mouse. Lo mismo si el
+            gesto se corta (soltaste afuera de la ventana, cambiaste de pestaña): no
+            se cae ni desaparece, y NUNCA entra si nadie lo solto. Guardarlo es otro
+            gesto: la rueda hacia atras o Escape.
+          */
+          disco.current.enMano = true
+          disco.current.cerca = false
+          disco.current.enBoca = 0
+          disco.current.soltadoEn = e ? { x: e.clientX, y: e.clientY } : null
+          setHover('Take it to the stereo')
+        }
       }
 
       dragging.current = false
       el.style.cursor = ''
+    }
+
+    /*
+      LA RANURA LO ATRAPA (doc 08, B4). Desde ese momento el disco ya no es tuyo: se
+      alinea con la boca, se acuesta y entra. El `load` va un poco despues, cuando el
+      disco ya esta en la boca, y ahi lo toma la ranura del equipo (DiscoRanura en
+      HeadUnit.tsx), que es la que lo desliza adentro tapado por el frente.
+    */
+    atraparRef.current = () => atrapar()
+    const atrapar = () => {
+      if (disco.current.atrapado !== null || !album) return
+      disco.current.atrapado = performance.now()
+      setHover(null)
+      const id = album.id
+      setTimeout(() => {
+        if (disco.current.atrapado !== null) load(id)
+      }, ATRAPE_MS)
+    }
+
+    /** guardar el disco: vuelve a su caja y se termina la vista */
+    const guardar = () => {
+      if (disco.current.atrapado !== null) return
+      soltarDelTodo()
+      stopInspect()
     }
 
     const down = (e: PointerEvent) => {
@@ -287,7 +402,15 @@ export function InspectView() {
     }
     const move = (e: PointerEvent) => {
       if (disco.current.llevando) {
-        enPlano(e, disco.current.pos)
+        if (disco.current.atrapado !== null) return
+        leerPuntero(e)
+        // quieto en la mano hasta que el puntero se aleje de donde lo soltaste
+        const se = disco.current.soltadoEn
+        if (disco.current.enMano && (!se || Math.hypot(e.clientX - se.x, e.clientY - se.y) > 24)) {
+          disco.current.enMano = false
+          disco.current.soltadoEn = null
+        }
+        if (disco.current.enMano) return
         disco.current.cerca = cercaDeLaRanura()
         el.style.cursor = disco.current.cerca ? 'copy' : 'grabbing'
         // el ultimo paso de la secuencia del documento: con el disco en la mano,
@@ -331,7 +454,10 @@ export function InspectView() {
     }
     /* La rueda hacia atras lo guarda. Es el mismo gesto que alejar algo de la cara. */
     const rueda = (e: WheelEvent) => {
-      if (e.deltaY > 0) stopInspect()
+      if (e.deltaY > 0) guardar()
+    }
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') guardar()
     }
 
     el.addEventListener('pointerdown', down)
@@ -346,12 +472,7 @@ export function InspectView() {
     document.addEventListener('pointerleave', cancelar)
     document.addEventListener('visibilitychange', siSeEscondio)
     el.addEventListener('wheel', rueda, { passive: true })
-
-    // el plano de arrastre pasa por el disco y mira a la camara
-    plano.setFromNormalAndCoplanarPoint(
-      camera.getWorldDirection(new THREE.Vector3()).negate(),
-      INSPECT_ANCHOR,
-    )
+    window.addEventListener('keydown', tecla)
 
     return () => {
       el.removeEventListener('pointerdown', down)
@@ -364,6 +485,7 @@ export function InspectView() {
       document.removeEventListener('pointerleave', cancelar)
       document.removeEventListener('visibilitychange', siSeEscondio)
       el.removeEventListener('wheel', rueda)
+      window.removeEventListener('keydown', tecla)
       /*
         Al desmontar se corta el gesto, no se lo completa: si la vista se cierra con
         el disco en la mano, el disco vuelve a la caja. Sin esto, salir de la vista a
@@ -371,9 +493,10 @@ export function InspectView() {
         estaba pegado al mouse sin que nadie lo hubiera agarrado.
       */
       terminar(null, false)
+      soltarDelTodo()
       el.style.cursor = ''
     }
-  }, [active, gl, camera, album, load, stopInspect])
+  }, [active, gl, camera, album, load, stopInspect, soltarDelTodo])
 
   useEffect(() => {
     if (!active) {
@@ -388,6 +511,96 @@ export function InspectView() {
     */
     setHover(caseOpen ? 'Double click the disc to play' : 'Double click to open')
   }, [active, caseOpen, setHover])
+
+  /*
+    ===========================================================================
+    EL DISCO EN LA MANO, CUADRO A CUADRO (doc 08, B1 y B4)
+    ===========================================================================
+
+    Se ubica delante de la camara a DISTANCIA_MANO, en el punto de la pantalla que
+    corresponde: el puntero, o el lugar de descanso en la mano. Y despues se lo
+    RECORTA AL CUADRO: su esfera envolvente tiene que quedar adentro con un 10 % de
+    margen. Si el puntero lo llevaria afuera —o si la ventana es angosta—, se corre
+    hacia adentro. Nunca sale de la pantalla.
+
+    Atrapado por la ranura deja de obedecer al puntero: va a la boca, se acuesta y
+    se achica a su tamaño real a esa distancia, y ahi lo toma el equipo.
+  */
+  const moverDiscoEnMano = useCallback(
+    (dref: THREE.Group, cam: THREE.PerspectiveCamera, dt: number, t: number) => {
+      const d = disco.current
+      const v = tmpMano
+      const tanY = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)
+      const aspecto = cam.aspect
+
+      if (d.atrapado !== null) {
+        // a la boca de la ranura, rapido y sin rebote: es el mecanismo el que tira
+        const a = 1 - Math.pow(0.00002, dt)
+        /*
+          Exactamente donde ARRANCA el disco de la ranura (DiscoRanura, con `fuera` en
+          1): 6,5 cm afuera de la boca, acostado. Asi el cambio de un disco al otro no
+          se ve: este se apaga en el mismo lugar y con la misma pose en que aquel
+          aparece.
+        */
+        v.p.copy(RANURA).add(BOCA_AFUERA)
+        dref.position.lerp(v.p, a)
+        v.qAcostado.setFromEuler(v.eAcostado.set(Math.PI / 2, 0, 0))
+        dref.quaternion.slerp(v.qAcostado, a)
+        dref.scale.setScalar(THREE.MathUtils.lerp(dref.scale.x, 1, a))
+        return
+      }
+
+      // donde lo quiere el puntero, o la mano
+      v.n.copy(d.enMano ? DESCANSO : d.ndc)
+      if (d.cerca) {
+        ranuraNdcFrame.copy(RANURA).project(cam)
+        v.n.lerp(v.r.set(ranuraNdcFrame.x, ranuraNdcFrame.y), 0.45)
+      }
+
+      // el tilt hacia la ranura y el achique, como antes
+      const quiere = d.cerca ? 1 : 0
+      d.tilt = (d.tilt ?? 0) + (quiere - (d.tilt ?? 0)) * (1 - Math.pow(0.004, dt)) * 0.4
+      const escala = 1 - d.tilt * 0.35
+      dref.scale.setScalar(escala)
+
+      // recorte al cuadro: el radio del disco en coordenadas normalizadas
+      const rY = (RADIO_DISCO * escala) / (DISTANCIA_MANO * tanY)
+      const rX = rY / aspecto
+      const mx = Math.max(0, MARGEN_CUADRO - rX)
+      const my = Math.max(0, MARGEN_CUADRO - rY)
+      v.n.x = THREE.MathUtils.clamp(v.n.x, -mx, mx)
+      v.n.y = THREE.MathUtils.clamp(v.n.y, -my, my)
+
+      /*
+        El atraso se hace EN EL ESPACIO DE LA CAMARA, no en el del mundo.
+
+        Antes se interpolaba la posicion de mundo: mientras la camara viajaba a la radio
+        el disco se quedaba atras, y "atras" era MAS CERCA del lente. La prueba lo
+        midio a 20 cm de la cara, con la esfera ocupando 1,4 veces el alto del cuadro:
+        el recorte de x e y lo centraba, pero nadie recortaba la profundidad. Ahora el
+        disco vive en la mano —que viaja con la cabeza— y lo unico que atrasa es el
+        gesto de la mano: el viaje de la camara no lo arrastra.
+      */
+      v.p.set(v.n.x * tanY * aspecto * DISTANCIA_MANO, v.n.y * tanY * DISTANCIA_MANO, -DISTANCIA_MANO)
+      if (!d.local) d.local = dref.position.clone().applyMatrix4(cam.matrixWorldInverse)
+      d.local.lerp(v.p, 1 - Math.pow(0.0008, dt))
+      // y el atraso tampoco puede sacarlo del cuadro, ni acercarlo al lente
+      const prof = THREE.MathUtils.clamp(-d.local.z, DISTANCIA_MANO * 0.8, DISTANCIA_MANO * 1.6)
+      const rYp = (RADIO_DISCO * escala) / (prof * tanY)
+      const mxp = Math.max(0, MARGEN_CUADRO - rYp / aspecto)
+      const myp = Math.max(0, MARGEN_CUADRO - rYp)
+      const lx = THREE.MathUtils.clamp(d.local.x / (prof * tanY * aspecto), -mxp, mxp)
+      const ly = THREE.MathUtils.clamp(d.local.y / (prof * tanY), -myp, myp)
+      d.local.set(lx * prof * tanY * aspecto, ly * prof * tanY, -prof)
+      dref.position.copy(d.local).applyMatrix4(cam.matrixWorld)
+
+      // de frente a la camara, un poco inclinado para que se lea como objeto
+      v.e.set(-0.32 - d.tilt * 0.5, 0.22, t * 0.6)
+      v.q.setFromEuler(v.e)
+      dref.quaternion.copy(cam.quaternion).multiply(v.q)
+    },
+    [],
+  )
 
   useFrame((state, dt) => {
     const g = group.current
@@ -471,29 +684,6 @@ export function InspectView() {
       FOCUS_POINT.copy(g.position)
     }
 
-    /*
-      El disco suelto sigue al puntero, pero con retraso. El retraso no es un capricho
-      de animacion: un objeto que sigue al cursor exactamente se lee como un icono
-      pegado al mouse. Con un poco de atraso se lee como algo que tenes agarrado y que
-      tiene peso.
-    */
-    const dref = discoRef.current
-    if (dref && disco.current.llevando) {
-      /*
-        Cuando esta por entrar, el disco se va hacia la ranura y se achica: deja de
-        seguir al puntero y empieza a obedecer al equipo. Es el aviso de que soltar
-        ahi va a hacer algo, y es mas claro que cualquier cartel.
-      */
-      destino.copy(disco.current.pos)
-      if (disco.current.cerca) destino.lerp(RANURA, 0.45)
-      dref.position.lerp(destino, 1 - Math.pow(0.0008, dt))
-      // se inclina hacia la ranura cuando esta por entrar
-      const quiere = disco.current.cerca ? 1 : 0
-      dref.userData.tilt = (dref.userData.tilt ?? 0) + (quiere - (dref.userData.tilt ?? 0)) * k * 0.4
-      dref.rotation.set(INSPECT_TILT - dref.userData.tilt * 0.5, 0, t * 0.6)
-      dref.scale.setScalar(1 - dref.userData.tilt * 0.35)
-    }
-
     const flipNow = g.userData.flip ?? 0
     const nextFlip = flipNow + (flipTarget - flipNow) * k * 0.7
     g.userData.flip = nextFlip
@@ -504,6 +694,41 @@ export function InspectView() {
       Math.sin(t * 0.41) * 0.02 * sway,
     )
   })
+
+  /*
+    EL DISCO EN LA MANO SE UBICA DESPUES DE LA CAMARA (prioridad 0.5).
+
+    Es lo mismo que paso con el contorno (doc 08, A): este useFrame corria antes que
+    el de DriverCamera, asi que el disco se acomodaba con la camara del cuadro
+    ANTERIOR. Quieta no se nota; viajando a la radio, la camara avanza unos
+    centimetros por cuadro y el recorte al cuadro quedaba corrido justo eso: la
+    prueba lo vio pasarse del margen por 0,04. Con prioridad 0.5 corre despues de la
+    camara (0) y antes del compositor (1), que es el que dibuja.
+  */
+  useFrame((state, dt) => {
+    const t = state.clock.elapsedTime
+    camera.updateMatrixWorld()
+    /*
+      El disco suelto sigue al puntero, pero con retraso. El retraso no es un capricho
+      de animacion: un objeto que sigue al cursor exactamente se lee como un icono
+      pegado al mouse. Con un poco de atraso se lee como algo que tenes agarrado y que
+      tiene peso.
+    */
+    const dref = discoRef.current
+    if (dref && disco.current.llevando) {
+      moverDiscoEnMano(dref, camera as THREE.PerspectiveCamera, dt, t)
+      /*
+        Desde unos centimetros, la ranura lo atrapa sola: no hace falta soltarlo con
+        punteria de pixel. Alcanza con dejarlo un instante en la boca.
+      */
+      const dd = disco.current
+      if (dd.cerca && !dd.enMano && dd.atrapado === null) {
+        dd.enBoca += dt
+        if (dd.enBoca > BOCA_S) atraparRef.current()
+      } else dd.enBoca = 0
+    }
+
+  }, 0.5)
 
   useEntorno(active)
 
