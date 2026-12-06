@@ -230,7 +230,13 @@ export function Console() {
       if (vel.current > 0) vel.current = 0
     } else if (openRef.current < 0) {
       openRef.current = 0
-      if (vel.current < 0) vel.current = 0
+      /*
+        Contra el marco rebota apenas (doc 08, D1). Una tapa acolchada no queda clavada
+        en el primer contacto: sube un par de milimetros y vuelve a caer. Restitucion
+        0.12 y solo si llego con velocidad; el segundo golpe ya no rebota.
+      */
+      if (vel.current < -1.5) vel.current = -vel.current * 0.12
+      else if (vel.current < 0) vel.current = 0
     }
 
     lid.current.rotation.x = openRef.current * ABIERTA
