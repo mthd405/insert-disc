@@ -3,6 +3,7 @@ import { RANURA } from '../cd/HeadUnit'
 import { INSPECT_ANCHOR } from '../scene/DriverCamera'
 import { ALBUMS } from '../data/albums'
 import { useStore } from '../state/store'
+import { hayContorno, lucesPrendidas } from '../scene/HoverMask'
 
 /**
  * LA PRUEBA DEL FLUJO COMPLETO.
@@ -254,11 +255,52 @@ function leDaA(o: THREE.Object3D, x: number, y: number) {
   for (const g of golpes) {
     if (!seVe(g.object)) continue
     let v: THREE.Object3D | null = g.object
+    /*
+      Con el apoyabrazos cerrado, las cajas que asoman por encima del borde SON el
+      apoyabrazos: un clic sobre ellas lo abre igual que sobre la tapa (ver
+      `abrirEnLugarDeAgarrar` en Console.tsx). Para la prueba cuentan como tapa.
+    */
+    const tapaCerrada = o.userData?.prueba === 'tapa' && !S().consoleOpen
     while (v) {
       if (v === o) return true
+      if (tapaCerrada && v.userData?.prueba === 'disco') return true
       v = v.parent
     }
     // lo primero que se toca no es el objeto: hay algo delante
+    return false
+  }
+  return false
+}
+
+/**
+ * ¿Le pega el clic de VERDAD? Igual que R3F: solo contra los objetos con eventos.
+ *
+ * `leDaA` es mas estricta que la escena —su rayo se frena en cualquier pieza, la
+ * rodilla o el borde de la consola—, y eso esta bien para elegir un punto limpio. Pero
+ * R3F no se frena en lo que no tiene eventos: el clic pasa. Cuando `apuntar` se acerca
+ * de a poco a un objeto que se le escapa, lo que importa es si el clic le llega, y
+ * eso lo decide este criterio, el mismo de la escena.
+ */
+function leLlegaElClic(o: THREE.Object3D, x: number, y: number) {
+  if (!ctx) return false
+  const raiz = (ctx.escena as unknown as { __r3f?: { root?: { getState: () => { internal: { interaction: THREE.Object3D[] } } } } }).__r3f?.root
+  if (!raiz) return leDaA(o, x, y)
+  metro.sucio = true
+  const r = ctx.canvas.getBoundingClientRect()
+  rayo.setFromCamera(
+    new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1),
+    ctx.camara as THREE.PerspectiveCamera,
+  )
+  const golpes: THREE.Intersection[] = []
+  for (const io of raiz.getState().internal.interaction) golpes.push(...rayo.intersectObject(io, true))
+  golpes.sort((a, b) => a.distance - b.distance)
+  const tapaCerrada = o.userData?.prueba === 'tapa' && !S().consoleOpen
+  for (const g of golpes) {
+    if (!seVe(g.object)) continue
+    for (let v: THREE.Object3D | null = g.object; v; v = v.parent) {
+      if (v === o) return true
+      if (tapaCerrada && v.userData?.prueba === 'disco') return true
+    }
     return false
   }
   return false
@@ -365,7 +407,11 @@ function soltar(tipo: string, x: number, y: number, extra: PointerEventInit = {}
   ctx.canvas.dispatchEvent(evento(tipo, x, y, extra))
 }
 
+/** donde quedo el cursor de la prueba; lo usa `apuntar` para volver atras */
+let ultimoPuntero: { x: number; y: number } | null = null
+
 export async function mover(x: number, y: number) {
+  ultimoPuntero = { x, y }
   soltar('pointermove', x, y, { buttons: 0 })
   await cuadro()
 }
@@ -598,12 +644,55 @@ async function apuntar(marca: string, id?: string, vueltas = 4): Promise<Punto |
     await camaraQuieta()
     p = blanco(marca, id)
   }
+  const o = buscar(marca, id)
+  // donde estaba el cursor la ultima vez que el objeto SE VEIA
+  let desde = ultimoPuntero ? { ...ultimoPuntero } : null
   for (let i = 0; i < vueltas && p; i++) {
     await mover(p.x, p.y)
     await camaraQuieta()
+    /*
+      Si el objeto sigue BAJO EL CURSOR, ahi se hace clic, aunque su "mejor punto" se
+      haya corrido. Antes se pedia que el punto dejara de moverse, y con la tapa eso
+      no pasa nunca: el punto de abajo a la derecha hace mirar para abajo a la
+      derecha, la tapa sube al centro, el punto del centro devuelve la mirada, y asi.
+      La prueba terminaba haciendo clic en el ultimo punto de la oscilacion, a veces
+      en el borde y a veces en el aire (ronda 19). Una persona no persigue el centro:
+      si el cursor ya esta encima, hace clic.
+    */
+    if (o && leDaA(o, p.x, p.y)) return p
     const q = blanco(marca, id)
-    if (!q) break
+    if (!q) {
+      /*
+        Al ir hacia el objeto, la cabeza giro y el objeto SALIO DE CUADRO. Pasa con la
+        tapa: se ve mirando abajo a la derecha, pero aparece en el centro de la
+        pantalla, y llevar el cursor al centro levanta la mirada y la esconde. Antes se
+        devolvia el punto viejo y el clic caia en el aire.
+
+        Lo que hace una persona: volver a donde se veia y acercarse de a poco, hasta
+        que el cursor quede encima. Eso es esto, en seis pasos.
+      */
+      if (o && desde) {
+        /*
+          Y no en linea recta: subir el cursor sube la mirada y la tapa baja, asi que
+          ningun punto de la recta la tiene debajo (medido, ronda 19). Una persona deja
+          el cursor abajo, mirando para abajo, y lo corre de costado; despues lo sube
+          un poco. Una grilla chica alrededor de donde se veia, de abajo hacia arriba.
+        */
+        const r = ctx!.canvas.getBoundingClientRect()
+        for (const fy of [0, 0.06, 0.12, 0.2]) {
+          for (const fx of [0.08, 0.16, 0.24, 0.34, 0.46]) {
+            const x = Math.min(r.width - 6, Math.max(6, desde.x + Math.sign(p.x - desde.x) * fx * r.width))
+            const y = Math.min(r.height - 6, Math.max(6, desde.y + Math.sign(p.y - desde.y) * fy * r.height))
+            await mover(x, y)
+            await camaraQuieta()
+            if (leLlegaElClic(o, x, y)) return { x, y, dentro: true }
+          }
+        }
+      }
+      break
+    }
     if (Math.hypot(q.x - p.x, q.y - p.y) < 3) return q
+    desde = { ...p }
     p = q
   }
   return p
@@ -1028,6 +1117,45 @@ async function casosDeError(pasos: Paso[]) {
       `foco=${s.foco} abierta=${s.consoleOpen} view=${s.view}`,
     )
   } else anota('doble clic durante la transicion', false, 'la tapa no esta en pantalla')
+
+  // e. el mouse rapido por la ranura, los botones y la tapa (doc 08, A4)
+  S().stopInspect()
+  S().setDiscoEnMano(false)
+  if (S().consoleOpen) S().toggleConsole()
+  /*
+    Lo que se mira: que nunca haya MAS DE UN objeto prendido a la vez —el que se va se
+    apaga, no se queda prendido junto al nuevo— y que al irse a un lugar vacio el
+    contorno y el cartel se vayan solos. La alineacion del contorno con el objeto no
+    se puede ver desde aca; se midio aparte (LOG, ronda 19).
+  */
+  let vistos = 0
+  let dobles = 0
+  for (const pose of ['radio', null] as const) {
+    S().mirar(pose)
+    await camaraQuieta()
+    const blancos: [string, string?][] =
+      pose === 'radio'
+        ? [['ranura'], ['boton', 'play'], ['boton', 'next'], ['perilla'], ['boton', 'prev'], ['boton', 'eject']]
+        : [['tapa']]
+    for (let vuelta = 0; vuelta < 4; vuelta++) {
+      for (const [m, id] of blancos) {
+        const p = blanco(m, id)
+        if (!p) continue
+        vistos++
+        await mover(p.x, p.y)
+        await cuadro()
+        if (lucesPrendidas() > 1) dobles++
+      }
+    }
+  }
+  const c = document.querySelector('canvas')!.getBoundingClientRect()
+  await mover(c.left + 4, c.top + 4)
+  await hasta(() => !hayContorno() && !S().hover, 2500)
+  anota(
+    'mouse rapido por ranura, botones y tapa',
+    vistos > 8 && dobles === 0 && !hayContorno() && !S().hover,
+    `vistos=${vistos} dobles=${dobles} contorno=${hayContorno()} cartel=${S().hover}`,
+  )
 
   // limpieza
   S().stopInspect()
