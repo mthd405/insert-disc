@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { NOCHE } from './City'
 import { audio } from '../audio/AudioEngine'
+import { luzDe, type Via } from './semaforo'
 
 /** el mismo escalador de colores que usa la ciudad */
 const esc = (c: readonly number[], k = 1) =>
@@ -64,8 +65,21 @@ const Z_START = 38
 const Z_END = -66
 const SPAN = Z_START - Z_END
 
-/** donde esta el semaforo: ahi frena el que tiene que frenar */
-const Z_SEMAFORO = -8
+/*
+  DONDE FRENA CADA UNO: la linea de detencion, medida sobre la trompa del auto.
+
+  La avenida ocupa de z -35 a -21. Los que se alejan frenan antes de entrar, con la
+  trompa en -19.8; los que vienen de frente frenan del otro lado, en -36.2. Antes
+  habia un solo numero, -8, y era la COLA del auto la que quedaba ahi: el unico que
+  frenaba lo hacia a trece metros de la esquina, en el medio de la cuadra.
+*/
+const FRENO_CALLE = { alejandose: -19.8, viniendo: -36.2 }
+
+/** la avenida va de punta a punta del cuadro; sus extremos los tapan las esquinas */
+const AV_INICIO = -64
+const AV_FIN = 64
+/** y sus autos frenan antes de pisar nuestra calle, que va de x -7.1 a 1.1 */
+const FRENO_AVENIDA = { hacia_x_positivo: -8.2, hacia_x_negativo: 2.2 }
 
 type Tipo = 'auto' | 'camioneta' | 'taxi' | 'colectivo'
 
@@ -108,8 +122,60 @@ interface CarCfg {
   color: string
   /** guiña para doblar: de que lado, o nada */
   guina?: -1 | 1
-  /** frena en el semaforo, espera y arranca */
-  frena?: boolean
+  /** por donde anda: la calle donde estamos estacionados o la avenida de adelante */
+  via?: Via
+}
+
+/*
+  ===========================================================================
+  LOS AUTOS SE SIGUEN, NO SE ATRAVIESAN (doc 09, E)
+  ===========================================================================
+
+  Cada auto iba por su carril con su propia velocidad constante y nadie miraba a
+  nadie, asi que en cada carril los rapidos alcanzaban a los lentos y les pasaban
+  por ADENTRO: dos pares de traseras superpuestos, un par de faros saliendo de la
+  cola de otro auto. Lo mismo con la camioneta que frenaba: los de atras la
+  atravesaban.
+
+  Ahora cada auto maneja: quiere ir a su velocidad, pero frena para no pegarse al de
+  adelante y para no pasar el semaforo en rojo. Es el modelo de conductor
+  inteligente (IDM), el de siempre en simulacion de transito: una aceleracion que
+  sale de la diferencia entre la velocidad que quiere y la que tiene, menos un
+  termino que crece cuando la distancia al de adelante se achica por debajo de la
+  que le corresponde a esa velocidad. Son cinco numeros y da filas que frenan
+  escalonadas y arrancan una detras de otra, que es exactamente lo que se ve de
+  noche en una esquina.
+
+  El carril es un anillo: el que sale por un extremo entra por el otro, y su
+  "auto de adelante" se busca dando la vuelta.
+*/
+interface EstadoAuto {
+  /** recorrido desde el comienzo del carril, en metros */
+  s: number
+  /** velocidad, en m/s */
+  v: number
+  largo: number
+}
+const CARRILES = new Map<string, EstadoAuto[]>()
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as Record<string, unknown>).__carriles = CARRILES
+}
+
+const IDM = {
+  /** aceleracion comoda */
+  a: 1.6,
+  /** frenada comoda */
+  b: 2.4,
+  /** distancia que deja parado */
+  s0: 2.0,
+  /** segundos de separacion */
+  T: 1.3,
+}
+
+function aceleracionIDM(v: number, v0: number, hueco: number, dv: number) {
+  const deseada = IDM.s0 + Math.max(0, v * IDM.T + (v * dv) / (2 * Math.sqrt(IDM.a * IDM.b)))
+  const h = Math.max(0.1, hueco)
+  return IDM.a * (1 - Math.pow(v / v0, 4) - (deseada / h) * (deseada / h))
 }
 
 /* ------------------------------------------------------------------ texturas */
@@ -220,33 +286,6 @@ function texturaVentanillas() {
 
 /* ------------------------------------------------------------------- un auto */
 
-/**
- * La marcha con parada en el semaforo.
- *
- * Devuelve cuanto lleva recorrido (0 a 1) y si esta frenando. La cuenta no es un
- * `if velocidad = 0`: un auto que frena no apaga el motor, DESACELERA, y lo que se
- * ve de eso —lo unico que se ve, de noche— es que las luces de freno se prenden
- * ANTES de que el auto se detenga y siguen prendidas mientras espera.
- */
-function avance(u: number, frena: boolean, pSemaforo: number) {
-  if (!frena) return { d: u, frenando: false }
-  const ENTRADA = 0.1 // cuanto dura la desaceleracion
-  const ESPERA = 0.13 // cuanto queda parado
-  const a = pSemaforo - ENTRADA
-  const b = pSemaforo + ESPERA
-  if (u < a) return { d: (u / a) * pSemaforo * 0.86, frenando: false }
-  if (u < pSemaforo) {
-    // desacelera: el tramo que falta se recorre cada vez mas despacio
-    const k = (u - a) / ENTRADA
-    const suave = 1 - Math.pow(1 - k, 2)
-    return { d: pSemaforo * 0.86 + suave * pSemaforo * 0.14, frenando: true }
-  }
-  if (u < b) return { d: pSemaforo, frenando: true }
-  const k = (u - b) / (1 - b)
-  // arranca: al reves, cada vez mas rapido
-  return { d: pSemaforo + Math.pow(k, 1.6) * (1 - pSemaforo), frenando: false }
-}
-
 function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
   const group = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
@@ -261,13 +300,73 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
   const spray = useRef<THREE.Group>(null)
 
   const facing = cfg.dir === 1 ? 1 : -1
-  /** donde cae el semaforo dentro del recorrido de ESTE carril */
-  const pSemaforo = useMemo(() => {
-    const z = Z_SEMAFORO
-    return cfg.dir === -1 ? (Z_START - z) / SPAN : (z - Z_END) / SPAN
-  }, [cfg.dir])
+  const via: Via = cfg.via ?? 'calle'
+  const enAvenida = via === 'avenida'
 
-  useFrame((state) => {
+  /*
+    La geometria del carril en "recorrido": de 0 al largo del anillo, en el sentido
+    en que anda el auto. `aZ` lo devuelve a la coordenada del grupo (z de la calle,
+    o x de la avenida, porque la avenida es el mismo auto adentro de un grupo
+    girado noventa grados).
+  */
+  const carril = useMemo(() => {
+    const ini = enAvenida ? AV_INICIO : Z_END
+    const fin = enAvenida ? AV_FIN : Z_START
+    const largo = fin - ini
+    const aZ = (r: number) => (cfg.dir === 1 ? ini + r : fin - r)
+    const frenoZ = enAvenida
+      ? cfg.dir === 1
+        ? FRENO_AVENIDA.hacia_x_positivo
+        : FRENO_AVENIDA.hacia_x_negativo
+      : cfg.dir === 1
+        ? FRENO_CALLE.viniendo
+        : FRENO_CALLE.alejandose
+    // la linea, en recorrido de la trompa
+    const freno = cfg.dir === 1 ? frenoZ - ini : fin - frenoZ
+    return { largo, aZ, freno, clave: `${via}:${cfg.lane}:${cfg.dir}` }
+  }, [cfg.dir, cfg.lane, enAvenida, via])
+
+  /*
+    El estado del auto, anotado en su carril para que el de atras lo vea.
+
+    Se anota en un efecto y no al crearlo: en desarrollo React monta todo dos veces,
+    y anotado en el `useMemo` cada auto quedaba DOS veces en su carril —una copia
+    huerfana, quieta en el mismo lugar—, asi que todos tenian un auto superpuesto
+    adelante y frenaban en seco para siempre.
+  */
+  const yo = useMemo<EstadoAuto>(
+    () => ({ s: cfg.offset * carril.largo, v: cfg.speed * carril.largo, largo: m.largo }),
+    [carril, cfg.offset, cfg.speed, m.largo],
+  )
+  useEffect(() => {
+    const lista = CARRILES.get(carril.clave) ?? []
+    if (!lista.includes(yo)) lista.push(yo)
+    CARRILES.set(carril.clave, lista)
+    return () => {
+      const l = CARRILES.get(carril.clave)
+      if (l) CARRILES.set(carril.clave, l.filter((x) => x !== yo))
+    }
+  }, [carril.clave, yo])
+
+  const freno = useRef(false)
+  /** las luces del auto con su color de base, para apagarlas en los extremos */
+  const luces = useRef<{ mat: THREE.MeshBasicMaterial; base: THREE.Color }[]>([])
+  const fadeAnterior = useRef(-1)
+  const fase = useMemo(() => cfg.offset * 17.3, [cfg.offset])
+  useEffect(() => {
+    const lista: { mat: THREE.MeshBasicMaterial; base: THREE.Color }[] = []
+    group.current?.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined
+      if (!(o as THREE.Mesh).isMesh || !mat || mat.type !== 'MeshBasicMaterial') return
+      // los regueros ya se apagan solos por distancia
+      if (mat.blending === THREE.AdditiveBlending) return
+      lista.push({ mat, base: mat.color.clone() })
+    })
+    luces.current = lista
+    fadeAnterior.current = -1
+  }, [])
+
+  useFrame((state, delta) => {
     const g = group.current
     if (!g) return
     if (QUIETO) {
@@ -275,16 +374,85 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
       g.position.z = Z_START
       return
     }
-    const t = state.clock.elapsedTime * cfg.speed + cfg.offset
-    const u = ((t % 1) + 1) % 1
-    const { d, frenando } = avance(u, !!cfg.frena, pSemaforo)
-    const z = cfg.dir === -1 ? Z_START - d * SPAN : Z_END + d * SPAN
-    g.position.z = z
-    // rebote de suspensión sobre el pavimento roto, menos cuando esta parado
-    const rodando = frenando && d === pSemaforo ? 0 : 1
     const tt = state.clock.elapsedTime
-    g.position.y = Math.sin(tt * 90) * 0.012 * rodando
-    g.rotation.x = Math.sin(tt * 73) * 0.006 * rodando
+    const dt = Math.min(delta, 0.1)
+    const v0 = cfg.speed * carril.largo
+
+    // el de adelante: el mas cercano dando la vuelta al anillo
+    let hueco = Infinity
+    let vAdelante = 0
+    for (const otro of CARRILES.get(carril.clave) ?? []) {
+      if (otro === yo) continue
+      const d = (((otro.s - yo.s) % carril.largo) + carril.largo) % carril.largo
+      const h = d - otro.largo / 2 - yo.largo / 2
+      if (h < hueco) {
+        hueco = h
+        vAdelante = otro.v
+      }
+    }
+    let acc = Number.isFinite(hueco)
+      ? aceleracionIDM(yo.v, v0, hueco, yo.v - vAdelante)
+      : aceleracionIDM(yo.v, v0, 1e6, 0)
+
+    /*
+      El semaforo es un auto parado en la linea, para el que todavia no la paso. Con
+      el amarillo frena solo el que llega a frenar comodo; el que ya esta encima
+      sigue, que es lo que hace cualquiera y lo que el despeje del ciclo espera.
+    */
+    const luz = luzDe(via, tt)
+    const trompa = yo.s + yo.largo / 2
+    const aLaLinea = carril.freno - trompa
+    if (luz !== 'verde' && aLaLinea > -0.3) {
+      const llega = aLaLinea > (yo.v * yo.v) / (2 * IDM.b)
+      if (luz === 'rojo' || llega) {
+        acc = Math.min(acc, aceleracionIDM(yo.v, v0, aLaLinea + IDM.s0 * 0.85, yo.v))
+      }
+    }
+    acc = Math.max(acc, -9)
+    yo.v = Math.max(0, yo.v + acc * dt)
+    yo.s += yo.v * dt
+    if (yo.s >= carril.largo) yo.s -= carril.largo
+
+    const z = carril.aZ(yo.s)
+    g.position.z = z
+
+    /*
+      Las luces de freno se prenden al frenar y quedan prendidas mientras espera, y
+      se apagan cuando arranca. Con un margen entre prender y apagar: sin el, un auto
+      que regula la distancia a medio frenar las hacia titilar.
+    */
+    if (acc < -0.7 || yo.v < 0.3) freno.current = true
+    else if (acc > -0.2 && yo.v > 0.6) freno.current = false
+    const frenando = freno.current
+    const rodando = THREE.MathUtils.clamp(yo.v / 2, 0, 1)
+
+    /*
+      El rebote de la suspension, LENTO. Estaba a 90 y 73 radianes por segundo:
+      catorce rebotes por segundo, que a sesenta cuadros no se ve como un rebote
+      sino como faros que tiemblan —el parpadeo del informe—. Un auto andando sobre
+      pavimento roto cabecea una o dos veces por segundo, y apenas.
+    */
+    g.position.y = Math.sin(tt * 7.3 + fase) * 0.006 * rodando
+    g.rotation.x = Math.sin(tt * 5.1 + fase) * 0.003 * rodando
+
+    /*
+      Y NO APARECEN NI DESAPARECEN DE GOLPE. El anillo tiene dos extremos y en uno
+      de ellos el auto salta de punta a punta. El de la calle que viene de frente
+      aparecia en -66 —en el fondo, a la vista, por el hueco entre los edificios
+      del fondo— con los faros ya prendidos. Ahora las luces se encienden de a poco
+      en los primeros metros y se apagan en los ultimos.
+    */
+    const fade = Math.min(1, yo.s / 16, (carril.largo - yo.s) / 16)
+    if (Math.abs(fade - fadeAnterior.current) > 0.004) {
+      fadeAnterior.current = fade
+      for (const l of luces.current) l.mat.color.copy(l.base).multiplyScalar(fade)
+      g.visible = fade > 0.001
+    }
+
+    if (enAvenida) {
+      for (const s of stop.current) s.visible = frenando
+      return
+    }
 
     /*
       El sonido se dispara cuando el auto entra en el tramo cercano, no cuando ya
@@ -317,9 +485,14 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
 
     // luces de freno: tres veces el brillo de la trasera, y el tercer stop
     for (const s of stop.current) s.visible = frenando
-    // guiño: 1,4 Hz, que es el ritmo de un relé de verdad
+    /*
+      El guiño: 1,4 Hz, que es el ritmo de un relé de verdad. Y SOLO llegando a la
+      esquina, que es donde se pone: antes guiñaba la cuadra entera, ida y vuelta,
+      un faro de giro titilando sin razon por todo el cuadro.
+    */
     if (guina.current.length) {
-      const on = Math.sin(tt * 8.8) > 0
+      const cerca = aLaLinea < 28 && aLaLinea > -6
+      const on = cerca && Math.sin(tt * 8.8) > 0
       for (const s of guina.current) s.visible = on
     }
 
@@ -631,12 +804,13 @@ function Pedestrian({
 
 export function PassingTraffic() {
   /*
-    OCHO VEHICULOS Y NO SEIS, Y NINGUNO IGUAL A OTRO.
+    OCHO VEHICULOS EN LA CALLE, Y NINGUNO IGUAL A OTRO.
 
     Velocidades distintas a proposito: con todas parecidas la calle late, porque los
-    autos se cruzan siempre en el mismo lugar. Y uno que frena en el semaforo, que es
-    lo que de verdad pasa en una esquina y lo unico que explica por que, cada tanto,
-    hay un par de luces rojas quietas en el cuadro.
+    autos se cruzan siempre en el mismo lugar. Ahora que cada uno sigue al de
+    adelante, el rapido que alcanza al lento se queda detras y la fila se arma sola,
+    y en rojo esperan todos en la esquina: el par de luces rojas quietas en el cuadro
+    ya no lo pone un auto elegido, lo pone el semaforo.
   */
   const cars = useMemo<CarCfg[]>(
     () => [
@@ -644,12 +818,39 @@ export function PassingTraffic() {
       { tipo: 'auto', lane: -2.4, dir: -1, speed: 0.055, offset: 0.0, color: '#141822' },
       { tipo: 'taxi', lane: -2.4, dir: -1, speed: 0.042, offset: 0.46, color: '#0d0d10', guina: 1 },
       { tipo: 'auto', lane: -2.4, dir: -1, speed: 0.07, offset: 0.76, color: '#0f1a16' },
-      { tipo: 'camioneta', lane: -2.4, dir: -1, speed: 0.036, offset: 0.28, color: '#1a1512', frena: true },
+      { tipo: 'camioneta', lane: -2.4, dir: -1, speed: 0.036, offset: 0.28, color: '#1a1512' },
       // contramano: estos vienen de frente y barren el interior
       { tipo: 'auto', lane: -5.5, dir: 1, speed: 0.05, offset: 0.2, color: '#191a1f' },
       { tipo: 'colectivo', lane: -5.5, dir: 1, speed: 0.031, offset: 0.62, color: '#15161b' },
       { tipo: 'auto', lane: -5.5, dir: 1, speed: 0.063, offset: 0.9, color: '#101418' },
       { tipo: 'taxi', lane: -5.5, dir: 1, speed: 0.045, offset: 0.37, color: '#0d0d10' },
+    ],
+    [],
+  )
+
+  /*
+    LA AVENIDA, QUE ESTABA VACIA (doc 09, E, segunda parte).
+
+    Es lo que se ve por el parabrisas: una franja a veinticinco metros, justo en la
+    ranura entre el tablero y el techo. Y estaba quieta. Ahora cruza el transito de
+    la avenida cuando a nuestra calle le toca el rojo, de izquierda a derecha por la
+    mano de aca y al reves por la de alla: faros y traseras que pasan de costado,
+    desenfocados y repetidos en las gotas, que es la imagen de las tres referencias.
+
+    Seis autos y ninguna luz de verdad: estan demasiado lejos para alumbrar la
+    cabina, asi que no le suman un termino a cada material. Lo que suman son unas
+    noventa llamadas de dibujo chicas, medidas abajo en el informe.
+  */
+  const avenida = useMemo<CarCfg[]>(
+    () => [
+      // mano de aca: van hacia la derecha (+x)
+      { tipo: 'auto', lane: -3.4, dir: 1, speed: 0.075, offset: 0.1, color: '#121418', via: 'avenida' },
+      { tipo: 'taxi', lane: -3.4, dir: 1, speed: 0.07, offset: 0.36, color: '#0d0d10', via: 'avenida' },
+      { tipo: 'camioneta', lane: -3.4, dir: 1, speed: 0.06, offset: 0.78, color: '#161310', via: 'avenida' },
+      // mano de alla: hacia la izquierda (-x)
+      { tipo: 'auto', lane: 3.4, dir: -1, speed: 0.08, offset: 0.2, color: '#14161c', via: 'avenida' },
+      { tipo: 'colectivo', lane: 3.4, dir: -1, speed: 0.055, offset: 0.62, color: '#15161b', via: 'avenida' },
+      { tipo: 'auto', lane: 3.4, dir: -1, speed: 0.072, offset: 0.88, color: '#101418', via: 'avenida' },
     ],
     [],
   )
@@ -685,7 +886,7 @@ export function PassingTraffic() {
   )
 
   return (
-    <group>
+    <group name="trafico">
       {cars.map((c, i) => (
         /*
           Solo dos gastan una luz de verdad, y son los de contramano: son los unicos
@@ -694,6 +895,12 @@ export function PassingTraffic() {
         */
         <PassingCar key={i} cfg={c} headlight={c.dir === 1 && i < 6} />
       ))}
+      {/* el grupo girado noventa grados: el z de cada auto pasa a ser la x de la avenida */}
+      <group position={[0, 0, -28]} rotation={[0, Math.PI / 2, 0]}>
+        {avenida.map((c, i) => (
+          <PassingCar key={i} cfg={c} headlight={false} />
+        ))}
+      </group>
       {GENTE && people.map((p, i) => <Pedestrian key={i} {...p} />)}
     </group>
   )
