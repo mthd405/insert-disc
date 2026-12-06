@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CICLO } from './Glass'
 import { ContornoEffect } from '../shaders/ContornoEffect'
-import { haySenalado, useHoverMask } from './HoverMask'
+import { useHoverMask } from './HoverMask'
 import { FilmEffect } from '../shaders/FilmEffect'
 import { RainGlassEffect } from '../shaders/RainGlassEffect'
 import { useStore } from '../state/store'
@@ -66,55 +66,33 @@ function Film() {
 /**
  * El contorno del hover. Ver `src/shaders/ContornoEffect.ts` y `scene/HoverMask.tsx`.
  *
- * El fundido se lleva ACA y no en el shader porque el shader no tiene memoria: hay que
- * seguir un valor de un cuadro al siguiente. Sube rapido y baja un poco mas lento, que
- * es lo que hace que aparezca "al instante" y no se vaya de golpe cuando el puntero
- * cruza de un objeto a otro.
+ * Los fundidos y la mascara se llevan en HoverMask.tsx y se dibujan desde el `update`
+ * del efecto, durante el render del compositor (ronda 19, doc 08 bloque A).
  */
 function Contorno() {
   const size = useThree((s) => s.size)
   const dpr = useThree((s) => s.viewport.dpr)
-  const mask = useHoverMask()
+  const camera = useThree((s) => s.camera)
+  const mascara = useHoverMask()
   const effect = useMemo(() => new ContornoEffect(), [])
-  const fuerza = useRef(0)
-  const congelado = useRef(false)
 
   /*
-    El efecto queda a mano en desarrollo desde un EFECTO y no desde el `useMemo`.
-
-    Parece un detalle y no lo es: en modo estricto React invoca el cuerpo del render
-    (y con el los `useMemo`) DOS VECES y se queda con una de las dos instancias. Si el
-    global se escribe durante el render, uno termina mirando la instancia descartada:
-    sus uniforms nunca cambian, y desde afuera eso se ve igual que un efecto roto.
-    Pase un rato largo creyendo que el contorno no andaba por eso.
-
-    Un `useEffect` corre en el commit, o sea una sola vez y sobre la instancia viva.
+    El efecto queda a mano en desarrollo desde un EFECTO y no desde el `useMemo`: en
+    modo estricto React invoca el render DOS VECES y se queda con una de las dos
+    instancias. Un `useEffect` corre en el commit, una sola vez y sobre la viva.
   */
   useEffect(() => {
-    effect.mask = mask
+    effect.mask = mascara.rt.texture
+    effect.mascara = mascara
+    effect.camara = camera
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       ;(window as unknown as Record<string, unknown>).__contorno = effect
     }
-  }, [effect, mask])
+  }, [effect, mascara, camera])
 
   useEffect(() => {
     effect.setMaskSize(Math.floor(size.width * dpr), Math.floor(size.height * dpr), dpr)
   }, [effect, size.width, size.height, dpr])
-
-  useFrame((_, dt) => {
-    if ((effect as unknown as { congelar?: boolean }).congelar) {
-      congelado.current = true
-      return
-    }
-    if (congelado.current) {
-      congelado.current = false
-      fuerza.current = 0
-    }
-    const objetivo = haySenalado() ? 1 : 0
-    const k = 1 - Math.pow(objetivo > fuerza.current ? 0.0005 : 0.004, dt)
-    fuerza.current += (objetivo - fuerza.current) * k
-    effect.fuerza = fuerza.current
-  })
 
   return <primitive object={effect} dispose={null} />
 }

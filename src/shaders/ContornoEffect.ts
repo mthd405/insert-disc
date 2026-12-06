@@ -1,5 +1,6 @@
 import { BlendFunction, Effect } from 'postprocessing'
 import * as THREE from 'three'
+import { dibujarMascara, hayContorno } from '../scene/HoverMask'
 
 /**
  * El contorno de lo que estás señalando.
@@ -129,6 +130,25 @@ export class ContornoEffect extends Effect {
         ['uDpr', new THREE.Uniform(1)],
       ]),
     })
+  }
+
+  /** la camara de la escena, la misma con la que el compositor dibuja el cuadro */
+  camara: THREE.Camera | null = null
+  /** el target y el material de la mascara, de `useHoverMask` */
+  mascara: { rt: THREE.WebGLRenderTarget; mat: THREE.ShaderMaterial } | null = null
+  /** para capturas: deja los fundidos quietos */
+  congelar = false
+
+  /*
+    Corre durante el render del compositor, despues de todos los useFrame: la camara
+    ya se movio, InspectView y HeadUnit ya pusieron sus objetos. Dibujar la mascara
+    ACA es lo que hace que el contorno nunca se separe del objeto. Ver HoverMask.tsx.
+  */
+  update(renderer: THREE.WebGLRenderer, _input: THREE.WebGLRenderTarget, dt?: number) {
+    if (!this.camara || !this.mascara) return
+    dibujarMascara(renderer, this.camara, this.mascara.rt, this.mascara.mat, dt ?? 1 / 60, this.congelar)
+    // la fuerza va en la mascara; el uniform solo dice si hay algo que mirar
+    this.uniforms.get('uFuerza')!.value = hayContorno() ? 1 : 0
   }
 
   set mask(t: THREE.Texture | null) {

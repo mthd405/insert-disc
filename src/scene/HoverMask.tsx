@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber'
+import { useThree } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 
@@ -17,54 +17,78 @@ import * as THREE from 'three'
  * negro todo lo demás. El pase de contorno después lee esa máscara, saca el borde de
  * la diferencia con los vecinos y raya el interior.
  *
- * El mecanismo es el mismo que el de `RainMask.tsx` —capa aparte, material de
- * reemplazo, un render extra chiquito— porque ya está probado y no hay motivo para
- * inventar otro.
+ * Se dibuja dentro del pase de contorno (ver `dibujarMascara` y la nota de la ronda
+ * 19 mas abajo), con la camara del mismo cuadro que la imagen final.
  *
- * CUÁNTO CUESTA: un render de UN objeto a un cuarto de resolución. Cuando no hay nada
- * señalado ni siquiera eso: se limpia el target y se sale.
+ * CUÁNTO CUESTA: un render de UN objeto, sin texturas. Cuando no hay nada señalado ni
+ * siquiera eso: se limpia el target y se sale.
  */
 
-/** la capa donde vive, por un rato, lo que estás señalando */
-export const CAPA_SENALADO = 3
+/*
+  ===========================================================================
+  RONDA 19 (doc 08, bloque A): LA MASCARA SIGUE AL OBJETO, SIN ESTELA
+  ===========================================================================
 
-let senalado: THREE.Object3D | null = null
+  Antes la mascara se dibujaba en un useFrame de prioridad -1, o sea ANTES de que
+  DriverCamera (prioridad 0) moviera la camara y antes de que InspectView y HeadUnit
+  movieran sus objetos. Salia con la camara y las posiciones del cuadro anterior:
+  durante cualquier movimiento quedaba corrida un cuadro, y eso se veia como estela o
+  como un contorno en otro lugar. Y el fundido era UNO solo para todo: al cambiar
+  rapido de objeto la fuerza venia de uno y la mascara era del otro.
 
-/**
- * Marca un objeto como señalado, o limpia.
- *
- * Trabaja sobre CAPAS y no sobre una lista: así el pase de máscara no tiene que saber
- * nada del objeto —le alcanza con pedirle a la cámara que mire esa capa— y el objeto
- * se sigue dibujando normalmente en la escena, porque tiene las dos.
- */
-export function marcarSenalado(obj: THREE.Object3D | null) {
-  if (senalado === obj) return
-  if (senalado) senalado.traverse((o) => o.layers.disable(CAPA_SENALADO))
-  senalado = obj
-  if (senalado) senalado.traverse((o) => o.layers.enable(CAPA_SENALADO))
+  Ahora:
+    1. La mascara se dibuja dentro del `update` del pase de contorno, que corre
+       durante el render del compositor: despues de todos los useFrame, con la camara
+       y las matrices del MISMO cuadro que la imagen final.
+    2. Cada objeto señalado tiene su fuerza. El que se va se sigue dibujando en su
+       posicion ACTUAL mientras se apaga; nunca hay una mascara congelada.
+    3. La mascara guarda la fuerza en su valor (blanco = 1, gris = medio apagado), y
+       se combinan con MAX: el viejo se apaga y el nuevo se prende, cada uno a su paso.
+*/
+
+interface Luz {
+  obj: THREE.Object3D
+  fuerza: number
+  objetivo: number
 }
 
-/** ¿hay algo señalado? lo usa el pase para saber si tiene que aparecer o irse */
+const luces: Luz[] = []
+
+/** Marca un objeto como señalado, o limpia. El anterior se apaga solo. */
+export function marcarSenalado(obj: THREE.Object3D | null) {
+  for (const l of luces) l.objetivo = l.obj === obj ? 1 : 0
+  if (obj && !luces.some((l) => l.obj === obj)) luces.push({ obj, fuerza: 0, objetivo: 1 })
+}
+
+/** ¿hay algo señalado (o apagándose)? */
 export function haySenalado() {
-  return senalado !== null
+  return luces.some((l) => l.objetivo > 0)
+}
+
+/** cuantos objetos quieren estar prendidos: nunca tendria que pasar de uno */
+export function lucesPrendidas() {
+  return luces.filter((l) => l.objetivo > 0).length
+}
+
+/** lo que se ve: algo prendido o algo que todavia no termino de apagarse */
+export function hayContorno() {
+  return luces.length > 0
 }
 
 /*
   A mano desde la consola, en desarrollo, y por una razón que costó rato entender.
 
-  `senalado` es una variable de MÓDULO. Si uno la toca desde la consola con un
+  El estado es de MÓDULO. Si uno lo toca desde la consola con un
   `import('/src/scene/HoverMask.tsx')`, lo que recibe no es necesariamente el módulo que
   está usando la aplicación: en cuanto hubo una recarga en caliente, Vite sirve el
-  módulo con otra URL (`?t=…`) y conviven dos copias, cada una con SU variable. Uno
-  marca un objeto en una copia y el pase lee la otra, que sigue vacía. Desde afuera eso
-  se ve igual que un efecto que no anda.
-
-  Colgándolo del window desde adentro, la consola toca siempre la copia viva.
+  módulo con otra URL (`?t=…`) y conviven dos copias. Colgándolo del window desde
+  adentro, la consola toca siempre la copia viva.
 */
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   const w = window as unknown as Record<string, unknown>
   w.__marcarSenalado = marcarSenalado
   w.__haySenalado = haySenalado
+  w.__luces = luces
 }
 
 const vertSilueta = /* glsl */ `
@@ -74,10 +98,86 @@ void main(){
 `
 
 const fragSilueta = /* glsl */ `
+uniform float uFuerza;
 void main(){
-  gl_FragColor = vec4(1.0);
+  gl_FragColor = vec4(uFuerza);
 }
 `
+
+/** ¿se dibuja de verdad? un objeto con un ancestro oculto no tiene silueta */
+function seVe(o: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false
+  return true
+}
+
+const guardados: [THREE.Mesh, THREE.Material | THREE.Material[]][] = []
+
+/**
+ * Avanza los fundidos y dibuja la mascara. La llama el pase de contorno desde su
+ * `update`, o sea en el mismo cuadro y con la misma camara que la imagen final.
+ */
+export function dibujarMascara(
+  gl: THREE.WebGLRenderer,
+  camera: THREE.Camera,
+  rt: THREE.WebGLRenderTarget,
+  mat: THREE.ShaderMaterial,
+  dt: number,
+  congelado: boolean,
+) {
+  // los fundidos: sube rapido y baja un poco mas lento, cada uno por su cuenta
+  if (!congelado) {
+    for (const l of luces) {
+      const k = 1 - Math.pow(l.objetivo > l.fuerza ? 0.0005 : 0.004, Math.min(dt, 0.1))
+      l.fuerza += (l.objetivo - l.fuerza) * k
+    }
+    for (let i = luces.length - 1; i >= 0; i--) {
+      const l = luces[i]
+      // apagado del todo, o desmontado de la escena: se va de la lista
+      if ((l.objetivo === 0 && l.fuerza < 0.004) || !l.obj.parent) luces.splice(i, 1)
+    }
+  }
+
+  const prevRT = gl.getRenderTarget()
+  const prevClear = new THREE.Color()
+  gl.getClearColor(prevClear)
+  const prevAlpha = gl.getClearAlpha()
+  const prevAutoClear = gl.autoClear
+
+  gl.setRenderTarget(rt)
+  gl.setClearColor(0x000000, 1)
+  gl.clear(true, true, true)
+  gl.autoClear = false
+
+  if (luces.length) {
+    camera.updateMatrixWorld()
+    for (const l of luces) {
+      if (l.fuerza < 0.004 || !seVe(l.obj)) continue
+      /*
+        Se dibuja EL OBJETO, no la escena con una capa: renderer.render acepta
+        cualquier Object3D y recorre solo ese subarbol. Mas barato que recorrer las
+        cuatro mil islas de la escena una vez por objeto, y sin capas que mantener.
+        Como no es una Scene, overrideMaterial no aplica: el material se cambia a mano.
+      */
+      l.obj.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (m.isMesh) {
+          guardados.push([m, m.material])
+          m.material = mat
+        }
+      })
+      mat.uniforms.uFuerza.value = l.fuerza
+      mat.uniformsNeedUpdate = true
+      gl.clearDepth()
+      gl.render(l.obj, camera)
+      for (const [m, orig] of guardados) m.material = orig
+      guardados.length = 0
+    }
+  }
+
+  gl.autoClear = prevAutoClear
+  gl.setRenderTarget(prevRT)
+  gl.setClearColor(prevClear, prevAlpha)
+}
 
 export function useHoverMask() {
   const size = useThree((s) => s.size)
@@ -94,47 +194,32 @@ export function useHoverMask() {
 
         La silueta sale de dibujar un objeto en blanco sobre negro, asi que su borde es
         un salto de 0 a 1: un escalon de un pixel, duro. El pase saca el contorno del
-        GRADIENTE de esa mascara, de modo que un escalon duro da un contorno duro —y
-        encima, al estar la mascara a menor resolucion que la pantalla, el escalon
-        venia agrandado—. Eso es el "se ve el escalonado".
-
-        Con cuatro muestras por pixel el borde deja de ser 0 o 1 y pasa a ser COBERTURA:
-        un pixel que la silueta cruza por la mitad vale 0,5. El gradiente de eso es
-        suave, y el contorno sale con el canto limpio sin tener que desenfocarlo —que
-        era la otra salida y es peor, porque un contorno desenfocado se lee a sombra.
+        GRADIENTE de esa mascara, de modo que un escalon duro da un contorno duro.
+        Con cuatro muestras por pixel el borde pasa a ser COBERTURA y el gradiente es
+        suave, sin tener que desenfocarlo.
       */
       samples: 4,
     })
     const mat = new THREE.ShaderMaterial({
       vertexShader: vertSilueta,
       fragmentShader: fragSilueta,
+      uniforms: { uFuerza: { value: 1 } },
       side: THREE.DoubleSide,
       depthWrite: true,
       depthTest: true,
       fog: false,
+      // el viejo apagandose y el nuevo prendiendose: gana el mas fuerte, sin sumarse
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.MaxEquation,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
     })
     return { rt, mat }
   }, [])
 
   /*
-    RESOLUCION COMPLETA, Y COMPLETA ES LA DEL BUFFER, NO LA DE CSS.
-
-    Esto estuvo mal dos veces, y la segunda es mas interesante que la primera.
-
-    La primera: el target estaba a un cuarto, con el argumento de que la mascara no se
-    ve y de ella solo sale un borde de un pixel. El argumento es falso y se nota, porque
-    el borde se saca del GRADIENTE de la mascara: su ancho y su nitidez son los de la
-    mascara, no los de la pantalla.
-
-    La segunda: se subio a `size`, que en R3F son PIXELES DE CSS. El compositor dibuja
-    a `size * dpr`. Mientras el dpr efectivo era 1,25 la diferencia se disimulaba; en
-    cuanto el presupuesto de pixeles lo llevo a 2, la mascara quedo con LA MITAD de la
-    resolucion lineal del cuadro —un cuarto de los pixeles— y el escalonado volvio,
-    peor que antes. Arreglar el dpr de la escena empeoro el contorno, que es el tipo de
-    cosa que solo se encuentra mirando.
-
-    Cuesta un render de UN objeto, sin texturas, con un shader de dos lineas. Es de lo
-    mas barato que hace esta escena, y cuando no hay nada señalado ni siquiera se hace.
+    RESOLUCION COMPLETA, Y COMPLETA ES LA DEL BUFFER (size * dpr), NO LA DE CSS: el
+    borde se saca del gradiente de la mascara, asi que su nitidez es la de la mascara.
   */
   useMemo(() => {
     rt.setSize(
@@ -143,51 +228,12 @@ export function useHoverMask() {
     )
   }, [rt, size.width, size.height, dpr])
 
-  /*
-    El render target a mano en desarrollo. No es para ver la mascara: es para poder
-    LEERLA. Con la silueta exacta de un objeto en pixeles se puede medir su brillo sin
-    confundirlo con lo que tiene detras, que es justo el problema del punto F1 —el
-    acrilico es transparente, asi que un farol de la calle se cuela a traves de el y
-    parece brillo del CD.
-  */
+  // a mano en desarrollo, para poder LEER la silueta (ver punto F1)
   useMemo(() => {
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       ;(window as unknown as Record<string, unknown>).__mascaraRT = rt
     }
   }, [rt])
 
-  // prioridad negativa: antes del compositor, igual que la máscara de lluvia
-  useFrame(({ gl, scene, camera }) => {
-    const prevRT = gl.getRenderTarget()
-    const prevOverride = scene.overrideMaterial
-    const prevLayers = camera.layers.mask
-    const prevBg = scene.background
-    const prevClear = new THREE.Color()
-    gl.getClearColor(prevClear)
-    const prevAlpha = gl.getClearAlpha()
-
-    gl.setRenderTarget(rt)
-    gl.setClearColor(0x000000, 1)
-    gl.clear(true, true, true)
-
-    /*
-      Si no hay nada señalado se limpia y se sale. Dibujar la escena entera con la
-      cámara mirando una capa vacía costaría igual el recorrido del árbol, y el
-      recorrido de este árbol no es gratis: son más de cuatro mil islas.
-    */
-    if (senalado) {
-      scene.overrideMaterial = mat
-      scene.background = null
-      camera.layers.set(CAPA_SENALADO)
-      gl.render(scene, camera)
-      scene.overrideMaterial = prevOverride
-      scene.background = prevBg
-      camera.layers.mask = prevLayers
-    }
-
-    gl.setRenderTarget(prevRT)
-    gl.setClearColor(prevClear, prevAlpha)
-  }, -1)
-
-  return rt.texture
+  return { rt, mat }
 }
