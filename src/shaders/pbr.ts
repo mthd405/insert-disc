@@ -348,6 +348,95 @@ normal = normalize( ( viewMatrix * vec4(
   triNormal( normalMap, vTriPos, triN, triW, uEscala, uRelieve ), 0.0 ) ).xyz );
 `
 
+/*
+  ===========================================================================
+  DRAMA (doc 09, D): MENOS RELLENO, MAS CONTRASTE
+  ===========================================================================
+
+  "Hoy el auto se ve muy iluminado y plasticoso". Las dos causas son de la luz y no
+  del color:
+
+  1. EL RELLENO SALE DEL ENTORNO. Ver el comentario de `entornoCabina`: sacarlo baja
+     la cabina tres pasos. Y la difusa de un mapa de entorno es, por definicion, una
+     luz que viene de TODOS lados: aclara parejo la cara de abajo del tablero, el
+     costado de la consola y el fondo del hueco. Es exactamente la luz que delata un
+     render. Aca se separa de su mitad especular —que es la que dibuja las curvas y se
+     queda— y se baja sola (`uIblDifusa`).
+
+  2. EL HORNEADO ES CHATO. Cycles reparte rebotes con generosidad y el lightmap a 9 lo
+     multiplica todo por igual: el rincon recibe la misma proporcion que el tablero.
+     Una curva sobre el lightmap (`uLmCurva`, por debajo de `uLmPivote`) hunde lo que
+     recibe poca luz y deja como esta lo que recibe mucha. SOLO HUNDE: la primera
+     version tambien subia lo que estaba arriba del pivote, y el tunel de la consola
+     —que ya era lo mas claro del cuadro— salia color crema. Y tiene piso
+     (`uLmPiso`): hundir sin limite deja la cara de la radio en negro, y dramatico no
+     es negro.
+
+  3. EL REFLEJO ES PAREJO. Un solo mapa de entorno para toda la cabina quiere decir
+     que la cara de la radio, metida debajo del alero del tablero, refleja la misma
+     ventanilla azul que el tablero de arriba. Eso era la franja azul que lavaba el
+     frente del tablero. El lightmap SABE donde llega luz y donde no, asi que se usa
+     como oclusion del reflejo: donde el horneado es oscuro, el reflejo baja a
+     `uEspPiso`.
+
+  4. PERO LOS BORDES SE QUEDAN. Con el reflejo apagado en la sombra, las rejillas y
+     los cantos de la radio desaparecian. La luz de recorte de la foto de referencia
+     es justamente eso: el reflejo en los angulos rasantes, donde la superficie se da
+     vuelta. `uBorde` le devuelve el reflejo entero a lo que se ve de canto (fresnel
+     de la normal con relieve) y se lo saca a lo que se ve de frente.
+
+  Medido sobre el tunel de la consola, lo que pesa cada parte con los valores de
+  antes: horneado 55 %, reflejo 40 %, difusa del entorno menos de 1 %. O sea que lo
+  "plasticoso" era sobre todo reflejo, no relleno.
+
+  Son uniforms COMPARTIDOS por todos los materiales del interior: un solo objeto, y
+  en desarrollo queda en `window.__drama` para ajustarlo mirando la imagen.
+*/
+export const DRAMA = {
+  uIblDifusa: { value: 0.5 },
+  uLmCurva: { value: 1.5 },
+  uLmPivote: { value: 0.15 },
+  uEspPiso: { value: 0.3 },
+  uLmPiso: { value: 0.3 },
+  uBorde: { value: 1.0 },
+}
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as Record<string, unknown>).__drama = DRAMA
+}
+
+const FRAG_HEAD_DRAMA = /* glsl */ `
+uniform float uIblDifusa;
+uniform float uLmCurva;
+uniform float uLmPivote;
+uniform float uEspPiso;
+uniform float uLmPiso;
+uniform float uBorde;
+`
+
+const FRAG_LUCES = /* glsl */ `
+float lmLum = 1.0;
+#ifdef USE_LIGHTMAP
+  vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );
+  lmLum = max( 1e-4, dot( lightMapTexel.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+#endif
+#if defined( RE_IndirectDiffuse )
+  #ifdef USE_LIGHTMAP
+    vec3 lightMapIrradiance = lightMapTexel.rgb
+      * clamp( pow( lmLum / uLmPivote, uLmCurva - 1.0 ), uLmPiso, 1.0 ) * lightMapIntensity;
+    irradiance += lightMapIrradiance;
+  #endif
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+    iblIrradiance += getIBLIrradiance( geometryNormal ) * uIblDifusa;
+  #endif
+#endif
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+  float rasante = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 3.0 ) * uBorde;
+  float luzLocal = smoothstep( 0.0, uLmPivote * 2.5, lmLum );
+  radiance += iblRadiance * mix( uEspPiso, 1.0, saturate( max( luzLocal, rasante ) ) );
+#endif
+`
+
 /**
  * Arma el material. Es un MeshStandardMaterial de three con el muestreo cambiado:
  * así sigue recibiendo lightMap, envMap, niebla y todo lo demás sin reimplementar
@@ -389,12 +478,12 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
   ;(mat as unknown as Record<string, unknown>).uniforms = uniforms
 
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, uniforms, DRAMA)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + COMUN)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + COMUN + FRAG_HEAD)
+      .replace('#include <common>', '#include <common>\n' + COMUN + FRAG_HEAD + FRAG_HEAD_DRAMA)
       .replace(
         '#include <clipping_planes_fragment>',
         '#include <clipping_planes_fragment>\n' + FRAG_INICIO,
@@ -402,6 +491,7 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
       .replace('#include <map_fragment>', FRAG_MAP)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
+      .replace('#include <lights_fragment_maps>', FRAG_LUCES)
   }
   // Sin esto, three reusa el programa compilado de otro material que tenga las mismas
   // opciones y el parche no se aplica: la clave de caché no mira onBeforeCompile.
