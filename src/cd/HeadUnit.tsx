@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { albumById, type Album } from '../data/albums'
 import { useStore } from '../state/store'
@@ -449,9 +449,12 @@ function DiscoRanura({
   fuera,
   onAgarrar,
   onHover,
+  grupo,
 }: {
   album: Album | null
   fuera: number
+  /** el grupo del disco, para que la ranura pueda señalarlo cuando asoma */
+  grupo?: React.MutableRefObject<THREE.Group | null>
   onAgarrar: () => void
   onHover: (h: string | null) => void
 }) {
@@ -505,6 +508,7 @@ function DiscoRanura({
         vel.current = Math.max(0, vel.current)
       }
     }
+    if (grupo) grupo.current = g.current
     if (g.current) {
       // de 7 cm adentro a 6,5 cm afuera, medido desde la boca de la ranura
       g.current.position.z = Z_RANURA - 0.07 + t.current * 0.135
@@ -527,6 +531,8 @@ function DiscoRanura({
       ref={g}
       position={[SLOT_X, SLOT_Y, Z_RANURA]}
       rotation={[Math.PI / 2, 0, 0]}
+      // blanco de la prueba del flujo: el disco que asoma. Ver prueba/flujo.ts
+      userData={{ prueba: 'disco-ranura', pruebaId: album.id }}
       /*
         Punto 1.1.4: "Expulsar: el disco sale a medias por la ranura. Clic en el disco:
         lo agarrás". Solo responde cuando de verdad asoma — un disco que ya entro no
@@ -545,7 +551,7 @@ function DiscoRanura({
         fuera > 0.3
           ? (e) => {
               e.stopPropagation()
-              onHover('Take the disc')
+              onHover('Click to take it out')
               marcarSenalado(e.eventObject)
             }
           : undefined
@@ -696,6 +702,15 @@ export function HeadUnit() {
     }
   }, [enRanura, loadedId])
 
+  /** hay un disco expulsado, asomando por la ranura, esperando que lo saques */
+  const asomando = !!slot.id && slot.fuera > 0.3 && slot.id === enRanura && !loadedId
+  const discoAsomado = useRef<THREE.Group>(null)
+  const sacarAsomado = useCallback(() => {
+    setHover(null)
+    marcarSenalado(null)
+    sacarDeRanura()
+  }, [setHover, sacarDeRanura])
+
   const { nodes } = useGLTF(RADIO_GLB) as unknown as { nodes: Record<string, THREE.Mesh> }
   const pieza = (n: string) => nodes[n]
   /*
@@ -835,11 +850,18 @@ export function HeadUnit() {
       */}
       <group
         userData={{ prueba: 'ranura' }}
+        /*
+          Doc 09, A5 y A6: con un disco expulsado asomando, la ranura ES el disco. El
+          blanco invisible de la ranura esta delante de la parte de atras del disco, y
+          sin esto un clic sobre el disco que asoma caia en la ranura y no hacia nada
+          (lo encontro la prueba: el cartel decia "CD slot" con el disco ahi).
+        */
         onClick={
           enfocada || conDisco
             ? (e) => {
                 e.stopPropagation()
                 if (inspectId) load(inspectId)
+                else if (asomando) sacarAsomado()
               }
             : undefined
         }
@@ -847,6 +869,11 @@ export function HeadUnit() {
           enfocada || conDisco
             ? (e) => {
                 e.stopPropagation()
+                if (!inspectId && asomando) {
+                  setHover('Click to take it out')
+                  marcarSenalado(discoAsomado.current ?? e.eventObject)
+                  return
+                }
                 setHover(inspectId ? 'Drop it in' : loadedId ? 'There is a disc in' : 'CD slot')
                 marcarSenalado(e.eventObject)
               }
@@ -871,11 +898,8 @@ export function HeadUnit() {
         album={albumById(slot.id) ?? null}
         fuera={slot.fuera}
         onHover={setHover}
-        onAgarrar={() => {
-          setHover(null)
-          marcarSenalado(null)
-          sacarDeRanura()
-        }}
+        grupo={discoAsomado}
+        onAgarrar={sacarAsomado}
       />
 
       {/* perilla de volumen, en su eje */}

@@ -514,7 +514,7 @@ export function InspectView() {
       —girar, abrir, sacar, guardar— y eso no se lee: se saltea. Una sola accion por
       momento, la que corresponde ahora.
     */
-    setHover(caseOpen ? 'Double click the disc to play' : 'Double click to open')
+    setHover(caseOpen ? 'Click to take the disc' : 'Double click to open')
   }, [active, caseOpen, setHover])
 
   /*
@@ -819,40 +819,27 @@ export function InspectView() {
           */
           showDisc={!llevandoDisco && album.id !== enRanura}
           /*
-            Un solo gesto, dos significados segun el estado: cerrada, el doble clic
-            la abre; abierta, saca el disco.
+            Doc 09, A2 y A3: el doble clic abre y cierra la caja; con la caja abierta,
+            UN clic sobre el disco lo saca.
 
-            Por que no dos blancos distintos: el disco esta DETRAS del acrilico de la
-            tapa, asi que un clic sobre el disco pega primero en el plastico. Se
-            podria filtrar por que objeto toco el rayo, pero el resultado seria que
-            dos milimetros de diferencia hacen cosas distintas, y eso en la mano se
-            siente a loteria. Asi, con la caja abierta cualquier doble clic sobre
-            ella saca el disco, que ademas es lo unico que uno quiere hacer en ese
-            momento.
+            El doble clic se ignora con el disco en la mano. Un doble clic sobre el
+            disco es dos clics: el primero ya lo saco, y sin esto el `dblclick` que
+            llega detras cerraba la caja vacia mientras el disco iba a la radio.
           */
+          onCaseDoubleClick={() => {
+            if (!disco.current.llevando) toggleCase()
+          }}
+          onDiscClick={caseOpen ? agarrarDisco : undefined}
           /*
-            G5: con la caja abierta, el doble clic sobre el DISCO lo saca y sobre
-            cualquier otra parte la CIERRA. Lo que lo hace posible es que el evento
-            trae la lista entera de lo que atraveso el rayo, no solo lo primero: el
-            acrilico de la tapa esta delante del disco, asi que si uno mirara nada
-            mas que el primer impacto, un clic sobre el disco cerraria la caja. Es
-            exactamente lo que pasaba, y por eso en la ronda anterior se habia
-            resuelto haciendo que los dos gestos hicieran lo mismo.
-          */
-          onCaseDoubleClick={caseOpen ? toggleCase : toggleCase}
-          onDiscDoubleClick={caseOpen ? agarrarDisco : toggleCase}
-          /*
-            El cartel del cursor cambia segun QUE PARTE de la caja estas tocando, que
-            es lo que pide la secuencia del documento: cerrada dice como abrirla,
-            abierta dice que el disco se saca con doble clic y que la tapa la cierra.
-            Sin esto el cartel era uno solo para toda la caja y habia que adivinar
-            cual de las dos cosas estabas por hacer.
+            El cartel del cursor cambia segun QUE PARTE de la caja estas tocando:
+            cerrada dice como abrirla; abierta, que el disco se saca con un clic y que
+            la tapa la cierra.
           */
           onHoverCase={(dentro) =>
             setHover(dentro ? (caseOpen ? 'Double click to close' : 'Double click to open') : null)
           }
           onHoverDisc={(dentro) =>
-            setHover(dentro ? (caseOpen ? 'Double click to play' : 'Double click to open') : null)
+            setHover(dentro ? (caseOpen ? 'Click to take the disc' : 'Double click to open') : null)
           }
         />
       </group>

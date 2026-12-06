@@ -958,15 +958,18 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
   await dobleClic(caja.x, caja.y)
   anota('doble clic: abre la caja', await hasta(() => S().caseOpen, 2500))
 
-  // --- 5. agarrar el disco
+  // --- 5. agarrar el disco: UN clic (doc 09, A3)
   await camaraQuieta()
   const dd = await apuntarDisco()
   if (!dd) {
     anota('ver el disco en la caja', false, 'no se encuentra')
     return
   }
-  await dobleClic(dd.x, dd.y)
-  anota('doble clic en el disco: a la mano', await hasta(() => S().discoEnMano, 2000))
+  await mover(dd.x, dd.y)
+  await cuadro()
+  anota('cartel: Click to take the disc', S().hover === 'Click to take the disc', S().hover ?? 'sin cartel')
+  await clic(dd.x, dd.y)
+  anota('un clic en el disco: a la mano', await hasta(() => S().discoEnMano, 2000))
 
   // --- 6. llevarlo a la ranura y soltarlo
   if (!S().discoEnMano) {
@@ -1035,17 +1038,43 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
     anota('volumen con la perilla', false, 'no se pudo apuntar: ' + porQueNo('perilla'))
   }
 
-  // --- 10. expulsar
+  /*
+    --- 10. expulsar (doc 09, A5): el disco sale a medias y SE QUEDA asomando. No
+    vuelve solo a ningun lado; el display dice NO DISC.
+  */
   const e = await apuntarConPaciencia('boton', 'eject')
   if (e) {
     await clic(e.x, e.y)
     anota('expulsar', await hasta(() => S().loadedId === null, 2000), S().loadedId ?? 'vacio')
-  } else anota('expulsar', false, 'no se pudo apuntar: ' + porQueNo('boton', 'eject'))
+  } else {
+    anota('expulsar', false, 'no se pudo apuntar: ' + porQueNo('boton', 'eject'))
+    return
+  }
+  await dormir(1500)
+  anota(
+    'queda asomado en la ranura',
+    S().enRanura === id && !!buscar('disco-ranura', id),
+    `enRanura=${S().enRanura} visible=${!!buscar('disco-ranura', id)}`,
+  )
+  anota('display: NO DISC', S().power && !S().loadedId && !S().leyendo, `power=${S().power}`)
 
-  // --- 11. guardar: la caja vuelve a su hueco
-  if (S().view === 'inspect') S().stopInspect()
-  await hasta(() => S().view === 'cabin', 1500)
-  anota('guardar la caja', S().view === 'cabin' && S().inspectId === null)
+  // --- 11. un clic en el disco asomado: vuelve a su caja, la caja a la consola (A6)
+  const asoma = await apuntarConPaciencia('disco-ranura', id)
+  if (!asoma) {
+    anota('sacar el disco asomado', false, 'no se pudo apuntar: ' + porQueNo('disco-ranura', id))
+    return
+  }
+  await mover(asoma.x, asoma.y)
+  await cuadro()
+  anota('cartel: Click to take it out', S().hover === 'Click to take it out', S().hover ?? 'sin cartel')
+  await clic(asoma.x, asoma.y)
+  anota(
+    'clic en el disco asomado: vuelve a su caja',
+    await hasta(() => S().enRanura === null && S().view === 'cabin' && S().inspectId === null, 2000),
+    `enRanura=${S().enRanura} view=${S().view}`,
+  )
+  await hasta(() => !buscar('disco-ranura', id), 1500)
+  anota('la ranura queda vacia', !buscar('disco-ranura', id) && !S().loadedId)
 }
 
 /* --------------------------------------------------------- casos de error */
@@ -1064,7 +1093,7 @@ async function casosDeError(pasos: Paso[]) {
     await camaraQuieta()
     const dd = await apuntarDisco()
     if (!dd) return null
-    await dobleClic(dd.x, dd.y)
+    await clic(dd.x, dd.y)
     await hasta(() => S().discoEnMano, 1500)
     return dd
   }
@@ -1168,6 +1197,60 @@ async function casosDeError(pasos: Paso[]) {
       `discoEnMano=${S().discoEnMano} view=${S().view}`,
     )
   } else anota('el disco en la mano nunca sale del cuadro', false, 'no se pudo llegar al arrastre')
+
+  /*
+    b3. doc 09, A3: UN clic saca el disco. Un doble clic sobre el disco tambien lo
+    saca (el primer clic) y NO cierra la caja detras; y girar la caja arrastrando y
+    soltar encima del disco no lo saca: eso es un arrastre, no un clic.
+  */
+  S().stopInspect()
+  await dormir(100)
+  S().mirar(null)
+  if (!S().consoleOpen) S().toggleConsole()
+  S().inspect(id)
+  await cuadro()
+  S().toggleCase()
+  await dormir(120)
+  await camaraQuieta()
+  let p = await apuntarDisco()
+  if (p) {
+    soltar('pointerdown', p.x - 60, p.y, { buttons: 1 })
+    for (let i = 1; i <= 6; i++) {
+      soltar('pointermove', p.x - 60 + i * 10, p.y, { buttons: 1 })
+      await cuadro()
+    }
+    soltar('pointerup', p.x, p.y, { buttons: 0 })
+    ctx!.canvas.dispatchEvent(
+      new MouseEvent('click', {
+        clientX: ctx!.canvas.getBoundingClientRect().left + p.x,
+        clientY: ctx!.canvas.getBoundingClientRect().top + p.y,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        button: 0,
+      }),
+    )
+    await dormir(300)
+    anota('girar la caja y soltar sobre el disco: no lo saca', !S().discoEnMano && S().caseOpen, `discoEnMano=${S().discoEnMano}`)
+  } else anota('girar la caja y soltar sobre el disco', false, 'no se encuentra el disco')
+  // el arrastre giro la caja: se la vuelve a poner derecha, como al agarrarla
+  {
+    const w = window as unknown as Record<string, { yaw: number; pitch: number }>
+    if (w.__rotInspect) Object.assign(w.__rotInspect, { yaw: -0.5, pitch: 0.22 })
+    if (w.__velInspect) Object.assign(w.__velInspect, { yaw: 0, pitch: 0 })
+  }
+  await dormir(300)
+  await camaraQuieta()
+  p = await apuntarDisco()
+  if (p) {
+    await dobleClic(p.x, p.y)
+    await dormir(300)
+    anota(
+      'doble clic en el disco: a la mano, la caja sigue abierta',
+      S().discoEnMano && S().caseOpen,
+      `discoEnMano=${S().discoEnMano} caseOpen=${S().caseOpen}`,
+    )
+  } else anota('doble clic en el disco', false, 'no se encuentra el disco')
 
   // c. clics rapidos seguidos sobre la tapa
   S().stopInspect()
@@ -1282,7 +1365,7 @@ async function cambiarSonando(pasos: Paso[]) {
     anota('agarrar el segundo', false, 'no se encuentra el disco')
     return
   }
-  await dobleClic(dd.x, dd.y)
+  await clic(dd.x, dd.y)
   anota('agarrar el segundo', await hasta(() => S().discoEnMano, 1500))
   await camaraQuieta()
   const tiro = await llevarALaRanura(dd)
@@ -1292,7 +1375,36 @@ async function cambiarSonando(pasos: Paso[]) {
     `${S().loadedId ?? 'vacio'} (a ${tiro.dist})`,
   )
   anota('y arranca', await hasta(() => !S().leyendo && S().playing, 6000))
+
+  /*
+    Doc 09, A7: con un disco expulsado y asomando, se puede elegir y poner otro. El
+    que asomaba vuelve a su caja solo.
+  */
   S().eject()
+  await hasta(() => S().loadedId === null, 1500)
+  S().inspect(a)
+  await cuadro()
+  S().toggleCase()
+  await dormir(120)
+  await camaraQuieta()
+  const d2 = await apuntarDisco()
+  if (!d2) {
+    anota('poner otro con uno asomando', false, 'no se encuentra el disco')
+    S().eject()
+    return
+  }
+  await clic(d2.x, d2.y)
+  await hasta(() => S().discoEnMano, 1500)
+  await camaraQuieta()
+  await llevarALaRanura(d2)
+  anota(
+    'poner otro con uno asomando: entra y el otro vuelve a su caja',
+    await hasta(() => S().loadedId === a && S().enRanura === a, 3000),
+    `loadedId=${S().loadedId} enRanura=${S().enRanura}`,
+  )
+  S().eject()
+  await dormir(200)
+  S().sacarDeRanura()
 }
 
 /* --------------------------------------------------------------- el programa */

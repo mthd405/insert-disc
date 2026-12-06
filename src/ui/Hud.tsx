@@ -155,7 +155,7 @@ export function Hud() {
         Antes habia cuatro —Dar vuelta, Abrir, Poner en el equipo, Guardarlo— y cada
         uno rompia lo mismo: tenias un objeto en la mano y para hacer algo con el
         habia que soltar la vista y apuntarle a un boton. Ahora todo pasa sobre el
-        objeto: arrastrar lo gira, doble clic lo abre, doble clic en el disco lo
+        objeto: arrastrar lo gira, doble clic lo abre, un clic en el disco lo
         saca, arrastrarlo hasta el equipo lo pone a sonar, y un clic afuera o la
         rueda hacia atras lo guarda.
 

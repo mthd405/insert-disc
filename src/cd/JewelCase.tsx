@@ -148,8 +148,12 @@ export interface JewelCaseProps {
   showDisc?: boolean
   /** doble clic sobre la caja: la abre y la cierra */
   onCaseDoubleClick?: () => void
-  /** doble clic sobre el disco, con la caja abierta: lo agarras */
-  onDiscDoubleClick?: () => void
+  /**
+   * UN clic sobre el disco, con la caja abierta: lo agarras (doc 09, A3). Antes era
+   * doble clic, y el documento lo llama tosco: abrir la caja es un gesto deliberado,
+   * pero sacar el disco de una caja abierta es lo unico que se quiere hacer ahi.
+   */
+  onDiscClick?: () => void
   /** el cursor entra o sale de la caja (la tapa, la base, el papel) */
   onHoverCase?: (dentro: boolean) => void
   /** el cursor entra o sale del disco */
@@ -260,7 +264,7 @@ export function JewelCase({
   quality = 'low',
   showDisc = true,
   onCaseDoubleClick,
-  onDiscDoubleClick,
+  onDiscClick,
   onHoverCase,
   onHoverDisc,
 }: JewelCaseProps) {
@@ -422,25 +426,30 @@ export function JewelCase({
     <group
       onDoubleClick={(e) => {
         e.stopPropagation()
-        /*
-          QUE TOCASTE: el disco o la caja.
-
-          No alcanza con mirar lo primero que pego el rayo. El acrilico de la tapa
-          esta DELANTE del disco, asi que un doble clic sobre el disco pega primero
-          en el plastico, y si uno se quedara con eso, sacar el disco seria imposible.
-          Pero el evento de react-three-fiber trae `intersections`, que es todo lo
-          que el rayo atraveso en orden: alcanza con preguntar si el disco esta en esa
-          lista.
-
-          Esto es lo que permite cumplir el punto G5 del documento —doble clic en la
-          tapa cierra, doble clic en el disco lo agarra— sin caer en lo que se
-          descarto la ronda pasada, que era filtrar por el objeto mas cercano y hacer
-          que dos milimetros de diferencia hicieran cosas distintas.
-        */
-        const tocoDisco = e.intersections.some((i) => dentroDelDisco(i.object))
-        if (tocoDisco && onDiscDoubleClick) onDiscDoubleClick()
-        else onCaseDoubleClick?.()
+        onCaseDoubleClick?.()
       }}
+      onClick={
+        onDiscClick
+          ? (e) => {
+              /*
+                QUE TOCASTE: el disco o la caja.
+
+                No alcanza con mirar lo primero que pego el rayo. El acrilico de la tapa
+                esta DELANTE del disco, asi que un clic sobre el disco pega primero en el
+                plastico. El evento trae `intersections`, todo lo que el rayo atraveso en
+                orden: alcanza con preguntar si el disco esta en esa lista.
+
+                Y tiene que ser un clic, no el final de un arrastre: la caja se gira
+                manteniendo el clic, y soltar despues de girarla no puede sacar el disco.
+                `delta` es cuanto se movio el puntero entre apretar y soltar, en pixeles.
+              */
+              if (e.delta > 6) return
+              if (!e.intersections.some((i) => dentroDelDisco(i.object))) return
+              e.stopPropagation()
+              onDiscClick()
+            }
+          : undefined
+      }
       onPointerOver={onHoverCase ? (e) => (e.stopPropagation(), onHoverCase(true)) : undefined}
       onPointerOut={onHoverCase ? () => onHoverCase(false) : undefined}
     >
