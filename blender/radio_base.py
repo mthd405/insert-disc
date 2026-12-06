@@ -120,9 +120,12 @@ pivote, y la perilla se re-centra sola sobre el medio de su propia caja.
 Los materiales van solo nombrados: body, display, button, knob. Los reemplazo yo del
 lado del navegador.
 
-Si queres probar que tu archivo encastra antes de terminarlo, blender/radio_prueba.py
-arma una radio de mentira con estos mismos nombres y la escribe en
-public/models/radio.glb. Es una carta de ajuste: si la tuya se comporta como esa, entra.
+ACTUALIZACION (doc 08, C): la radio ya no se modela a mano. La arma por script
+blender/radio_modelo.py, que CONSERVA los origenes (exporta sin aplicar la posicion) y
+agrega piezas: radio_bisel, radio_cortina_sup / _inf, radio_icono_*, radio_btn_vol_*.
+Lo de arriba sobre los origenes queda como historia; el contrato vigente esta en el
+encabezado de ese script. La radio de prueba (radio_prueba.py) se borro: escribia el
+mismo archivo y lo pisaba.
 """
 
 
