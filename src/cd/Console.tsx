@@ -104,6 +104,25 @@ const ABIERTA = 2.5
 const ESPERA_TAPA = 0.4
 let esperaTapa = 0
 
+/*
+  La tapa, a mano para las cajas que asoman por encima del borde: con el apoyabrazos
+  cerrado, señalar una caja es señalar la tapa, y el contorno tiene que ser el de la
+  tapa. Antes el cartel decia "Open the armrest" y no se marcaba nada.
+*/
+let tapaMesh: THREE.Object3D | null = null
+
+/*
+  Cuanto esta abierta la tapa DE VERDAD, de 0 a 1, cuadro a cuadro. La fila se ve y
+  se puede agarrar segun esto y no segun el estado: con ESPERA_TAPA el estado dice
+  "abierta" 0,4 s antes de que la tapa se mueva, y en ese rato las cajas asomaban
+  atravesando la tapa cerrada y ya recibian clics (ronda 19).
+*/
+let aperturaTapa = 0
+
+/** el raycast de una caja que no se puede golpear (tapa cerrada), y el original */
+const SIN_RAYO = () => {}
+const raycastOriginal = new WeakMap<THREE.Mesh, THREE.Mesh['raycast']>()
+
 export function Console() {
   const albums = albumsIn('console')
   const open = useStore((s) => s.consoleOpen)
@@ -112,6 +131,7 @@ export function Console() {
   const inspectId = useStore((s) => s.inspectId)
 
   const lid = useRef<THREE.Group>(null)
+  const fila = useRef<THREE.Group>(null)
   const openRef = useRef(0)
   const vel = useRef(0)
   const { tapa, material } = useConsoleParts()
@@ -214,6 +234,8 @@ export function Console() {
     }
 
     lid.current.rotation.x = openRef.current * ABIERTA
+    aperturaTapa = openRef.current
+    if (fila.current) fila.current.visible = openRef.current > 0.04 && !discoEnMano
   })
 
   return (
@@ -225,6 +247,9 @@ export function Console() {
             <mesh
               geometry={tapa?.geometry}
               material={material}
+              ref={(m) => {
+                tapaMesh = m
+              }}
               // blanco de la prueba del flujo. Ver prueba/flujo.ts
               userData={{ prueba: 'tapa' }}
               /*
@@ -294,7 +319,8 @@ export function Console() {
         hace es mover todo ese trabajo a la CARGA, que es donde el documento lo quiere
         y donde el loader lo tapa.
       */}
-      <group visible={open && !discoEnMano}>
+      {/* visible segun cuanto se abrio la tapa de verdad: ver `aperturaTapa` */}
+      <group ref={fila} visible={false}>
         {albums.map((a, i) => (
           <Slot
             key={a.id}
@@ -353,6 +379,34 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     audio.clickPlastic(0.5)
   }
 
+  /*
+    RONDA 19: CON LA TAPA CERRADA, LAS CAJAS NO RECIBEN EL RAYO.
+
+    Lo de arriba resolvia el clic —un clic en una caja oculta abria la tapa— pero
+    dejaba ZONAS FANTASMA: las cajas estan ocultas y asoman por encima del borde, asi
+    que habia lugares donde no se veia ninguna caja y el cartel decia igual "Open the
+    armrest", porque el rayo le pegaba a una caja invisible. Ahora, mientras la tapa
+    esta cerrada (o la caja esta en tu mano), sus mallas no se pueden golpear: el rayo
+    sigue de largo y le pega a la tapa, que es lo que se ve.
+  */
+  const golpeableAntes = useRef<boolean | null>(null)
+  const aplicarGolpeable = (golpeable: boolean) => {
+    if (golpeableAntes.current === golpeable) return
+    golpeableAntes.current = golpeable
+    g.current?.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      if (golpeable) {
+        const orig = raycastOriginal.get(m)
+        if (orig) m.raycast = orig
+      } else if (m.raycast !== SIN_RAYO) {
+        // en un WeakMap y no en userData: R3F reemplaza userData al reaplicar props
+        raycastOriginal.set(m, m.raycast)
+        m.raycast = SIN_RAYO
+      }
+    })
+  }
+
   useFrame((_, dt) => {
     if (!g.current) return
     // easing suave: sube decidido y se asienta, no rebota
@@ -360,6 +414,8 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     lift.current += ((over && !hidden && abierta ? 1 : 0) - lift.current) * k
     g.current.position.y = baseY() + d.alto + lift.current * HOVER_LIFT
     g.current.visible = !hidden
+    // se puede agarrar cuando la tapa ya dejo libre la fila, no antes
+    aplicarGolpeable(abierta && !hidden && aperturaTapa > 0.6)
   })
 
   return (
@@ -377,9 +433,8 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
       onPointerOver={(e) => {
         e.stopPropagation()
         if (!abierta) {
-          setHover(
-            'Open the armrest',
-          )
+          setHover('Open the armrest')
+          marcarSenalado(tapaMesh)
           return
         }
         setOver(true)
@@ -393,6 +448,7 @@ ${album.artist} — ${album.title}`)
       onPointerOut={() => {
         setOver(false)
         setHover(null)
+        if (!abierta) marcarSenalado(null)
       }}
       onClick={(e) => {
         e.stopPropagation()

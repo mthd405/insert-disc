@@ -611,6 +611,8 @@ export function HeadUnit() {
           <mesh
             position={[0, 0, 0.02]}
             visible={false}
+            // invisible A PROPOSITO: ver el filtro de eventos en App.tsx
+            userData={{ clicInvisible: true }}
             onClick={(e) => {
               e.stopPropagation()
               mirar('radio')
@@ -726,6 +728,8 @@ export function HeadUnit() {
         <mesh
           position={[0, 0, 0.02]}
           visible={false}
+          // invisible A PROPOSITO: ver el filtro de eventos en App.tsx
+          userData={{ clicInvisible: true }}
           onClick={(e) => {
             e.stopPropagation()
             mirar('radio')
@@ -746,6 +750,8 @@ export function HeadUnit() {
 
       {/* ranura del CD */}
       <group
+        // blanco de la prueba del flujo. Ver prueba/flujo.ts
+        userData={{ prueba: 'ranura' }}
         onClick={
           enfocada || conDisco
             ? (e) => {

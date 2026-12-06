@@ -1,4 +1,5 @@
-import { Canvas } from '@react-three/fiber'
+import { Canvas, events as eventosR3F } from '@react-three/fiber'
+import type { RootStore } from '@react-three/fiber'
 import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { useAudio } from './audio/useAudio'
@@ -121,6 +122,36 @@ function useDpr() {
   return dpr
 }
 
+/*
+  ===========================================================================
+  LO QUE NO SE VE NO SE PUEDE TOCAR (ronda 19, doc 08 bloque A)
+  ===========================================================================
+
+  En three un objeto con `visible = false` sigue recibiendo rayos: el raycaster mira
+  las capas, no la visibilidad. Esa trampa ya habia aparecido arreglada de a una (las
+  cajas de la fila con la tapa cerrada, el disco fantasma en la mano) y seguia
+  apareciendo: con la tapa cerrada habia zonas donde no se veia nada y el cartel
+  decia "Open the armrest", y un clic sobre una caja de la fila caia en una pieza
+  oculta de la de al lado.
+
+  Se arregla de una vez aca: antes de repartir un evento se descarta todo impacto
+  sobre algo que no se dibuja (el objeto o cualquiera de sus padres oculto). Las
+  zonas invisibles A PROPOSITO —el plano que te acerca a la radio— lo dicen con
+  `userData.clicInvisible`.
+*/
+function seDibuja(o: THREE.Object3D) {
+  if (o.userData?.clicInvisible) return true
+  for (let v: THREE.Object3D | null = o; v; v = v.parent) if (!v.visible) return false
+  return true
+}
+
+function eventosVisibles(store: RootStore) {
+  return {
+    ...eventosR3F(store),
+    filter: (hits: THREE.Intersection[]) => hits.filter((h) => seDibuja(h.object)),
+  }
+}
+
 export function App() {
   useAudio()
   const dpr = useDpr()
@@ -158,6 +189,7 @@ export function App() {
             new URLSearchParams(location.search).has('medir'),
         }}
         camera={{ fov: 37.8, near: 0.05, far: 220, position: [-0.3657, 0.782, 0.9569] }}
+        events={eventosVisibles}
         onCreated={({ gl }) => {
           gl.setClearColor('#04060a')
           /*
