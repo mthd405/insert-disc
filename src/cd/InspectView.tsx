@@ -32,6 +32,7 @@ const BOCA_AFUERA = new THREE.Vector3(0, 0, 0.065)
 
 const ranuraNdcFrame = new THREE.Vector3()
 const tmpMano = {
+  r3: new THREE.Vector3(),
   n: new THREE.Vector2(),
   r: new THREE.Vector2(),
   p: new THREE.Vector3(),
@@ -115,6 +116,8 @@ export function InspectView() {
     tilt?: number
     /** donde esta respecto de la CAMARA; null hasta el primer cuadro */
     local: THREE.Vector3 | null
+    /** su velocidad en el espacio de la camara: la inercia de la mano (doc 08, D1) */
+    vel: THREE.Vector3
   }>({
     llevando: false,
     ndc: new THREE.Vector2(),
@@ -124,6 +127,7 @@ export function InspectView() {
     enBoca: 0,
     atrapado: null,
     local: null,
+    vel: new THREE.Vector3(),
   })
 
   const [llevandoDisco, setLlevandoDisco] = useState(false)
@@ -168,6 +172,7 @@ export function InspectView() {
     disco.current.enBoca = 0
     disco.current.atrapado = null
     disco.current.local = null
+    disco.current.vel.set(0, 0, 0)
     if (discoRef.current) {
       discoRef.current.position.copy(INSPECT_ANCHOR)
       discoRef.current.position.z += 0.05
@@ -583,7 +588,28 @@ export function InspectView() {
       */
       v.p.set(v.n.x * tanY * aspecto * DISTANCIA_MANO, v.n.y * tanY * DISTANCIA_MANO, -DISTANCIA_MANO)
       if (!d.local) d.local = dref.position.clone().applyMatrix4(cam.matrixWorldInverse)
-      d.local.lerp(v.p, 1 - Math.pow(0.0008, dt))
+      /*
+        UN RESORTE Y NO UN EXPONENCIAL (doc 08, D1: "un poco de inercia al soltar").
+
+        El exponencial llega frenando y nunca se pasa: se lee como un cursor con
+        retraso. Un objeto en la mano tiene masa: cuando lo soltas lejos y vuelve, o
+        cuando frenas el mouse de golpe, se pasa un pelo y se asienta. Subamortiguado
+        con zeta 0.72 —el mismo criterio que la tapa—: el sobrepaso es de un 4 %, se
+        nota como peso y no como rebote. El paso se parte en trozos de 1/120 s, que un
+        resorte integrado con un cuadro largo se vuelve inestable.
+      */
+      {
+        const RIGIDEZ = 230
+        const AMORT = 2 * 0.72 * Math.sqrt(RIGIDEZ)
+        let resto = Math.min(dt, 0.1)
+        while (resto > 0) {
+          const h = Math.min(resto, 1 / 120)
+          v.r3.copy(v.p).sub(d.local).multiplyScalar(RIGIDEZ).addScaledVector(d.vel, -AMORT)
+          d.vel.addScaledVector(v.r3, h)
+          d.local.addScaledVector(d.vel, h)
+          resto -= h
+        }
+      }
       // y el atraso tampoco puede sacarlo del cuadro, ni acercarlo al lente
       const prof = THREE.MathUtils.clamp(-d.local.z, DISTANCIA_MANO * 0.8, DISTANCIA_MANO * 1.6)
       const rYp = (RADIO_DISCO * escala) / (prof * tanY)
