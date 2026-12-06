@@ -28,7 +28,7 @@ const ATRAPE_MS = 170
 const BOCA_S = 0.35
 
 /** donde empieza el disco de la ranura respecto de la boca: ver DiscoRanura */
-const BOCA_AFUERA = new THREE.Vector3(0, 0.0009, 0.065)
+const BOCA_AFUERA = new THREE.Vector3(0, 0, 0.065)
 
 const ranuraNdcFrame = new THREE.Vector3()
 const tmpMano = {

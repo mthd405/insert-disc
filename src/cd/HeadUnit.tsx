@@ -1,11 +1,10 @@
-import { RoundedBox } from '@react-three/drei'
+import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { albumById, type Album } from '../data/albums'
 import { useStore } from '../state/store'
 import { marcarSenalado } from '../scene/HoverMask'
-import { RadioModelada, useRadioDisponible } from './RadioModelo'
 import { Disco } from './Disco'
 
 /**
@@ -73,21 +72,35 @@ const UNIT_Y = 0.4675
   Mirando la pantalla no se podia ver, porque lo que se ve cuando algo esta tapado es
   exactamente lo mismo que se ve cuando no existe.
 */
-const UNIT_Z = -0.4316 + 0.002 - 0.0143
+/*
+  + 4,5 mm (doc 08, C4): la radio vieja dibujada en el tablero del modelo sobresale
+  hasta -0.4262 (su perilla) y atravesaba el frente nuevo. La cara de la nariz queda
+  en -0.4251. Medido en el navegador sobre los vertices del interior.
+*/
+const UNIT_Z = -0.4316 + 0.002 - 0.0143 + 0.0045
 const W = 0.206
 const H = 0.058
 
 /*
-  Todo lo que va ADENTRO del frente (display, botones, ranura, perilla) está escrito
-  en medidas pensadas para un frente de 17,8 cm. Al agrandarlo a 20,6 para que tape el
-  hueco del modelo, esas piezas quedaban todas corridas hacia el centro y con el
-  frente sobrándoles por los costados.
+  LA RADIO MODELADA (doc 08, C). La geometria sale de `blender/radio_modelo.py`, que
+  escribe `public/models/radio.glb` con cada pieza separada y SU PIVOTE como posicion
+  del nodo: los botones en el centro de su cara trasera, la perilla en su eje, las
+  cortinas de la ranura en su bisagra. Aca no hay medidas de botones: se leen del glb.
+  El modelo manda.
 
-  Se escala el grupo entero en X e Y, y en Z no: el relieve de los botones y la
-  profundidad de la ranura miden lo que miden, no cambian porque el frente sea más
-  ancho. Escalar X e Y por igual además mantiene redondas la perilla y las teclas.
+  Antes el frente se dibujaba con cajas redondeadas pensadas para 17,8 cm y estiradas
+  a 20,6 con `scale={[K, K, 1]}`. Eso se fue: todo esta en metros de verdad.
+
+  LO UNICO QUE SE REPITE es la ranura, porque es el destino del disco y lo usan la
+  mano (InspectView) y la prueba ANTES de que el glb cargue. Estos dos numeros tienen
+  que ser SX / SY de radio_modelo.py.
 */
-const K = W / 0.178
+const RADIO_GLB = '/models/radio.glb'
+const SLOT_X = -0.01
+const SLOT_Y = 0.0195
+/** la cara de la nariz, en z local: -0.4251 en el mundo (ver UNIT_Z) */
+const FRENTE = 0.0143
+useGLTF.preload(RADIO_GLB)
 
 function fmt(s: number) {
   const m = Math.floor(s / 60)
@@ -240,19 +253,28 @@ function useLcdTexture() {
   return texture
 }
 
+/** cuanto se hunde una tecla al apretarla, y cuanto tarda en volver */
+const HUNDIDO = 0.0014
+const PULSO = 0.16
+
+/**
+ * Una tecla del frente, con la geometria y el icono del glb.
+ *
+ * El grupo va en el PIVOTE de la pieza (el centro de su cara trasera), asi que
+ * hundirla es correrla sobre -Z, hacia adentro de su pozo.
+ */
 function Button({
-  position,
-  size = [0.014, 0.009],
-  label,
+  pieza,
+  icono,
   onClick,
   hint,
   active,
   activo = true,
   prueba,
+  encendido,
 }: {
-  position: [number, number, number]
-  size?: [number, number]
-  label?: string
+  pieza: THREE.Mesh
+  icono?: THREE.Mesh
   onClick: () => void
   hint: string
   /** el boton esta en estado "encendido" (play sonando) */
@@ -261,12 +283,29 @@ function Button({
   activo?: boolean
   /** nombre del boton para la prueba del flujo. Ver prueba/flujo.ts */
   prueba?: string
+  /** el equipo esta prendido: los iconos se iluminan, como en un equipo de verdad */
+  encendido: boolean
 }) {
   const [hovered, setHovered] = useState(false)
   const setHover = useStore((s) => s.setHover)
-
+  const g = useRef<THREE.Group>(null)
+  const apretado = useRef(-9)
+  useFrame((state) => {
+    if (!g.current) return
+    /*
+      Un pulso, no un estado: baja rapido y vuelve con un poco de resorte. Un boton
+      que se queda hundido se lee a boton trabado.
+    */
+    const e = (state.clock.elapsedTime - apretado.current) / PULSO
+    const d = e < 0 || e > 1 ? 0 : e < 0.3 ? e / 0.3 : 1 - (e - 0.3) / 0.7
+    g.current.position.z = pieza.position.z - HUNDIDO * d
+  })
   return (
-    <group position={position} userData={prueba ? { prueba: 'boton', pruebaId: prueba } : undefined}>
+    <group
+      ref={g}
+      position={[pieza.position.x, pieza.position.y, pieza.position.z]}
+      userData={prueba ? { prueba: 'boton', pruebaId: prueba } : undefined}
+    >
       {/*
         SIN MANEJADORES NO ES UN BLANCO.
 
@@ -277,14 +316,13 @@ function Button({
         manejador, porque un manejador que no hace nada igual CORTA el rayo, y el clic
         se perdia en vez de traerte.
       */}
-      <RoundedBox
-        args={[size[0], size[1], 0.005]}
-        radius={0.0015}
-        smoothness={2}
+      <mesh
+        geometry={pieza.geometry}
         onClick={
           activo
             ? (e) => {
                 e.stopPropagation()
+                apretado.current = lastClock
                 onClick()
               }
             : undefined
@@ -295,7 +333,6 @@ function Button({
                 e.stopPropagation()
                 setHovered(true)
                 setHover(hint)
-                // el contorno sigue el perimetro del boton. Ver scene/HoverMask.tsx
                 marcarSenalado(e.eventObject)
               }
             : undefined
@@ -311,22 +348,31 @@ function Button({
         }
       >
         <meshStandardMaterial
-          color={hovered ? '#34343e' : '#1a1a20'}
-          roughness={0.52}
+          color={hovered ? '#3a3a44' : '#26262d'}
+          roughness={0.5}
           metalness={0.1}
           emissive={active ? '#2a6a48' : '#000000'}
           emissiveIntensity={active ? 0.25 : 0}
         />
-      </RoundedBox>
-      {label && (
-        <mesh position={[0, 0, 0.0028]}>
-          <planeGeometry args={[size[0] * 0.6, size[1] * 0.45]} />
-          <meshBasicMaterial color={hovered ? '#6fbe92' : '#35493e'} transparent opacity={0.8} />
+      </mesh>
+      {icono && (
+        /*
+          El icono impreso. Con el equipo prendido se ilumina en el verde del display,
+          como las teclas retroiluminadas de los 90; apagado es serigrafia gris.
+        */
+        <mesh geometry={icono.geometry} raycast={() => {}}>
+          <meshBasicMaterial
+            color={hovered ? '#8fe0b0' : encendido ? '#4f9a72' : '#3a3d3b'}
+            toneMapped={hovered || encendido ? false : true}
+          />
         </mesh>
       )}
     </group>
   )
 }
+
+/** el reloj de la escena, para los pulsos: lo actualiza HeadUnit cada cuadro */
+let lastClock = 0
 
 /**
  * La boca de la ranura, EN COORDENADAS DE MUNDO.
@@ -336,11 +382,7 @@ function Button({
  * frente. Teniéndola escrita en dos lados, mover el equipo dejaba el blanco del
  * arrastre donde estaba antes, y el disco no entraba en ningún lado.
  */
-export const RANURA = new THREE.Vector3(
-  UNIT_X - 0.028 * K,
-  UNIT_Y - 0.015 * K,
-  UNIT_Z + 0.0146,
-)
+export const RANURA = new THREE.Vector3(UNIT_X + SLOT_X, UNIT_Y + SLOT_Y, UNIT_Z + 0.0146)
 
 /**
  * EL DISCO QUE ENTRA Y SALE POR LA RANURA. Punto 1.1 de docs/07-sesion-larga.md:
@@ -372,6 +414,10 @@ export const RANURA = new THREE.Vector3(
  * chapa del equipo si existiera.
  */
 const Z_RANURA = 0.0146
+/** el plano de las cortinas de fieltro, un milimetro y medio adentro del frente */
+const Z_CORTINAS = FRENTE - 0.0015
+/** lo escribe DiscoRanura cada cuadro y lo leen las cortinas: 1 abiertas, 0 cerradas */
+let cortinasAbiertas = 0
 /*
   Cuanto asoma el disco al expulsar, en la misma escala que `fuera` (0 adentro, 1
   afuera del todo). Da 38 mm de disco afuera, que es lo que saca un equipo de verdad:
@@ -429,18 +475,23 @@ function DiscoRanura({
       g.current.position.z = Z_RANURA - 0.07 + t.current * 0.135
       g.current.visible = t.current > 0.002
     }
+    /*
+      Las cortinas de fieltro se abren mientras el disco las ATRAVIESA: cuando su
+      centro esta a menos de un radio (6 cm) del plano de las cortinas. Adentro del
+      todo o afuera del todo, se cierran.
+    */
+    const centro = Z_RANURA - 0.07 + t.current * 0.135
+    cortinasAbiertas = album && t.current > 0.002 && Math.abs(centro - Z_CORTINAS) < 0.061 ? 1 : 0
   })
   if (!album) return null
   return (
     /*
-      Acostado (un cuarto de vuelta sobre X) y sin el estiramiento del grupo: el equipo
-      va con `scale={[K, K, 1]}` y el disco tiene que medir lo que mide.
+      Acostado (un cuarto de vuelta sobre X), centrado en la abertura de la ranura.
     */
     <group
       ref={g}
-      position={[-0.028, -0.015 + 0.0008, Z_RANURA]}
+      position={[SLOT_X, SLOT_Y, Z_RANURA]}
       rotation={[Math.PI / 2, 0, 0]}
-      scale={[1 / K, 1, 1]}
       /*
         Punto 1.1.4: "Expulsar: el disco sale a medias por la ranura. Clic en el disco:
         lo agarrás". Solo responde cuando de verdad asoma — un disco que ya entro no
@@ -544,8 +595,22 @@ export function HeadUnit() {
   }, [leyendo, loadedId, terminarLectura])
 
   const knob = useRef<THREE.Group>(null)
-  useFrame(() => {
+  const cortinaSup = useRef<THREE.Mesh>(null)
+  const cortinaInf = useRef<THREE.Mesh>(null)
+  const abiertas = useRef(0)
+  useFrame((state, dt) => {
+    lastClock = state.clock.elapsedTime
     if (knob.current) knob.current.rotation.z = -volume * Math.PI * 1.4 + Math.PI * 0.7
+    /*
+      Las cortinas: abren rapido (las empuja el disco) y cierran mas despacio, por su
+      propio peso. Giran sobre su bisagra hacia ADENTRO del equipo.
+    */
+    const quiero = cortinasAbiertas
+    const k = 1 - Math.pow(quiero > abiertas.current ? 0.0001 : 0.02, dt)
+    abiertas.current += (quiero - abiertas.current) * k
+    const ang = abiertas.current * 1.25
+    if (cortinaSup.current) cortinaSup.current.rotation.x = ang
+    if (cortinaInf.current) cortinaInf.current.rotation.x = -ang
   })
 
   /*
@@ -596,95 +661,80 @@ export function HeadUnit() {
     }
   }, [enRanura, loadedId])
 
+  const { nodes } = useGLTF(RADIO_GLB) as unknown as { nodes: Record<string, THREE.Mesh> }
+  const pieza = (n: string) => nodes[n]
   /*
-    EL ENCHUFE PARA LA RADIO MODELADA (punto D3 de docs/05-correcciones.md).
-
-    Mientras `public/models/radio.glb` no exista, esto devuelve false y abajo se
-    dibuja la radio procedural de siempre, sin que nadie se entere. Cuando el archivo
-    aparezca, se monta sola y la procedural deja de dibujarse: no hay que tocar nada
-    mas. El contrato de nombres de pieza y de materiales esta escrito en
-    `src/cd/RadioModelo.tsx` y en el texto LEEME de `blender/radio_base.blend`.
-
-    Mientras la sonda no contesto devuelve null, y ahi no se dibuja NINGUNA de las
-    dos: si se dibujara la procedural y un instante despues se la cambiara por la
-    modelada, habria un parpadeo en cada carga. Son unos milisegundos sobre una
-    escena que tarda segundos en armarse.
+    La luz horneada del frente (ver `hornear` en radio_modelo.py): viaja colgada del
+    color base del material `body`, que es la unica forma de que el exportador escriba
+    sus UV. Se la saca de ahi y va como lightMap, igual que el interior.
   */
-  const hayModelo = useRadioDisponible()
-  if (hayModelo === null) return null
+  const matCuerpo = useMemo(() => {
+    /*
+      Gris carbon y no negro: el #0c0c10 de la radio procedural, con la luz de esta
+      noche, desde la pose de radio no dibujaba NADA del frente —ni el labio, ni los
+      pozos, ni la perilla—, solo el LCD flotando. Plastico negro de equipo es un gris
+      muy oscuro que devuelve la calle; el negro de verdad queda para la cavidad.
+    */
+    const m = new THREE.MeshStandardMaterial({ color: '#202026', roughness: 0.42, metalness: 0.3 })
+    // del material de la PROPIA malla, no por nombre: en Blender el del horneado nace
+    // como `body.001` porque `body` ya existe, y por nombre no se lo encontraba
+    const horneada = (nodes.radio_body.material as THREE.MeshStandardMaterial | undefined)?.map
+    if (horneada) {
+      horneada.channel = nodes.radio_body.geometry.attributes.uv1 ? 1 : 0
+      horneada.colorSpace = THREE.SRGBColorSpace
+      horneada.flipY = false
+      m.lightMap = horneada
+      m.lightMapIntensity = 3
+    }
+    return m
+  }, [nodes])
 
-  if (hayModelo) {
-    return (
-      <group position={[UNIT_X, UNIT_Y, UNIT_Z]}>
-        {/* la misma zona que la radio dibujada a mano: primero mirarla */}
-        {!enfocada && !conDisco && (
-          <mesh
-            position={[0, 0, 0.02]}
-            visible={false}
-            // invisible A PROPOSITO: ver el filtro de eventos en App.tsx
-            userData={{ clicInvisible: true }}
-            onClick={(e) => {
-              e.stopPropagation()
-              mirar('radio')
-            }}
-            onPointerOver={(e) => {
-              e.stopPropagation()
-              setHover('Lean in to the stereo')
-              marcarSenalado(e.eventObject)
-            }}
-            onPointerOut={() => {
-              setHover(null)
-              marcarSenalado(null)
-            }}
-          >
-            <planeGeometry args={[W + 0.006, H + 0.006]} />
-          </mesh>
-        )}
-        <RadioModelada
-          lcd={lcd}
-          encendido={power}
-          sonando={playing}
-          volumen={volume}
-          onPower={togglePower}
-          onPlay={togglePlay}
-          onNext={next}
-          onPrev={prev}
-          onEject={eject}
-          onVolumen={setVolume}
-          onHover={setHover}
-          activo={enfocada}
-        />
-      </group>
-    )
-  }
+  const display = pieza('radio_display')
+  const tamDisplay = useMemo(() => {
+    display.geometry.computeBoundingBox()
+    return display.geometry.boundingBox!.getSize(new THREE.Vector3())
+  }, [display])
 
   return (
-    <group position={[UNIT_X, UNIT_Y, UNIT_Z]} scale={[K, K, 1]}>
-      {/* carcasa */}
-      <RoundedBox args={[W / K, H / K, 0.016]} radius={0.003} smoothness={3} position={[0, 0, 0.004]}>
-        <meshStandardMaterial color="#0c0c10" roughness={0.45} metalness={0.3} />
-      </RoundedBox>
+    <group position={[UNIT_X, UNIT_Y, UNIT_Z]}>
+      {/* el frente: marco + nariz, con los pozos y el paso de la ranura */}
+      <mesh geometry={pieza('radio_body').geometry} material={matCuerpo} />
 
-      {/* el bisel plateado del frente, muy de equipo aftermarket */}
-      <RoundedBox
-        args={[W / K - 0.004, H / K - 0.004, 0.003]}
-        radius={0.002}
-        smoothness={3}
-        position={[0, 0, 0.0128]}
-      >
-        {/*
-          El bisel sube de 0.34 a 0.26 de rugosidad y aclara un poco. Es lo unico del
-          equipo que puede DEVOLVER la calle: con el acabado de antes se comia el
-          reflejo y el frente entero quedaba del mismo negro que el tablero, o sea sin
-          contorno. Un bisel plateado de equipo aftermarket es justamente la pieza que
-          se ve primero cuando entra una luz por el parabrisas.
-        */}
-        <meshStandardMaterial color="#3a3a42" roughness={0.26} metalness={0.8} />
-      </RoundedBox>
+      {/*
+        Lo plateado: el labio de la ranura, el marco del display y el collar de la
+        perilla. Es lo unico del equipo que puede DEVOLVER la calle: con un acabado mate
+        el frente entero quedaria del mismo negro que el tablero, o sea sin contorno.
+      */}
+      <mesh geometry={pieza('radio_bisel').geometry}>
+        <meshStandardMaterial color="#8a8a94" roughness={0.28} metalness={0.8} />
+      </mesh>
 
-      {/* display */}
-      <mesh position={[-0.028, 0.009, 0.0146]}>
-        <planeGeometry args={[0.1, 0.021]} />
+      {/* la cavidad de la ranura: 3,5 cm hacia adentro, negra */}
+      <mesh geometry={pieza('radio_slot').geometry} raycast={() => {}}>
+        <meshBasicMaterial color="#010102" />
+      </mesh>
+
+      {/* las cortinas de fieltro, cada una en su bisagra */}
+      {(['radio_cortina_sup', 'radio_cortina_inf'] as const).map((n) => (
+        <mesh
+          key={n}
+          ref={n === 'radio_cortina_sup' ? cortinaSup : cortinaInf}
+          geometry={pieza(n).geometry}
+          position={pieza(n).position}
+          raycast={() => {}}
+        >
+          <meshStandardMaterial color="#121214" roughness={1} />
+        </mesh>
+      ))}
+
+      {/* display, en el fondo de su ventana */}
+      {/*
+        Un plano propio y no la geometria del glb: las UV de glTF vienen con la V dada
+        vuelta y la textura del LCD es un canvas, asi que el texto salia cabeza abajo.
+        Del glb se toma el lugar y el tamano.
+      */}
+      <mesh position={display.position}>
+        <planeGeometry args={[tamDisplay.x, tamDisplay.y]} />
         {/*
           El display va con toneMapped activo y opacidad baja. Con toneMapped={false}
           el LCD se saltea el ACES y queda en verde puro saturado, que a 30 cm del
@@ -694,25 +744,16 @@ export function HeadUnit() {
         <meshBasicMaterial map={lcd} transparent opacity={0.34} />
       </mesh>
       {/*
-        El vidrio del display, con RESCOLDO.
-
-        Esto es la otra mitad de "no veo el estereo". Sacarlo de adentro del tablero lo
-        pone donde corresponde, pero con el equipo apagado seguia siendo una caja negra
-        sobre un tablero negro: el display no dibuja nada, el frente es plastico oscuro
-        y lo unico que se ve son cuatro leds de dos milimetros.
-
-        Un equipo de auto de verdad nunca esta del todo apagado a oscuras: el vidrio del
-        display tiene un verde tenue aunque no tenga la llave puesta. Es el mismo
-        criterio que ya usa el interruptor del compartimento —"apagado tambien tiene un
-        rescoldo: un interruptor de auto se ilumina apenas para que lo encuentres a
-        oscuras"— y aca hace el mismo trabajo: decir DONDE ESTA la radio antes de que
-        la prendas.
-
-        Encendido sube, pero poco: el display tiene que leerse porque todo lo demas
-        esta oscuro, no porque brille.
+        El vidrio del display, con RESCOLDO: un equipo de auto de verdad nunca esta del
+        todo apagado a oscuras, el vidrio tiene un verde tenue aunque no tenga la llave
+        puesta. Dice DONDE ESTA la radio antes de que la prendas. Encendido sube, pero
+        poco.
       */}
-      <mesh position={[-0.028, 0.009, 0.0152]}>
-        <planeGeometry args={[0.104, 0.024]} />
+      <mesh
+        geometry={display.geometry}
+        position={[display.position.x, display.position.y, display.position.z + 0.0005]}
+        raycast={() => {}}
+      >
         <meshPhysicalMaterial
           color="#0a1410"
           emissive="#2f6b4e"
@@ -725,20 +766,14 @@ export function HeadUnit() {
       </mesh>
 
       {/*
-        LA ZONA. El blanco unico de cuando no estas mirando el equipo.
-
-        Es un plano invisible delante de todo el frente —z 0.020, por delante incluso
-        de la cara de la perilla, que termina en 0.0185— que se monta solo mientras el
-        equipo no esta enfocado. Invisible pero clickeable: en three un objeto con
-        `visible={false}` sigue recibiendo rayos, porque el raycaster mira las capas y
-        no la visibilidad. Eso en otras rondas fue un problema; aca es justo lo que se
-        necesita.
+        LA ZONA. El blanco unico de cuando no estas mirando el equipo: un plano
+        invisible delante de todo el frente, que se monta solo mientras el equipo no
+        esta enfocado. Invisible A PROPOSITO: ver el filtro de eventos en App.tsx.
       */}
       {!enfocada && !conDisco && (
         <mesh
           position={[0, 0, 0.02]}
           visible={false}
-          // invisible A PROPOSITO: ver el filtro de eventos en App.tsx
           userData={{ clicInvisible: true }}
           onClick={(e) => {
             e.stopPropagation()
@@ -754,13 +789,16 @@ export function HeadUnit() {
             marcarSenalado(null)
           }}
         >
-          <planeGeometry args={[W / K + 0.006, H / K + 0.006]} />
+          <planeGeometry args={[W + 0.006, H + 0.006]} />
         </mesh>
       )}
 
-      {/* ranura del CD */}
+      {/*
+        RANURA DEL CD. El blanco es un plano invisible un poco mas grande que la
+        abertura (13,1 x 0,8 cm): la abertura de verdad mide 2,2 mm y apuntarle con el
+        mouse seria punteria de pixel. Lo que se SEÑALA (el contorno) es el labio.
+      */}
       <group
-        // blanco de la prueba del flujo. Ver prueba/flujo.ts
         userData={{ prueba: 'ranura' }}
         onClick={
           enfocada || conDisco
@@ -788,14 +826,8 @@ export function HeadUnit() {
             : undefined
         }
       >
-        <mesh position={[-0.028, -0.015, 0.0146]}>
-          <planeGeometry args={[0.112, 0.004]} />
-          <meshStandardMaterial color="#030304" roughness={1} />
-        </mesh>
-        {/* el fieltro de la ranura */}
-        <mesh position={[-0.028, -0.015, 0.0143]}>
-          <planeGeometry args={[0.112, 0.0055]} />
-          <meshStandardMaterial color="#17171a" roughness={1} />
+        <mesh position={[SLOT_X, SLOT_Y, FRENTE + 0.0012]} visible={false} userData={{ clicInvisible: true }}>
+          <planeGeometry args={[0.131, 0.008]} />
         </mesh>
       </group>
 
@@ -805,17 +837,15 @@ export function HeadUnit() {
         fuera={slot.fuera}
         onHover={setHover}
         onAgarrar={() => {
-          // vuelve a su caja: eso es todo lo que hay que decir, el resto sale de ahi
           setHover(null)
           marcarSenalado(null)
           sacarDeRanura()
         }}
       />
 
-      {/* perilla de volumen */}
+      {/* perilla de volumen, en su eje */}
       <group
-        position={[0.062, 0.006, 0.014]}
-        // blanco de la prueba del flujo. Ver prueba/flujo.ts
+        position={pieza('radio_knob_vol').position}
         userData={{ prueba: 'perilla' }}
         onWheel={
           enfocada
@@ -850,79 +880,46 @@ export function HeadUnit() {
             : undefined
         }
       >
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.012, 0.0125, 0.009, 24]} />
-          <meshStandardMaterial color="#17171d" roughness={0.38} metalness={0.45} />
+        <mesh geometry={pieza('radio_knob_vol').geometry}>
+          <meshStandardMaterial color="#2a2a32" roughness={0.36} metalness={0.5} />
         </mesh>
-        <group ref={knob} position={[0, 0, 0.005]}>
-          <mesh position={[0, 0.008, 0]}>
-            <boxGeometry args={[0.0018, 0.007, 0.001]} />
+        {/* la marca de la perilla, que es lo que gira con el volumen */}
+        <group ref={knob} position={[0, 0, 0.0047]}>
+          <mesh position={[0, 0.0078, 0]}>
+            <boxGeometry args={[0.0018, 0.0060, 0.0006]} />
             <meshBasicMaterial color={power ? '#45a877' : '#222'} />
           </mesh>
         </group>
       </group>
 
-      {/* botones de transporte */}
-      <Button
-        position={[0.0255, -0.0145, 0.0146]}
-        label="prev"
-        prueba="prev"
-        hint="Previous track"
-        onClick={prev}
-        activo={enfocada}
-      />
-      <Button
-        position={[0.0445, -0.0145, 0.0146]}
-        label="play"
-        prueba="play"
-        hint={playing ? 'Pause' : 'Play'}
-        onClick={togglePlay}
-        active={playing}
-        activo={enfocada}
-      />
-      <Button
-        position={[0.0635, -0.0145, 0.0146]}
-        label="next"
-        prueba="next"
-        hint="Next track"
-        onClick={next}
-        activo={enfocada}
-      />
-      <Button
-        position={[0.0445, 0.019, 0.0146]}
-        size={[0.012, 0.007]}
-        hint="Eject"
-        onClick={eject}
-        activo={enfocada}
-        prueba="eject"
-      />
-
       {/*
-        La fila de abajo. Donde en un equipo de verdad van los presets de radio, acá
-        van los cuatro controles que pide el punto H3: el volumen de la música y el
-        de la lluvia, cada uno con su menos y su más.
+        LAS TECLAS. Fila de abajo: volumen de la musica, anterior, play y siguiente;
+        el eject chico al lado de la ranura, como en los equipos de la epoca.
 
-        LA LLUVIA YA NO ESTA ACA (punto G3). Tenia sus dos botones al lado de los de
-        la musica, y era la decision equivocada por una razon de categoria: la radio
-        es un objeto del auto, y un objeto del auto no manda sobre la lluvia que cae
-        afuera. Mientras los cuatro botones estaban juntos, el equipo parecia controlar
-        el clima.
-
-        El ambiente se controla desde la barra de abajo de la pantalla, que es
-        interfaz y no mundo. La radio se queda con lo suyo: el volumen de la musica.
+        LA LLUVIA NO ESTA ACA (punto G3): la radio es un objeto del auto, y un objeto
+        del auto no manda sobre la lluvia que cae afuera. El ambiente se controla desde
+        la barra de abajo de la pantalla, que es interfaz y no mundo.
       */}
-      {([
-        ['vol -', 'Music volume down', () => setVolume(volume - 0.08)],
-        ['vol +', 'Music volume up', () => setVolume(volume + 0.08)],
-      ] as const).map(([label, hint, onClick], i) => (
+      {(
+        [
+          ['vol_menos', 'Music volume down', () => setVolume(volume - 0.08), undefined, false],
+          ['vol_mas', 'Music volume up', () => setVolume(volume + 0.08), undefined, false],
+          ['prev', 'Previous track', prev, 'prev', false],
+          ['play', playing ? 'Pause' : 'Play', togglePlay, 'play', playing],
+          ['next', 'Next track', next, 'next', false],
+          ['eject', 'Eject', eject, 'eject', false],
+        ] as const
+      ).map(([n, hint, onClick, prueba, active]) => (
         <Button
-          key={label}
-          position={[-0.072 + i * 0.019, -0.0215, 0.0146]}
-          size={[0.015, 0.0065]}
-          label={label}
+          key={n}
+          pieza={pieza('radio_btn_' + n)}
+          icono={pieza('radio_icono_' + n)}
           hint={hint}
           onClick={onClick}
+          active={active}
           activo={enfocada}
+          prueba={prueba}
+          encendido={power}
         />
       ))}
     </group>
