@@ -1,5 +1,124 @@
 # LOG de la sesión larga
 
+## Ronda 21 — doc 09: el flujo del CD, el interruptor, la ventanilla, el drama y la calle
+
+### LA PRUEBA
+
+**Con el flujo nuevo, un disco: 36 de 36 pasos, cero fallos, cero errores de consola,
+77 s. Peor cuadro: 16,1 ms.** Se corrió con un disco después de cada cambio de
+interacción y al final: todos los discos pasan por el mismo código, así que uno alcanza.
+La corrida completa de los 19 se hizo una vez (360 pasos, cero fallos, 972 s) y sirvió
+para encontrar el tirón de abajo.
+
+La primera corrida completa (360 pasos, cero fallos, 972 s) encontró un cuadro de
+**1113 ms** en el primer paso, con 15 programas compilados de golpe. Causa: esconder un
+grupo que tiene luces puntuales cambia la cuenta de luces de la escena, y three.js
+recompila TODOS los materiales iluminados. Lo hacían dos cosas nuevas de este doc:
+
+- el fundido de los autos en los extremos del carril ponía `visible = false` al auto
+  entero, faros incluidos;
+- la sonda de entorno escondía el grupo del tráfico para sacar la foto sin él.
+
+Ahora el auto se funde bajando el color de sus luces (nunca se esconde) y la sonda
+esconde solo mallas y sprites y pone las luces en cero mientras saca la foto. Después
+del arreglo, el primer paso tarda 10,6 ms y ningún cuadro de la corrida pasa de 33 ms.
+
+### A — EL FLUJO NUEVO DEL CD (`capturas/A3-asomado-y-no-disc.jpg`)
+
+1. Girar la caja manteniendo el clic y abrirla con doble clic: como estaba.
+2. **Caja abierta: un clic sobre el disco lo saca** (no el final de un arrastre, que
+   sigue girando la caja). El doble clic que llega detrás ya no cierra la caja. Cartel:
+   "Click to take the disc".
+3. Con el disco en la mano la cámara va sola a la radio y el disco entra en la ranura.
+4. **Expulsar: el disco sale a medias y se QUEDA asomado.** No vuelve solo a ningún
+   lado. Cartel: "Click to take it out". La ranura invisible, que está delante del
+   disco asomado, le pasa el clic al disco.
+5. Un clic en el disco asomado lo saca: vuelve a su caja y la caja a su lugar.
+6. Radio vacía: el display dice **NO DISC** y se puede poner cualquier otro, también
+   con un disco todavía asomado (el asomado vuelve a su caja).
+7. La prueba sigue este flujo exacto en cada uno de los 19 discos.
+
+Dos arreglos que salieron de correrla: el disco recortado por el frente no se
+precalentaba (350 ms al poner el primer CD; ahora se dibuja durante el precalentado) y
+el reproductor de YouTube recibía `stopVideo` antes de estar listo y tumbaba la página.
+
+### B — EL INTERRUPTOR ENCASTRADO (`capturas/B1-interruptor-encastrado.jpg`)
+
+Estaba flotando a 2,8 cm del borde. Ahora es una tecla basculante con su marco rebajado
+y un LED ámbar mínimo, encastrada en la pared del hueco del apoyabrazos, del lado del
+conductor, cerca del borde y de la bisagra. Es una pieza del auto: está siempre, no
+aparece con la tapa. Clic con sonido y contorno como el resto; la prueba la recorre.
+
+### C — LA VENTANILLA MOJADA PAREJA (`capturas/C1-ventanilla-antes-despues.jpg`)
+
+Tres causas, medidas con rayos desde el ojo y con la máscara de agua:
+
+- el plano del vidrio empezaba en y 0,75 y la abertura baja hasta 0,63: el tercio de
+  abajo no tenía vidrio. Se movió afuera (x 0,80, delante de la puerta) y cubre la
+  abertura entera;
+- el barrido del limpiaparabrisas se calculaba en todos los vidrios: sobre la
+  ventanilla pasaba un arco y detrás quedaba seca. Ahora solo en el parabrisas;
+- los parches del viento iban de 0 a 1; el más barrido conserva ahora el 55 % del agua.
+
+### D — MÁS DRAMÁTICO (`capturas/D1-drama-antes-despues.jpg`)
+
+Lo plasticoso era sobre todo **reflejo**, no relleno: medido, el 40 % de la luz del túnel
+de la consola venía del mapa de entorno, que hacía brillar parejo la cara de la radio
+con el azul de la ventanilla. En el shader de todos los materiales horneados:
+
+- el relleno difuso del entorno baja a la mitad;
+- una curva sobre el horneado **solo hunde** las sombras (debajo de un pivote), con piso
+  para que dramático no sea negro;
+- el reflejo se apaga donde el horneado dice que no llega luz, hasta un 30 %;
+- el reflejo rasante se queda entero en los cantos: recorta rejillas, bordes de la radio
+  y de la consola como en `00-referencia-mood.png`.
+
+Los valores quedan en `window.__drama` para afinar en vivo. La radio, el display y la
+consola se siguen leyendo; el túnel de la consola y el piso quedan en penumbra.
+
+### E — LA CALLE (`capturas/E1-luces-antes-despues.jpg`)
+
+Recorrida cuadro a cuadro, quieta (`?quieto=1`) y en movimiento, con cada emisor
+proyectado y anotado sobre la captura. Lo que no tenía sentido:
+
+- **Dos vidrieras paradas en medio de la calle**: pasan a la planta baja del edificio de
+  enfrente, con la gente con paraguas por delante.
+- **Dos carteles EN el carril** (los autos los atravesaban): fuera. Medido, sacarlos le
+  cambia al interior menos de un nivel de 255.
+- **Una franja ámbar flotando en el cordón**: es la vitrina de un puesto de diarios,
+  adentro de la vereda. El tótem rojo tiene pie y cuerpo.
+- **El farol de enfrente** colgaba de una vara casi vertical en el aire: poste en la
+  vereda y brazo de verdad.
+- **FARMACIA y LOTERÍA** miraban hacia adentro del edificio: no se dibujaban.
+- **Neones que parpadeaban** cortando de un cuadro mientras su luz no los seguía: fijos.
+- **Los faros del auto que pasaba en el cuadro 25** quedaban congelados en los reflejos
+  del tablero: la sonda de entorno se saca sin el tráfico.
+- **Los autos se atravesaban**: cada carril iba a velocidad fija. Ahora cada auto maneja
+  con el modelo de conductor inteligente (IDM): sigue al de adelante, frena en la línea
+  con el rojo y arranca en fila. Medido en un ciclo entero (2997 cuadros): cero
+  superposiciones, ningún cruce adentro de la esquina. Freno con histéresis para que las
+  luces no titilen, rebote de suspensión a 1 Hz y no a 14 (los faros temblaban), luces
+  que se encienden en los extremos del carril (el de contramano aparecía de golpe con
+  los faros prendidos), guiño solo llegando a la esquina.
+
+Y para mejorar el entorno: **el semáforo cambia** (reloj compartido en `semaforo.ts`,
+ciclo de 36 s) y **la avenida de adelante tiene tránsito**: seis autos cruzan cuando a
+nuestra calle le toca el rojo. Los edificios de las esquinas se cortan donde empieza la
+avenida. GPU: +0,3 ms (7,48 contra 7,74 ms de mediana), dentro de los 2 ms.
+
+### PENDIENTE
+
+- El disco expulsado se ve muy poco desde la pose de radio: asoma 38 mm acostado y la
+  cámara lo ve casi de canto, oscuro (con o sin los cambios de D, comparado). Funciona
+  —el cartel aparece y el clic lo saca—, pero cuesta encontrarlo con la vista.
+- Los LEDs rojos del tablero (DashDetails) se superponen con la radio desde algunos
+  ángulos: quedó del doc 08 sin respuesta, no los moví.
+- Con el rojo, la fila de autos llega hasta el nuestro y sus luces de freno hacen una
+  mancha roja grande en el parante izquierdo. Es lo que pasa en una esquina de verdad y
+  coincide con la referencia 00, pero se puede acortar la fila si molesta.
+- Una ventana de departamento del edificio de la derecha queda más brillante que el
+  resto.
+
 ## Ronda 20 — doc 08: selección, el CD en la mano, la radio modelada y el pulido
 
 ### LA PRUEBA
