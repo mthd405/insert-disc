@@ -235,7 +235,7 @@ export function Console() {
 
     lid.current.rotation.x = openRef.current * ABIERTA
     aperturaTapa = openRef.current
-    if (fila.current) fila.current.visible = openRef.current > 0.04 && !discoEnMano
+    if (fila.current) fila.current.visible = openRef.current > 0.04
   })
 
   return (
@@ -326,7 +326,13 @@ export function Console() {
             key={a.id}
             album={a}
             z={K.z0 + 0.007 + i * PITCH}
-            hidden={inspectId === a.id}
+            /*
+              Con el disco en la mano, la caja VACIA vuelve a su lugar en la fila (doc
+              08, B3): el disco te acompaña a la radio y la caja se queda en la
+              consola, abierta de un lado, esperando. Antes desaparecia.
+            */
+            hidden={inspectId === a.id && !discoEnMano}
+            vacia={inspectId === a.id && discoEnMano}
           />
         ))}
       </group>
@@ -338,7 +344,17 @@ export function Console() {
 }
 
 /** la fila aparece apenas la tapa empieza a abrirse, no de golpe al final */
-function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }) {
+function Slot({
+  album,
+  z,
+  hidden,
+  vacia,
+}: {
+  album: Album
+  z: number
+  hidden: boolean
+  vacia: boolean
+}) {
   const g = useRef<THREE.Group>(null)
   const [over, setOver] = useState(false)
   const lift = useRef(0)
@@ -415,7 +431,8 @@ function Slot({ album, z, hidden }: { album: Album; z: number; hidden: boolean }
     g.current.position.y = baseY() + d.alto + lift.current * HOVER_LIFT
     g.current.visible = !hidden
     // se puede agarrar cuando la tapa ya dejo libre la fila, no antes
-    aplicarGolpeable(abierta && !hidden && aperturaTapa > 0.6)
+    // con un disco en la mano la fila no responde: solo la ranura (punto G7)
+    aplicarGolpeable(abierta && !hidden && !useStore.getState().discoEnMano && aperturaTapa > 0.6)
   })
 
   return (
@@ -466,7 +483,7 @@ ${album.artist} — ${album.title}`)
         el acrilico es transparente y al inclinarse la fila el disco se adivina. Ademas
         son tres mallas menos por caja mientras el disco no esta.
       */}
-      <JewelCase album={album} quality="low" showDisc={album.id !== enRanura} />
+      <JewelCase album={album} quality="low" showDisc={album.id !== enRanura && !vacia} />
     </group>
   )
 }
