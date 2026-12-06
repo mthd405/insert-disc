@@ -168,6 +168,19 @@ export function abortarPrecalentado() {
   abortado = true
 }
 
+/*
+  SE ESTA PRECALENTANDO. Lo leen los objetos que se apagan a si mismos cuadro a cuadro
+  (el disco de la ranura, que su `useFrame` esconde mientras esta adentro del equipo):
+  el bucle de abajo prende mallas, pero un GRUPO apagado esconde a sus hijos, y lo
+  tienen que DIBUJAR, no solo compilar. `compile()` no mira los planos de recorte del
+  material —arma la clave del programa con los del estado global, que son cero—, asi
+  que el disco recortado por el frente compila de verdad recien la primera vez que se
+  dibuja. Era el tiron de 350 ms al poner el primer CD (doc 09, encontrado por la
+  prueba del flujo).
+*/
+let precalentando = false
+export const estaPrecalentando = () => precalentando
+
 export function Precalentar({ onListo }: { onListo?: (paso: number, total: number) => void }) {
   /*
     EL AVISO VA EN UNA REF, Y ESTO NO ES UN DETALLE: ES EL BUG QUE DEJABA LA CARGA
@@ -337,6 +350,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       })
 
       const LOTE = 10
+      precalentando = true
       try {
         for (let i = 0; i < mallas.length; i += LOTE) {
           if (!vivo || abortado) return
@@ -378,6 +392,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
           ellas el bucle no llega al final. Dejar la escena con nueve de cada diez
           mallas apagadas es dejarla negra.
         */
+        precalentando = false
         for (const m of mallas) m.visible = true
         for (const m of apagadas) m.visible = false
         for (let i = 0; i < mallas.length; i++) mallas[i].frustumCulled = culling[i]

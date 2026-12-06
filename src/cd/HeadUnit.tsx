@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { albumById, type Album } from '../data/albums'
 import { useStore } from '../state/store'
 import { marcarSenalado } from '../scene/HoverMask'
+import { estaPrecalentando } from '../scene/Precalentar'
 import { Disco } from './Disco'
 
 /**
@@ -512,7 +513,8 @@ function DiscoRanura({
     if (g.current) {
       // de 7 cm adentro a 6,5 cm afuera, medido desde la boca de la ranura
       g.current.position.z = Z_RANURA - 0.07 + t.current * 0.135
-      g.current.visible = t.current > 0.002
+      // durante el precalentado se dibuja igual: ver `estaPrecalentando`
+      g.current.visible = t.current > 0.002 || estaPrecalentando()
     }
     /*
       Las cortinas de fieltro se abren mientras el disco las ATRAVIESA: cuando su
