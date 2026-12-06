@@ -411,7 +411,17 @@ function DiscoRanura({
 }) {
   const g = useRef<THREE.Group>(null)
   const t = useRef(0)
+  const ultimo = useRef<string | null>(null)
   useFrame((_, dt) => {
+    /*
+      Un disco NUEVO arranca asomando, no desde adentro: viene de la mano, que lo dejo
+      justo en la boca (ronda 19). Antes `t` seguia en lo que habia quedado —0 si la
+      ranura estaba vacia—, y el disco salia de adentro para volver a entrar.
+    */
+    if (album && album.id !== ultimo.current) {
+      ultimo.current = album.id
+      if (fuera >= 1) t.current = 1
+    }
     // el mismo suavizado del resto de la escena: llega decidido y se asienta
     t.current += (fuera - t.current) * (1 - Math.pow(0.004, dt))
     if (g.current) {
