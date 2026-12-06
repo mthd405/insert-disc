@@ -164,8 +164,24 @@ function EnvironmentProbe() {
       saca de la foto y el reflejo queda con lo que no se mueve, que es lo que la sonda
       puede representar sin mentir.
     */
-    const moviles = scene.getObjectByName('trafico')
-    if (moviles) moviles.visible = false
+    /*
+      Se esconden las MALLAS, no el grupo: los faros de los autos son luces puntuales,
+      y esconder una luz cambia la cuenta de luces de la escena y obliga a recompilar
+      todos los materiales. Las luces se quedan donde estan pero en cero: en el cuadro
+      25 el colectivo de contramano pasa justo al lado, y su faro tambien quedaba en
+      la foto.
+    */
+    const escondidas: THREE.Object3D[] = []
+    const apagadas: [THREE.Light, number][] = []
+    scene.getObjectByName('trafico')?.traverse((o) => {
+      if ((o as THREE.Light).isLight) {
+        apagadas.push([o as THREE.Light, (o as THREE.Light).intensity])
+        ;(o as THREE.Light).intensity = 0
+      } else if (((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) && o.visible) {
+        o.visible = false
+        escondidas.push(o)
+      }
+    })
     cam.update(gl, scene)
     scene.environment = rt.texture
     // Ojo con este numero: la sonda captura la ciudad ENTERA, asi que cada vez que
@@ -209,7 +225,8 @@ function EnvironmentProbe() {
     scene.add(paneles)
     camCabina.update(gl, scene)
     scene.remove(paneles)
-    if (moviles) moviles.visible = true
+    for (const o of escondidas) o.visible = true
+    for (const [l, i] of apagadas) l.intensity = i
 
     /*
       Y se filtra con PMREM.

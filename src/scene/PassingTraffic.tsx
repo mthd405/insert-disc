@@ -442,11 +442,17 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
       del fondo— con los faros ya prendidos. Ahora las luces se encienden de a poco
       en los primeros metros y se apagan en los ultimos.
     */
-    const fade = Math.min(1, yo.s / 16, (carril.largo - yo.s) / 16)
+    /*
+      Solo el color: el grupo NUNCA se esconde. Los de contramano llevan una luz
+      puntual adentro, y para three una luz que se esconde cambia la cantidad de luces
+      de la escena, y con eso el programa de CADA material iluminado. La primera
+      version escondia el auto al llegar al extremo y la prueba completa lo encontro:
+      quince programas recompilados y un cuadro de 1,1 segundos.
+    */
+    const fade = Math.max(0, Math.min(1, yo.s / 16, (carril.largo - yo.s) / 16))
     if (Math.abs(fade - fadeAnterior.current) > 0.004) {
       fadeAnterior.current = fade
       for (const l of luces.current) l.mat.color.copy(l.base).multiplyScalar(fade)
-      g.visible = fade > 0.001
     }
 
     if (enAvenida) {
