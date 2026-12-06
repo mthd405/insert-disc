@@ -220,6 +220,35 @@ export function blanco(marca: string, id?: string): Punto | null {
 const rayo = new THREE.Raycaster()
 
 /**
+ * ¿El disco en la mano esta entero adentro del cuadro? (doc 08, B1)
+ *
+ * Se proyecta el centro y se le suma el radio del disco convertido a coordenadas
+ * normalizadas a la distancia a la que esta. `exceso` es cuanto se pasa del 90 %
+ * del cuadro (0 si no se pasa): el disco pide un 10 % de margen y se le toleran dos
+ * puntos por el atraso con que sigue al puntero.
+ */
+function discoEnCuadro() {
+  const o = buscar('disco-mano')
+  const nada = { ok: false, exceso: 1, ndc: new THREE.Vector2(9, 9), detalle: 'no hay disco en la mano' }
+  if (!o || !ctx) return nada
+  const cam = ctx.camara as THREE.PerspectiveCamera
+  const w = o.getWorldPosition(new THREE.Vector3())
+  const l = w.clone().applyMatrix4(cam.matrixWorldInverse)
+  if (l.z > -0.01) return { ...nada, detalle: `detras de la camara (z ${l.z.toFixed(3)})` }
+  const n = w.clone().project(cam)
+  const tanY = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)
+  const rY = (0.06 * o.scale.x) / (-l.z * tanY)
+  const rX = rY / cam.aspect
+  const ex = Math.max(0, Math.abs(n.x) + rX - 0.8, Math.abs(n.y) + rY - 0.8)
+  return {
+    ok: ex <= 0.02,
+    exceso: ex,
+    ndc: new THREE.Vector2(n.x, n.y),
+    detalle: `centro ${n.x.toFixed(2)},${n.y.toFixed(2)} radio ${rX.toFixed(2)}x${rY.toFixed(2)}`,
+  }
+}
+
+/**
  * SE VE DE VERDAD: el objeto Y TODOS SUS PADRES.
  *
  * El raycaster de three NO mira `visible`. Entra igual en los hijos de un grupo
@@ -1049,10 +1078,15 @@ async function casosDeError(pasos: Paso[]) {
     await cuadro()
     // el puntero sale de la ventana y se suelta afuera: solo llega el blur
     window.dispatchEvent(new Event('blur'))
+    /*
+      Ronda 19 (doc 08, B4): el disco no se cae ni desaparece. Vuelve a la mano —sigue
+      en la mano y en cuadro— y no entra, porque nadie lo solto sobre la ranura.
+    */
+    await dormir(700)
     anota(
-      'soltar el clic fuera de la ventana',
-      await hasta(() => !S().discoEnMano, 1500) && S().loadedId === null,
-      `discoEnMano=${S().discoEnMano} loadedId=${S().loadedId}`,
+      'soltar el clic fuera de la ventana: vuelve a la mano',
+      S().discoEnMano && S().loadedId === null && discoEnCuadro().ok,
+      `discoEnMano=${S().discoEnMano} loadedId=${S().loadedId} ${discoEnCuadro().detalle}`,
     )
   } else anota('soltar el clic fuera de la ventana', false, 'no se pudo llegar al arrastre')
 
@@ -1069,11 +1103,71 @@ async function casosDeError(pasos: Paso[]) {
     // la pagina se esconde JUSTO encima de la ranura: no tiene que entrar
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
     document.dispatchEvent(new Event('visibilitychange'))
-    const ok = (await hasta(() => !S().discoEnMano, 1500)) && S().loadedId === null
+    await dormir(900)
+    // sigue en la mano y NO entro: esconder la pagina no es soltar
+    const ok = S().discoEnMano && S().loadedId === null
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
     document.dispatchEvent(new Event('visibilitychange'))
     anota('cambiar de pestana a mitad del arrastre', ok, `loadedId=${S().loadedId}`)
   } else anota('cambiar de pestana a mitad del arrastre', false, 'no se pudo llegar al arrastre')
+
+  // b2. el disco en la mano no sale nunca del cuadro, y soltarlo lejos lo devuelve
+  S().stopInspect()
+  await dormir(100)
+  dd = await alEstadoDeArrastre()
+  if (dd && S().discoEnMano) {
+    /*
+      Mientras la camara viaja a la radio, y despues llevando el puntero a las cuatro
+      esquinas y a los bordes: la esfera del disco tiene que quedar adentro del cuadro
+      (doc 08, B1, con un 10 % de margen; se tolera un 2 % por el atraso).
+    */
+    let peor = 0
+    let detalle = ''
+    for (let i = 0; i < 60; i++) {
+      await cuadro()
+      const e = discoEnCuadro()
+      if (e.exceso > peor) {
+        peor = e.exceso
+        detalle = 'viajando: ' + e.detalle
+      }
+    }
+    const r = ctx!.canvas.getBoundingClientRect()
+    const puntos = [
+      [2, 2], [r.width - 2, 2], [r.width - 2, r.height - 2], [2, r.height - 2],
+      [r.width / 2, 2], [r.width - 2, r.height / 2], [r.width / 2, r.height - 2], [2, r.height / 2],
+    ]
+    for (const [x, y] of puntos) {
+      soltar('pointermove', x, y, { buttons: 0 })
+      for (let i = 0; i < 25; i++) {
+        await cuadro()
+        const e = discoEnCuadro()
+        if (e.exceso > peor) {
+          peor = e.exceso
+          detalle = `puntero en ${x | 0},${y | 0}: ` + e.detalle
+        }
+      }
+    }
+    anota('el disco en la mano nunca sale del cuadro', peor <= 0.02, `exceso ${peor.toFixed(3)} ${detalle}`)
+
+    // soltar lejos de la ranura: vuelve a la mano, quieto abajo a la derecha
+    soltar('pointerdown', 40, 40, { buttons: 1 })
+    soltar('pointerup', 40, 40, { buttons: 0 })
+    await dormir(900)
+    const m = discoEnCuadro()
+    anota(
+      'soltar lejos de la ranura: vuelve a la mano',
+      S().discoEnMano && S().loadedId === null && m.ok && m.ndc.x > 0.2 && m.ndc.y < -0.15,
+      `discoEnMano=${S().discoEnMano} ndc=${m.ndc.x.toFixed(2)},${m.ndc.y.toFixed(2)}`,
+    )
+
+    // guardarlo: la rueda hacia atras lo devuelve a su caja
+    await rueda(40, 40, 120)
+    anota(
+      'rueda hacia atras: el disco vuelve a su caja',
+      await hasta(() => !S().discoEnMano && S().view === 'cabin', 1500),
+      `discoEnMano=${S().discoEnMano} view=${S().view}`,
+    )
+  } else anota('el disco en la mano nunca sale del cuadro', false, 'no se pudo llegar al arrastre')
 
   // c. clics rapidos seguidos sobre la tapa
   S().stopInspect()
