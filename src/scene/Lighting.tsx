@@ -154,6 +154,18 @@ function EnvironmentProbe() {
     if (frames.current < 25) return
     const prev = scene.environment
     scene.environment = null
+    /*
+      EL TRAFICO NO ENTRA EN LA SONDA (doc 09, E).
+
+      La sonda se saca UNA vez, en el cuadro 25, y lo que este en la calle en ese
+      momento queda en los reflejos para siempre. Los autos se mueven: el que pasaba
+      por la sonda dejaba sus faros y sus traseras congelados sobre el tablero, un par
+      de luces que no correspondian a nada que se viera afuera. Lo que se mueve se
+      saca de la foto y el reflejo queda con lo que no se mueve, que es lo que la sonda
+      puede representar sin mentir.
+    */
+    const moviles = scene.getObjectByName('trafico')
+    if (moviles) moviles.visible = false
     cam.update(gl, scene)
     scene.environment = rt.texture
     // Ojo con este numero: la sonda captura la ciudad ENTERA, asi que cada vez que
@@ -197,6 +209,7 @@ function EnvironmentProbe() {
     scene.add(paneles)
     camCabina.update(gl, scene)
     scene.remove(paneles)
+    if (moviles) moviles.visible = true
 
     /*
       Y se filtra con PMREM.
@@ -217,8 +230,16 @@ function EnvironmentProbe() {
     ponerEntornoCabina(envCabina)
 
     if (!ENTORNOS.estudio) ENTORNOS.estudio = armarEstudio(gl)
-    if (prev && prev !== ENTORNOS.estudio) prev.dispose?.()
+    if (prev && prev !== ENTORNOS.estudio && prev !== ENTORNOS.ciudad) prev.dispose?.()
     done.current = true
+    // en desarrollo se puede volver a sacar la sonda despues de mover algo de la
+    // calle, para medir cuanto le cambia al interior sin recargar la pagina
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__resondear = () => {
+        done.current = false
+        frames.current = 24
+      }
+    }
   })
 
   return null

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { buildingFacade, neonSign } from '../shaders/textures'
+import { luzDe, type Luz } from './semaforo'
 
 /**
  * La ciudad del otro lado del vidrio.
@@ -272,20 +273,24 @@ function Building({
   )
 }
 
-function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
+function Streetlight({ z, lit = false, brazo = 1.42 }: { z: number; lit?: boolean; brazo?: number }) {
+  // el brazo va recto de la punta del poste a la lampara, sea del largo que sea
+  const dx = -brazo
+  const dy = 6.55 - 6.8
+  const largo = Math.hypot(dx, dy) + 0.15
   return (
     <group position={[1.35, 0, z]}>
       <mesh position={[0, 3.4, 0]}>
         <cylinderGeometry args={[0.055, 0.08, 6.8, 10]} />
         <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
       </mesh>
-      {/* el brazo curvo hacia la calle */}
-      <mesh position={[-0.7, 6.7, 0]} rotation={[0, 0, 0.35]}>
-        <cylinderGeometry args={[0.045, 0.045, 1.6, 8]} />
+      {/* el brazo hacia la calle */}
+      <mesh position={[dx / 2, 6.8 + dy / 2 + 0.05, 0]} rotation={[0, 0, Math.PI / 2 + Math.atan2(dy, dx)]}>
+        <cylinderGeometry args={[0.045, 0.045, largo, 8]} />
         <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
       </mesh>
       {/* la lámpara */}
-      <mesh position={[-1.42, 6.5, 0]} rotation={[0, 0, 0.2]}>
+      <mesh position={[-brazo, 6.5, 0]} rotation={[0, 0, 0.2]}>
         <capsuleGeometry args={[0.16, 0.42, 4, 12]} />
         {/* color por encima de 1: el buffer es de punto flotante, y es lo unico que
             sobrevive al ACES y hace que el bloom arranque de verdad */}
@@ -302,7 +307,7 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
       */}
       {lit && (
         <pointLight
-          position={[-1.42, 6.3, 0]}
+          position={[-brazo, 6.3, 0]}
           color={SODIO}
           intensity={60 * NOCHE.luces}
           distance={10}
@@ -328,14 +333,15 @@ function Streetlight({ z, lit = false }: { z: number; lit?: boolean }) {
  * CUADRO, para que el bloom las esparza y, sobre todo, para que la pelicula de agua
  * del parabrisas las disperse. El brillo del vidrio sale de ahi, no de la calle.
  */
-function Vidriera({ position, size, color, scale = 1 }: {
+function Vidriera({ position, size, color, scale = 1, rotY = 0 }: {
   position: [number, number, number]
   size: [number, number]
   color: [number, number, number]
   scale?: number
+  rotY?: number
 }) {
   return (
-    <group position={position}>
+    <group position={position} rotation={[0, rotY, 0]}>
       {/* el vidrio iluminado */}
       <mesh>
         <planeGeometry args={size} />
@@ -383,38 +389,42 @@ function Vidriera({ position, size, color, scale = 1 }: {
   )
 }
 
+/*
+  LOS NEONES NO PARPADEAN MAS (doc 09, E).
+
+  Habia dos "tubos cansados" —HOTEL y FARMACIA— que se apagaban de golpe con un
+  producto de senos. Tres problemas: el corte era de un cuadro (se leia a error de
+  render, no a tubo), el HOTEL se apagaba pero la luz roja que alumbra su pared
+  seguia prendida, y con el desenfoque y el agua del vidrio el parpadeo llegaba a la
+  cabina como un latido en el bloom. Un neon que falla es un detalle de cine cuando
+  se lo puede mirar; detras de un parabrisas mojado es ruido.
+
+  Y LOS DE LA VEREDA DE ENFRENTE ESTABAN ADENTRO DE LA PARED. El cartel se rota para
+  mirar hacia -X, que es la calle vista desde la vereda de la derecha; FARMACIA y
+  LOTERIA, en la de la izquierda, quedaban mirando para adentro del edificio y diez
+  centimetros detras de la fachada. Un plano de una sola cara visto de atras no se
+  dibuja: no existian. Ahora cada uno mira a la calle desde su vereda.
+*/
 function Neon({
   text,
   color,
   position,
   scale = 1,
-  flicker = 0,
 }: {
   text: string
   color: string
   position: [number, number, number]
   scale?: number
-  flicker?: number
 }) {
-  const mat = useRef<THREE.MeshBasicMaterial>(null)
   const tex = useMemo(() => neonSign(text, color), [text, color])
-
-  useFrame((state) => {
-    if (!mat.current || flicker <= 0) return
-    const t = state.clock.elapsedTime
-    // un tubo cansado: casi siempre bien, cada tanto se va
-    const n = Math.sin(t * 37.1) * Math.sin(t * 11.7) * Math.sin(t * 3.3)
-    mat.current.opacity = n > 1 - flicker * 1.6 ? 0.15 : 1
-  })
-
+  const izquierda = position[0] < 0
   return (
-    <mesh position={position} rotation={[0, -Math.PI / 2, 0]} scale={scale}>
+    <mesh position={position} rotation={[0, izquierda ? Math.PI / 2 : -Math.PI / 2, 0]} scale={scale}>
       <planeGeometry args={[2.4, 0.9]} />
-      <meshBasicMaterial ref={mat} map={tex} color={esc([3.4, 3.4, 3.4], NOCHE.fuentes)} transparent />
+      <meshBasicMaterial map={tex} color={esc([3.4, 3.4, 3.4], NOCHE.fuentes)} transparent />
     </mesh>
   )
 }
-
 
 /**
  * El cartel cercano. Es la fuente que le faltaba al interior.
@@ -441,16 +451,38 @@ function CartelCerca({
   size,
   color,
   rotY = -Math.PI / 2,
+  poste = false,
 }: {
   position: [number, number, number]
   size: [number, number]
   color: [number, number, number]
   rotY?: number
+  /** un pie desde la vereda hasta la caja, para los que estan parados en el piso */
+  poste?: boolean
 }) {
   const [w, h] = size
   const tubos = Math.max(3, Math.round(h / 0.22))
+  const piso = -position[1] + 0.07
+  const abajo = -(h + 0.26) / 2
   return (
     <group position={position} rotation={[0, rotY, 0]}>
+      {poste && (
+        <>
+          <mesh position={[0, (piso + abajo) / 2, -0.1]}>
+            <boxGeometry args={[0.12, abajo - piso, 0.12]} />
+            <meshStandardMaterial color="#0a0a0c" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, piso + 0.04, -0.1]}>
+            <boxGeometry args={[0.5, 0.08, 0.36]} />
+            <meshStandardMaterial color="#0a0a0c" roughness={0.8} />
+          </mesh>
+          {/* la caja tiene cuerpo: un cartel de pie no es un plano */}
+          <mesh position={[0, 0, -0.16]}>
+            <boxGeometry args={[w + 0.26, h + 0.26, 0.18]} />
+            <meshStandardMaterial color="#09090b" roughness={0.85} />
+          </mesh>
+        </>
+      )}
       {/* la caja del cartel, que lo recorta contra la pared */}
       <mesh position={[0, 0, -0.06]}>
         <planeGeometry args={[w + 0.26, h + 0.26]} />
@@ -475,6 +507,71 @@ function CartelCerca({
   )
 }
 
+/**
+ * El puesto de diarios del cordon. Una caja oscura de chapa con techito; lo unico
+ * encendido es la vitrina del frente, que es el cartel que tiene delante.
+ */
+function PuestoDeDiarios({ position }: { position: [number, number, number] }) {
+  const [ancho, alto, fondo] = [2.4, 2.3, 1.7]
+  return (
+    <group position={position}>
+      <mesh position={[0, alto / 2 + 0.07, -fondo / 2 - 0.05]}>
+        <boxGeometry args={[ancho, alto, fondo]} />
+        <meshStandardMaterial color="#060607" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, alto + 0.12, -fondo / 2 - 0.05]}>
+        <boxGeometry args={[ancho + 0.3, 0.08, fondo + 0.4]} />
+        <meshStandardMaterial color="#060607" roughness={0.85} />
+      </mesh>
+    </group>
+  )
+}
+
+/**
+ * Las tres luces del semaforo. Antes era un solo circulo rojo, clavado, y encima
+ * del lado de atras de la caja —mirando a la avenida, tapado por la caja misma
+ * para quien venia por esta calle—. Ahora miran a nuestra calle y son el
+ * reloj de `semaforo.ts`, el mismo que obedecen los autos. Las apagadas no son
+ * negras: un vidrio de color sin lampara atras igual devuelve algo de la calle.
+ */
+function Lamparas() {
+  const mats = useRef<(THREE.MeshBasicMaterial | null)[]>([])
+  const colores = useMemo(
+    () => ({
+      rojo: [new THREE.Color(...(esc([7.0, 0.5, 0.25], NOCHE.fuentes) as unknown as [number, number, number])), new THREE.Color('#160605')],
+      amarillo: [new THREE.Color(...(esc([7.0, 3.4, 0.3], NOCHE.fuentes) as unknown as [number, number, number])), new THREE.Color('#140c03')],
+      verde: [new THREE.Color(...(esc([0.3, 5.0, 2.4], NOCHE.fuentes) as unknown as [number, number, number])), new THREE.Color('#03110a')],
+    }),
+    [],
+  )
+  const orden = ['rojo', 'amarillo', 'verde'] as const
+  const anterior = useRef<Luz | null>(null)
+  useFrame((state) => {
+    const luz = luzDe('calle', state.clock.elapsedTime)
+    if (luz === anterior.current) return
+    anterior.current = luz
+    orden.forEach((k, i) => {
+      const m = mats.current[i]
+      if (m) m.color.copy(colores[k][k === luz ? 0 : 1])
+    })
+  })
+  return (
+    <>
+      {orden.map((k, i) => (
+        <mesh key={k} position={[0, 4.78 - i * 0.18, -0.01]}>
+          <circleGeometry args={[0.065, 16]} />
+          <meshBasicMaterial
+            ref={(m) => {
+              mats.current[i] = m
+            }}
+            color={colores[k][1]}
+          />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
 /** La avenida que cruza adelante: es la que llena el parabrisas de luces. */
 function CrossAvenue() {
   return (
@@ -483,7 +580,7 @@ function CrossAvenue() {
         <planeGeometry args={[120, 14]} />
         <meshStandardMaterial color="#07080b" roughness={0.45} metalness={0.5} />
       </mesh>
-      {/* semáforo, con el rojo prendido */}
+      {/* el semaforo de nuestra calle, que cambia con el mismo reloj que los autos */}
       <group position={[1.6, 0, 7]}>
         <mesh position={[0, 2.4, 0]}>
           <cylinderGeometry args={[0.05, 0.06, 4.8, 8]} />
@@ -493,10 +590,7 @@ function CrossAvenue() {
           <boxGeometry args={[0.22, 0.6, 0.2]} />
           <meshStandardMaterial color="#0c0c0e" roughness={0.85} />
         </mesh>
-        <mesh position={[0, 4.78, -0.23]}>
-          <circleGeometry args={[0.075, 16]} />
-          <meshBasicMaterial color={esc([7.0, 0.5, 0.25], NOCHE.fuentes)} />
-        </mesh>
+        <Lamparas />
       </group>
     </group>
   )
@@ -508,12 +602,18 @@ export function City() {
       [
         // vereda derecha, pegados al auto
         { position: [7.5, 9, -6] as [number, number, number], size: [6, 18, 14] as [number, number, number], seed: 11 },
-        { position: [7.5, 7, -24] as [number, number, number], size: [6, 14, 18] as [number, number, number], seed: 23 },
-        { position: [8, 12, -46] as [number, number, number], size: [7, 24, 20] as [number, number, number], seed: 31 },
+        /*
+          Los cuatro edificios de las esquinas se cortan en la avenida (doc 09, E).
+          Estaban metidos hasta dos metros —y el de la derecha, doce— adentro de la
+          calzada de la avenida. Con la avenida vacia no se notaba; con autos
+          cruzandola, los autos salian de adentro de una pared.
+        */
+        { position: [7.5, 7, -17] as [number, number, number], size: [6, 14, 7.6] as [number, number, number], seed: 23 },
+        { position: [8, 12, -46.2] as [number, number, number], size: [7, 24, 19.6] as [number, number, number], seed: 31 },
         { position: [7.5, 6, 14] as [number, number, number], size: [6, 12, 20] as [number, number, number], seed: 47 },
         // vereda de enfrente
-        { position: [-15, 10, -10] as [number, number, number], size: [7, 20, 24] as [number, number, number], seed: 59, rotY: Math.PI },
-        { position: [-15, 7.5, -38] as [number, number, number], size: [7, 15, 22] as [number, number, number], seed: 67, rotY: Math.PI },
+        { position: [-15, 10, -9.6] as [number, number, number], size: [7, 20, 22.8] as [number, number, number], seed: 59, rotY: Math.PI },
+        { position: [-15, 7.5, -46.6] as [number, number, number], size: [7, 15, 22] as [number, number, number], seed: 67, rotY: Math.PI },
         { position: [-15, 9, 16] as [number, number, number], size: [7, 18, 20] as [number, number, number], seed: 73, rotY: Math.PI },
         // el fondo, pasando la avenida
         { position: [4, 16, -62] as [number, number, number], size: [16, 32, 10] as [number, number, number], seed: 83, rotY: Math.PI / 2 },
@@ -540,31 +640,44 @@ export function City() {
         izquierda del cuadro, como en la referencia. Va emisivo y sin luz propia por lo
         mismo que la vidriera.
       */}
-      <group position={[-4.3, 0, -6.0]} rotation={[0, Math.PI, 0]}>
-        <Streetlight z={0} />
+      {/*
+        Y su poste va en la vereda. Estaba un metro y medio adentro del carril de los
+        autos que vienen de frente, con un brazo que en realidad era una vara casi
+        vertical colgando en el aire (doc 09, E). Ahora el poste esta en el cordon de
+        enfrente y el brazo, recto y largo como los de las avenidas, lleva la lampara
+        hasta el medio de la calle.
+      */}
+      <group position={[-6.2, 0, -6.0]} rotation={[0, Math.PI, 0]}>
+        <Streetlight z={0} brazo={3.0} />
       </group>
 
-      {/* la vidriera de un local abierto, enfrente y a la izquierda */}
       {/*
-        Corrida hacia adentro a proposito. A -6.2 quedaba justo en el borde del
-        encuadre por defecto y aparecia o no segun un grado de camara: una fuente que
-        sostiene la iluminacion de toda la toma no puede depender de eso.
+        Las vidrieras de los locales de enfrente, EN la planta baja del edificio.
+
+        Estaban paradas en medio de la calle, mirando al auto: dos rectangulos de luz
+        flotando sobre el asfalto, uno de ellos atravesado por los autos de contramano
+        (doc 09, E). Se habian puesto ahi por la sonda de entorno, pero medido, sacarlas
+        de ahi le cambia al interior menos de un nivel de 255: no las sostenia nada.
+
+        Ahora son lo que dicen ser: locales abiertos en la vereda de enfrente, con la
+        gente con paraguas pasando por delante, que es como las pedia el guion.
       */}
-      <Vidriera position={[-4.5, 2.1, -11.0]} size={[3.8, 2.6]} color={[1.75, 1.22, 0.7]} />
-      <Vidriera position={[-5.0, 2.0, -18.0]} size={[2.6, 2.0]} color={[1.35, 1.05, 0.75]} />
+      <Vidriera position={[-11.42, 1.45, -7.5]} size={[3.8, 2.6]} color={[1.75, 1.22, 0.7]} rotY={Math.PI / 2} />
+      <Vidriera position={[-11.42, 1.2, -15.6]} size={[2.6, 2.0]} color={[1.35, 1.05, 0.75]} rotY={Math.PI / 2} />
 
       <Streetlight z={-9} lit />
-      <Streetlight z={-23} lit />
+      {/* en la esquina y no adentro de la avenida, que empieza en -21 */}
+      <Streetlight z={-19.4} lit />
       <Streetlight z={-37} />
       <Streetlight z={5} />
       <Streetlight z={19} />
 
       {/* los carteles. El rojo grande adelante a la derecha es el que tiñe la escena */}
-      <Neon text="HOTEL" color="#ff1f3d" position={[4.45, 4.3, -11]} scale={1.5} flicker={0.06} />
+      <Neon text="HOTEL" color="#ff1f3d" position={[4.45, 4.3, -11]} scale={1.5} />
       <Neon text="PIZZA" color="#2bff8a" position={[4.45, 2.9, -19]} scale={0.9} />
       <Neon text="KIOSCO" color="#ffd02b" position={[4.45, 2.6, -3.5]} scale={0.7} />
-      <Neon text="FARMACIA" color="#2ab6ff" position={[-11.6, 3.4, -16]} scale={1.1} flicker={0.04} />
-      <Neon text="LOTERIA" color="#ff6a1f" position={[-11.6, 2.8, -34]} scale={0.8} />
+      <Neon text="FARMACIA" color="#2ab6ff" position={[-11.44, 3.4, -16]} scale={1.1} />
+      <Neon text="LOTERIA" color="#ff6a1f" position={[-11.44, 2.8, -40]} scale={0.8} />
 
       {/*
         El cartel rojo deja de mandar luz difusa adentro del auto.
@@ -585,16 +698,16 @@ export function City() {
       />
 
       {/*
-        Los dos carteles cercanos. Son la fuente que le da especular al interior.
+        Los carteles cercanos. Son la fuente que le da especular al interior.
 
         A la derecha, rojo, a 4.2 m del hombro: es el que deja el reflejo rojo sobre
         el canto de la consola y el lado derecho del tablero, como en la referencia.
-        A la izquierda, ambar de sodio, un poco mas lejos y mas alto: es el que corre
-        a lo largo del tablero y cuenta su curvatura.
+        Es un cartel de pie en la vereda —un totem, como los de las farmacias— y
+        ahora tiene su pie: antes flotaba a 80 cm del piso sin nada que lo sostenga.
 
         Los colores son los que ya tenia la escena. Nada de rosa ni de cian.
       */}
-      <CartelCerca position={[2.35, 1.95, -3.2]} size={[0.5, 2.3]} color={[7.5, 0.8, 1.0]} />
+      <CartelCerca position={[2.35, 1.95, -3.2]} size={[0.5, 2.3]} color={[7.5, 0.8, 1.0]} poste />
       {/*
         Y uno DE FRENTE, a diez metros, puesto donde cae la franja que se ve por el
         parabrisas.
@@ -602,24 +715,24 @@ export function City() {
         El parabrisas de este auto es una ranura, y hay que poner la luz DENTRO de
         esa ranura. Lo que se ve por el parabrisas va de 5,7 grados por DEBAJO del
         horizonte a 4 por encima; a diez metros eso es una banda de 0 a 1,5 m de
-        altura, o sea casi a ras de la vereda. La primera version los puso a 2 metros
-        —altura de cartel— y quedaban por encima del cabezal, invisibles. Van bajos:
-        son vidrieras encendidas vistas desde adentro de un auto, que es desde abajo.
+        altura, o sea casi a ras de la vereda. Por eso va bajo.
 
         Sin esto las gotas no tienen de donde sacar su punto de luz, por mas que se
         les suba el especular: una gota sobre fondo negro es negra.
 
-        Mira a la camara (sin rotar) porque es un cartel colgado cruzando la calle,
-        de los que se ven de frente, no uno pegado a una pared de costado.
+        LO QUE ES, AHORA (doc 09, E). Era una franja de luz de 2,4 m flotando a un
+        metro del piso, con la mitad sobre la calzada. Una luz asi de baja y de ancha,
+        en una vereda de Buenos Aires, tiene una explicacion sola: un puesto de
+        diarios en el cordon, con la vitrina de revistas encendida mirando la calle.
+        Se corre un metro adentro de la vereda y se le pone el puesto atras.
+
+        Habia dos mas y se fueron: uno rosa a un metro del piso EN el carril de los
+        autos que se alejan, y una franja ambar vertical en el medio de la calle. Los
+        autos los atravesaban. Medido, sacarlos le cambia al interior menos de un
+        nivel de 255.
       */}
-      <CartelCerca position={[1.15, 1.22, -10.2]} size={[2.4, 0.62]} color={[7.0, 1.9, 0.5]} rotY={0} />
-      <CartelCerca position={[-2.3, 1.05, -13.5]} size={[1.8, 0.5]} color={[6.2, 0.7, 0.9]} rotY={0} />
-      <CartelCerca
-        position={[-2.6, 2.35, -5.6]}
-        size={[0.46, 1.9]}
-        color={[7.0, 3.3, 0.9]}
-        rotY={Math.PI / 2}
-      />
+      <PuestoDeDiarios position={[2.3, 0, -10.2]} />
+      <CartelCerca position={[2.3, 1.22, -10.2]} size={[2.2, 0.62]} color={[7.0, 1.9, 0.5]} rotY={0} />
 
       {/* vidriera de un local. Tiene que leerse como luz adentro de un local, no como
           un panel reventado: a 6 m de la cara, un valor alto se come medio cuadro */}
