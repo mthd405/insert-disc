@@ -545,6 +545,34 @@ async function apuntarConPaciencia(marca: string, id?: string, ms = 2500) {
 }
 
 /**
+ * APUNTAR DESDE LA CABINA, donde la cabeza sigue al mouse.
+ *
+ * Mover el puntero hasta donde se ve el equipo gira la cabeza, y el equipo se va a
+ * otro lado: desde el medio de la pantalla el equipo esta en el borde derecho, y
+ * llevar el puntero ahi te hace mirar por la ventanilla del acompañante. Una persona
+ * corrige sin pensarlo; la prueba corrige a medias cada vez (amortiguado), y en dos
+ * o tres vueltas el puntero y el objeto coinciden.
+ */
+async function apuntarSiguiendo(marca: string, id?: string): Promise<{ x: number; y: number } | null> {
+  const o = buscar(marca, id)
+  if (!o || !ctx) return null
+  const c = document.querySelector('canvas')!.getBoundingClientRect()
+  const donde = () => {
+    const v = o.getWorldPosition(new THREE.Vector3()).project(ctx!.camara)
+    return { x: ((v.x + 1) / 2) * c.width, y: ((1 - v.y) / 2) * c.height }
+  }
+  let p = { x: c.width / 2, y: c.height / 2 }
+  for (let i = 0; i < 10; i++) {
+    await mover(p.x, p.y)
+    await camaraQuieta()
+    const q = donde()
+    if (Math.hypot(q.x - p.x, q.y - p.y) < 6) return q
+    p = { x: p.x + 0.5 * (q.x - p.x), y: p.y + 0.5 * (q.y - p.y) }
+  }
+  return null
+}
+
+/**
  * Lo mismo que `apuntar`, para el disco que esta adentro de la caja en la mano.
  *
  * No alcanzaba con proyectarlo una vez: el doble clic mueve el puntero y el puntero
@@ -1356,6 +1384,62 @@ async function casosDeError(pasos: Paso[]) {
     await clic(sw.x, sw.y)
     anota('interruptor: otro clic la vuelve', await hasta(() => S().luzConsola === antes, 1000), `luz=${S().luzConsola}`)
   } else anota('interruptor', false, 'no se pudo apuntar: ' + porQueNo('interruptor'))
+
+  /*
+    g. LA RUEDA COMO ZOOM (pedido despues del doc 09): arriba te acerca a lo que
+    señalas, abajo te aleja del todo. Un gesto hace una sola cosa: la rafaga de un
+    panel tactil se simula con seis eventos seguidos, y entre gesto y gesto se deja
+    la pausa que los separa (ver ui/rueda.ts).
+  */
+  const rafaga = async (p: { x: number; y: number }, dy: number, n = 1) => {
+    for (let i = 0; i < n; i++) await rueda(p.x, p.y, dy)
+    await dormir(320)
+  }
+  S().stopInspect()
+  if (S().consoleOpen) S().toggleConsole()
+  S().mirar(null)
+  await camaraQuieta()
+  const sobreEquipo = await apuntarSiguiendo('boton', 'play')
+  await dormir(320)
+  if (sobreEquipo) {
+    await rafaga(sobreEquipo, -120, 6)
+    anota('rueda arriba sobre el equipo: te acerca', await hasta(() => S().foco === 'radio', 1000), `foco=${S().foco}`)
+    await camaraQuieta()
+    const per = await apuntarConPaciencia('perilla')
+    if (per) {
+      const v0 = S().volume
+      await rafaga(per, 120, 3)
+      anota(
+        'rueda sobre la perilla: volumen, no zoom',
+        S().foco === 'radio' && S().volume < v0 - 0.01,
+        `foco=${S().foco} volumen ${v0.toFixed(2)} -> ${S().volume.toFixed(2)}`,
+      )
+    } else anota('rueda sobre la perilla: volumen, no zoom', false, 'no se pudo apuntar: ' + porQueNo('perilla'))
+    const boton = await apuntarConPaciencia('boton', 'next')
+    if (boton) {
+      await rafaga(boton, 120, 6)
+      anota('rueda abajo: se aleja de la radio', await hasta(() => S().foco === null, 1000), `foco=${S().foco}`)
+    } else anota('rueda abajo: se aleja de la radio', false, 'no se pudo apuntar: ' + porQueNo('boton', 'next'))
+  } else anota('rueda arriba sobre el equipo: te acerca', false, 'el puntero no alcanzo al equipo')
+
+  await camaraQuieta()
+  const tapaR = await apuntarConPaciencia('tapa')
+  if (tapaR) {
+    await rafaga(tapaR, -120, 6)
+    anota(
+      'rueda arriba sobre la tapa: te inclina y la abre',
+      await hasta(() => S().foco === 'console' && S().consoleOpen, 1000),
+      `foco=${S().foco} abierta=${S().consoleOpen}`,
+    )
+    await camaraQuieta()
+    const c = document.querySelector('canvas')!.getBoundingClientRect()
+    await rafaga({ x: c.width / 2, y: c.height / 2 }, 120, 6)
+    anota(
+      'rueda abajo: cierra el apoyabrazos y se aleja, de una',
+      await hasta(() => S().foco === null && !S().consoleOpen, 1000),
+      `foco=${S().foco} abierta=${S().consoleOpen}`,
+    )
+  } else anota('rueda arriba sobre la tapa: te inclina y la abre', false, 'no se pudo apuntar: ' + porQueNo('tapa'))
 
   // limpieza
   S().stopInspect()

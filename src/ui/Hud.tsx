@@ -3,6 +3,7 @@ import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
 import { ALBUMS, HAY_DISCOS_REALES } from '../data/albums'
 import { audio } from '../audio/AudioEngine'
 import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
+import { gestoUsado, sentidoZoom, usarGesto } from './rueda'
 
 /**
  * La interfaz es lo más chica posible a propósito. Todo lo que se puede hacer con el objeto
@@ -120,6 +121,42 @@ export function Hud() {
   }, [])
 
   /*
+    LA RUEDA HACIA ABAJO TE ALEJA (pedido de Santi, despues del doc 09).
+
+    Es el zoom out de lo que estes mirando de cerca: la radio o el apoyabrazos. A
+    diferencia de Escape, que deshace un paso, la rueda sale DEL TODO de una vez: si
+    estabas en el apoyabrazos abierto, lo cierra y te endereza, igual que un clic lo
+    abre y te inclina de una. Un gesto, una cosa (ver ui/rueda.ts): la inercia del
+    panel tactil no sigue sacandote de lo siguiente.
+
+    Acercarse (rueda hacia arriba) lo hace cada objeto, porque depende de que estas
+    señalando: la radio en HeadUnit, el apoyabrazos en Console.
+
+    Con un disco en la mano la rueda hacia abajo lo guarda (InspectView), y ese gesto
+    queda usado: no te aleja ademas de la consola.
+  */
+  useEffect(() => {
+    const r = (e: WheelEvent) => {
+      if (sentidoZoom(e) !== -1 || gestoUsado()) return
+      const s = useStore.getState()
+      if (!s.started || s.view !== 'cabin') return
+      let algo = false
+      if (s.consoleOpen) {
+        s.toggleConsole()
+        audio.thud()
+        algo = true
+      }
+      if (useStore.getState().foco) {
+        useStore.getState().mirar(null)
+        algo = true
+      }
+      if (algo) usarGesto()
+    }
+    window.addEventListener('wheel', r, { passive: true })
+    return () => window.removeEventListener('wheel', r)
+  }, [])
+
+  /*
     Ya no hay portada. Lo que habia acá era una pantalla con titulo, parrafo y un
     boton "Subir al auto", y se fue por el punto I1 del documento. El lugar lo ocupa
     `<Cargando />`, que vive fuera de este `if` porque tiene que poder taparlo todo
@@ -191,7 +228,7 @@ export function Hud() {
         <div className="tip">
           {foco ? (
             <>
-              <b>esc</b> step back · <b>space</b> play
+              <b>esc</b> or scroll down to step back · <b>space</b> play
             </>
           ) : (
             <>

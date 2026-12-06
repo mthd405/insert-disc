@@ -7,6 +7,7 @@ import { useStore } from '../state/store'
 import { marcarSenalado } from '../scene/HoverMask'
 import { estaPrecalentando } from '../scene/Precalentar'
 import { Disco } from './Disco'
+import { gestoUsado, sentidoZoom, usarGesto } from '../ui/rueda'
 
 /**
  * El equipo de CD. Un frente DIN de 178 x 50 mm metido en el hueco del tablero:
@@ -836,6 +837,12 @@ export function HeadUnit() {
             e.stopPropagation()
             mirar('radio')
           }}
+          // la rueda hacia arriba sobre el equipo te acerca, como el clic. Ver ui/rueda.ts
+          onWheel={(e) => {
+            if (sentidoZoom(e.nativeEvent) !== 1 || gestoUsado()) return
+            usarGesto()
+            mirar('radio')
+          }}
           onPointerOver={(e) => {
             e.stopPropagation()
             setHover('Lean in to the stereo')
@@ -916,6 +923,8 @@ export function HeadUnit() {
         onWheel={
           enfocada
             ? (e) => {
+                // la rueda sobre la perilla es volumen, nunca zoom: gasta el gesto
+                usarGesto()
                 setVolume(volume - Math.sign(e.deltaY) * 0.06)
               }
             : undefined

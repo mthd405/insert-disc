@@ -7,6 +7,7 @@ import { useConsoleParts } from '../scene/Interior'
 import { useStore } from '../state/store'
 import { marcarSenalado } from '../scene/HoverMask'
 import { JewelCase } from './JewelCase'
+import { gestoUsado, sentidoZoom, usarGesto } from '../ui/rueda'
 
 /**
  * El compartimento de CDs de la consola central.
@@ -284,6 +285,24 @@ export function Console() {
                 // al cerrar suena el golpe; al abrir, el chasquido del pestillo
                 if (abierta) audio.thud()
                 else audio.clickPlastic(0.5)
+              }}
+              /*
+                La rueda hacia arriba sobre la tapa es el zoom in: te inclina y la abre,
+                lo mismo que el clic. Ya abierta y de cerca no hace nada (cerrar es la
+                rueda hacia abajo, en ui/Hud.tsx). Ver ui/rueda.ts.
+              */
+              onWheel={(e) => {
+                if (sentidoZoom(e.nativeEvent) !== 1 || gestoUsado()) return
+                const s = useStore.getState()
+                if (s.discoEnMano || (s.foco === 'console' && s.consoleOpen)) return
+                usarGesto()
+                if (s.foco !== 'console') {
+                  s.mirar('console')
+                  if (useStore.getState().consoleOpen) return
+                  esperaTapa = ESPERA_TAPA
+                }
+                useStore.getState().toggleConsole()
+                audio.clickPlastic(0.5)
               }}
               onPointerOver={(e) => {
                 e.stopPropagation()

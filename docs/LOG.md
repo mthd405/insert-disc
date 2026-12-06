@@ -106,11 +106,32 @@ ciclo de 36 s) y **la avenida de adelante tiene tránsito**: seis autos cruzan c
 nuestra calle le toca el rojo. Los edificios de las esquinas se cortan donde empieza la
 avenida. GPU: +0,3 ms (7,48 contra 7,74 ms de mediana), dentro de los 2 ms.
 
+### DESPUÉS DEL DOC: EL DISCO ASOMADO Y LA RUEDA COMO ZOOM
+
+- **El disco expulsado se ve** (`capturas/A4-disco-asomado-antes-despues.jpg`, misma
+  cámara arriba y abajo). Estaba al revés, con la cara espejada arriba: desde la pose
+  de radio la cámara lo ve casi de canto (11 grados) y esa cara reflejaba el interior
+  oscuro. Ahora entra con la etiqueta arriba, como en un equipo de verdad, y asoma
+  50 mm en vez de 38: se lee una medialuna encima del display, sin tapar el texto ni
+  la botonera. Probado con luz propia sobre la etiqueta: no cambiaba nada, se dejó.
+- **La rueda es el zoom.** Hacia arriba sobre el equipo te acerca a la radio; sobre la
+  tapa del apoyabrazos te inclina y la abre (lo mismo que el clic). Hacia abajo sale
+  del todo de lo que estés mirando: cierra el apoyabrazos y te endereza de una. Sobre
+  la perilla sigue siendo el volumen y nunca te saca de la radio; con un disco en la
+  mano, hacia abajo lo guarda. Un gesto hace una sola cosa (`ui/rueda.ts`): el panel
+  táctil de una Mac manda decenas de eventos por gesto más la inercia, y sin agrupar
+  un solo deslizamiento soltaba el disco, cerraba el apoyabrazos y te alejaba. El
+  pellizco y el deslizamiento de costado no cuentan. La pista de abajo lo dice: "esc
+  or scroll down to step back". La guantera y la visera no están en la escena desde
+  hace varias rondas, así que no tienen zoom.
+- **Prueba con un disco: 41 de 41, peor cuadro 16 ms**, con cinco casos nuevos de la
+  rueda (acercarse a la radio, volumen sin zoom, alejarse, acercarse y abrir el
+  apoyabrazos, cerrarlo y alejarse con una ráfaga de seis eventos). Para acercarse a
+  la radio desde la cabina la prueba apunta corrigiendo a medias, porque la cabeza
+  sigue al mouse y el equipo se corre cuando el puntero va hacia él.
+
 ### PENDIENTE
 
-- El disco expulsado se ve muy poco desde la pose de radio: asoma 38 mm acostado y la
-  cámara lo ve casi de canto, oscuro (con o sin los cambios de D, comparado). Funciona
-  —el cartel aparece y el clic lo saca—, pero cuesta encontrarlo con la vista.
 - Los LEDs rojos del tablero (DashDetails) se superponen con la radio desde algunos
   ángulos: quedó del doc 08 sin respuesta, no los moví.
 - Con el rojo, la fila de autos llega hasta el nuestro y sus luces de freno hacen una

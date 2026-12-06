@@ -8,6 +8,7 @@ import { FOCUS_POINT } from '../scene/focus'
 import { ALBUMS, useInspectAlbum, useStore } from '../state/store'
 import { JewelCase } from './JewelCase'
 import { Disco } from './Disco'
+import { gestoUsado, sentidoZoom, usarGesto } from '../ui/rueda'
 
 /** a que distancia de los ojos se lleva el disco: cerca, pero entero en cuadro */
 /*
@@ -457,9 +458,16 @@ export function InspectView() {
     const siSeEscondio = () => {
       if (document.visibilityState === 'hidden') cancelar()
     }
-    /* La rueda hacia atras lo guarda. Es el mismo gesto que alejar algo de la cara. */
+    /*
+      La rueda hacia atras lo guarda. Es el mismo gesto que alejar algo de la cara, y
+      gasta el gesto entero (ver ui/rueda.ts): el resto de la rafaga no te aleja
+      ademas del apoyabrazos.
+    */
     const rueda = (e: WheelEvent) => {
-      if (e.deltaY > 0) guardar()
+      if (sentidoZoom(e) === -1 && !gestoUsado()) {
+        usarGesto()
+        guardar()
+      }
     }
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') guardar()
