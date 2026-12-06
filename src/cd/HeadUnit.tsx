@@ -457,6 +457,7 @@ function DiscoRanura({
 }) {
   const g = useRef<THREE.Group>(null)
   const t = useRef(0)
+  const vel = useRef(0)
   const ultimo = useRef<string | null>(null)
   useFrame((_, dt) => {
     /*
@@ -467,9 +468,43 @@ function DiscoRanura({
     if (album && album.id !== ultimo.current) {
       ultimo.current = album.id
       if (fuera >= 1) t.current = 1
+      vel.current = 0
     }
-    // el mismo suavizado del resto de la escena: llega decidido y se asienta
-    t.current += (fuera - t.current) * (1 - Math.pow(0.004, dt))
+    /*
+      EL TIRON DEL MECANISMO (doc 08, D1).
+
+      Un lector de ranura no se traga el disco a velocidad pareja: lo empujas vos los
+      primeros centimetros, despacio, y en cuanto los rodillos lo muerden lo chupan de
+      golpe. Esa discontinuidad —empujar, y de repente que tiren— es lo que dice
+      "mecanismo". Entrando, entonces, dos tramos: la mano hasta 0.62 a velocidad de
+      mano, y desde ahi un resorte rapido y apenas subamortiguado (el disco se pasa un
+      pelo adentro, donde no se ve, y el frente del equipo tapa el resto). Saliendo
+      lo empuja el motor: un resorte firme, sin sobrepaso.
+    */
+    {
+      const entrando = fuera < t.current - 0.001
+      let resto = Math.min(dt, 0.1)
+      while (resto > 0) {
+        const h = Math.min(resto, 1 / 120)
+        let a: number
+        if (entrando && t.current > 0.62) {
+          // la mano: hacia adentro a ~0,9 de recorrido por segundo, sin apuro
+          a = (-0.9 - vel.current) * 30
+        } else {
+          const k = entrando ? 520 : 140
+          const zeta = entrando ? 0.55 : 0.95
+          a = k * (fuera - t.current) - 2 * zeta * Math.sqrt(k) * vel.current
+        }
+        vel.current += a * h
+        t.current += vel.current * h
+        resto -= h
+      }
+      // el sobrepaso hacia adentro tiene tope: es el fondo del lector
+      if (t.current < -0.03) {
+        t.current = -0.03
+        vel.current = Math.max(0, vel.current)
+      }
+    }
     if (g.current) {
       // de 7 cm adentro a 6,5 cm afuera, medido desde la boca de la ranura
       g.current.position.z = Z_RANURA - 0.07 + t.current * 0.135
