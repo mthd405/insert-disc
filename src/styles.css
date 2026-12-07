@@ -613,11 +613,69 @@ a.firma-marca:focus-visible {
   color: var(--ui-gris-val);
 }
 
-/* la luz prendida: en el ambar de la lamparita, como el LED de la tecla */
+/*
+  LA LUZ (pedido de Santi: "ese boton no lo ve nadie"). Un bloque con nombre al lado
+  del sonido: la lamparita, LIGHT, el estado y la tecla L. Mismo alto y misma letra
+  que la barra; los textos y el icono en el claro de los valores, no en el gris de
+  etiqueta, porque es un control que se tiene que encontrar.
+*/
+.luz-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0 8px 0 9px;
+  color: var(--ui-gris-val);
+  pointer-events: all;
+  transition: background-color 0.18s, color 0.18s;
+}
+
+.luz-btn svg {
+  flex: none;
+}
+
+.luz-tecla {
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  min-width: 15px;
+  padding: 2px 3px 1px;
+  text-align: center;
+  color: var(--ui-gris-et);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+
+/* prendida: en el ambar de la lamparita, como el LED de la tecla del apoyabrazos */
 .luz-btn[data-on="true"],
 .luz-btn[data-on="true"]:hover {
   background: var(--ui-ambar-fondo);
   color: var(--ui-ambar-val);
+}
+.luz-btn[data-on="true"] .ui-et,
+.luz-btn[data-on="true"] .luz-tecla {
+  color: var(--ui-ambar-et);
+}
+.luz-btn[data-on="true"] .ui-val {
+  color: var(--ui-ambar-val);
+}
+
+/*
+  Con el apoyabrazos abierto y a oscuras, late en ambar hasta que la luz se usa una
+  vez (ver Luz en ui/Hud.tsx). Solo color de fondo y de borde: nada que obligue a
+  redibujar la escena.
+*/
+.luz-btn[data-pista="true"] {
+  animation: luz-pista 1.5s ease-in-out 0.4s 4 both;
+  box-shadow: inset 0 0 0 1px var(--ui-ambar-et);
+}
+.luz-btn[data-pista="true"] svg,
+.luz-btn[data-pista="true"] .ui-val {
+  color: var(--ui-ambar-val);
+}
+
+@keyframes luz-pista {
+  0%, 100% { background-color: var(--ui-gris-fondo); }
+  50% { background-color: var(--ui-ambar-fondo); }
 }
 
 /*

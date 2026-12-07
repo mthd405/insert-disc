@@ -588,27 +588,52 @@ function Mudo() {
 function Luz() {
   const on = useStore((s) => s.luzConsola)
   const toggle = useStore((s) => s.toggleLuzConsola)
+  /*
+    "ESE BOTON NO LO VE NADIE" (Santi, despues de la ronda 28).
+
+    Era una lamparita de 15 px al lado del sonido, gris sobre gris: no decia que era
+    una luz ni que se podia prender. Ahora es un bloque con nombre, como los de la
+    barra: LIGHT y el estado, OFF o ON, y la tecla que lo hace, L.
+
+    Y LLAMA LA ATENCION JUSTO CUANDO SIRVE: con el apoyabrazos abierto y la luz
+    apagada, que es cuando los lomos no se leen, late en ambar unas veces. La primera
+    vez que la luz cambia (desde aca, la L o la tecla del apoyabrazos) deja de latir
+    para toda la visita: ya sabes donde esta.
+  */
+  const mirandoDiscos = useStore((s) => s.consoleOpen && (s.foco === 'console' || s.view === 'inspect'))
+  const [usada, setUsada] = useState(false)
+  const inicial = useRef(on)
+  // el precalentado de la carga prende y apaga la luz detras del logo: eso no es usarla
+  const started = useStore((s) => s.started)
+  useEffect(() => {
+    if (!started) inicial.current = on
+    else if (on !== inicial.current) setUsada(true)
+  }, [on, started])
   return (
     <button
-      className="mudo luz-btn"
+      className="ui-bloque luz-btn"
       data-on={on}
+      data-pista={mirandoDiscos && !on && !usada}
       onClick={() => {
         audio.clickPlastic(0.8)
         toggle()
       }}
       aria-label={on ? 'Turn the light off' : 'Turn the light on'}
       aria-pressed={on}
-      title={on ? 'Light off  (L)' : 'Light on  (L)'}
+      title={on ? 'Turn the light off  (L)' : 'Turn the light on  (L)'}
     >
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
         <path
           d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.1V17h4v-1.4c0-.8.5-1.6 1.2-2.1a5.5 5.5 0 0 0-3.2-10z"
           fill={on ? 'currentColor' : 'none'}
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="1.6"
         />
-        <path d="M10 19.5h4M10.7 21.5h2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M10 19.5h4M10.7 21.5h2.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
+      <span className="ui-et">Light</span>
+      <span className="ui-val">{on ? 'On' : 'Off'}</span>
+      <kbd className="luz-tecla">L</kbd>
     </button>
   )
 }
