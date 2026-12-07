@@ -55,15 +55,22 @@ interface Disco {
 
 /** El disco segun MusicBrainz, o null si ese mbid no es un release group. */
 async function disco(mbid: string): Promise<Disco | null | 'caido'> {
-  await turno()
-  let r: Response
-  try {
-    r = await fetch(`${MB}/release-group/${mbid}?inc=artist-credits&fmt=json`, {
-      headers: { 'User-Agent': UA, Accept: 'application/json' },
-    })
-  } catch {
-    return 'caido'
+  let r: Response | null = null
+  // 503 es MusicBrainz ocupado: hasta tres veces mas, cada vez esperando un poco mas.
+  // Antes era un solo intento, y con MusicBrainz ocupado la sugerencia se perdia.
+  for (let intento = 0; intento < 4; intento++) {
+    await turno()
+    try {
+      r = await fetch(`${MB}/release-group/${mbid}?inc=artist-credits&fmt=json`, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+      })
+    } catch {
+      r = null
+    }
+    if (r && r.status !== 503) break
+    await new Promise((ok) => setTimeout(ok, 400 * (intento + 1)))
   }
+  if (!r) return 'caido'
   if (r.status === 404 || r.status === 400) return null
   if (!r.ok) return 'caido'
   const g = (await r.json()) as {
@@ -104,7 +111,10 @@ export async function POST(req: Request) {
   const discos: Disco[] = []
   for (const m of mbids) {
     const d = await disco(m)
-    if (d === 'caido') return json({ error: 'musicbrainz' }, 502)
+    if (d === 'caido') {
+      console.error('sugerir: musicbrainz no contesta', m)
+      return json({ error: 'musicbrainz' }, 502)
+    }
     if (!d) return json({ error: 'mbid', mbid: m }, 400)
     discos.push(d)
   }
@@ -125,8 +135,17 @@ export async function POST(req: Request) {
       p_discos: discos,
     }),
   })
-  if (r.ok) return json({ ok: true, discos: discos.map((d) => d.titulo) })
+  // cada resultado queda en los logs de Vercel (sin la IP), para saber que paso con un envio
+  const nombres = discos.map((d) => `${d.artista} - ${d.titulo}`).join(' | ')
+  if (r.ok) {
+    console.log('sugerir: guardado', nombres)
+    return json({ ok: true, discos: discos.map((d) => d.titulo) })
+  }
   const error = (await r.json().catch(() => null)) as { message?: string } | null
-  if (error?.message?.includes('limite-24h')) return json({ error: 'limite' }, 429)
+  if (error?.message?.includes('limite-24h')) {
+    console.log('sugerir: limite de 24 h', nombres)
+    return json({ error: 'limite' }, 429)
+  }
+  console.error('sugerir: la base fallo', r.status, error?.message, nombres)
   return json({ error: 'base' }, 502)
 }
