@@ -61,7 +61,9 @@ async function bajar(url, destino) {
 async function main() {
   const soloEstos = process.argv.slice(2)
   const ediciones = JSON.parse(fs.readFileSync(EDICIONES, 'utf8'))
-  const informe = {}
+  // con discos sueltos se suma al informe anterior: sin esto quedaba solo lo de esta corrida
+  const INFORME = path.join(AQUI, 'discos-bajados.json')
+  const informe = soloEstos.length && fs.existsSync(INFORME) ? JSON.parse(fs.readFileSync(INFORME, 'utf8')) : {}
 
   for (const [slug, d] of Object.entries(ediciones)) {
     if (soloEstos.length && !soloEstos.includes(slug)) continue
@@ -116,7 +118,7 @@ async function main() {
     informe[slug] = { mbid: d.mbid, tiene, falta }
   }
 
-  fs.writeFileSync(path.join(AQUI, 'discos-bajados.json'), JSON.stringify(informe, null, 2))
+  fs.writeFileSync(INFORME, JSON.stringify(informe, null, 2))
   process.stderr.write('\nlisto\n')
 }
 
