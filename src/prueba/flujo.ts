@@ -1592,6 +1592,11 @@ async function esperarLaEscena() {
   const limite = performance.now() + 60000
   while (!S().started && performance.now() < limite) await dormir(200)
   if (!S().started) throw new Error('la escena no termino de cargar en 60 s')
+  // doc 14, A: la radio de la carga cierra con un parpadeo y un fundido de unos tres
+  // segundos, y al irse reinicia la cuenta de inactividad de las pistas. Se espera a
+  // que se vaya: antes de eso la escena todavia no se ve
+  const hastaQueSeVaya = performance.now() + 8000
+  while (document.querySelector('.cargando') && performance.now() < hastaQueSeVaya) await dormir(100)
   // un respiro despues del precalentado: deja que el ultimo lote termine de asentarse
   await dormir(600)
 }

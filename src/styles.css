@@ -401,11 +401,10 @@ button.mudo {
 }
 
 /*
-  La carga. Ver src/ui/Cargando.tsx: el logo se LLENA, no gira.
+  La carga: la radio de NO DISC. Ver src/ui/Cargando.tsx (doc 14, A).
 
-  `position: fixed` e `inset: 0` y no un div con alto 100%: el overlay tiene que tapar
-  la escena entera pase lo que pase con el layout de abajo, incluido el momento en que
-  el canvas todavia no tiene tamano.
+  `position: fixed` e `inset: 0`: el overlay tapa la escena entera pase lo que pase con
+  el layout de abajo. Fondo negro liso, sin sombras ni degradados alrededor de la radio.
 */
 .cargando {
   position: fixed;
@@ -413,110 +412,122 @@ button.mudo {
   z-index: 50;
   display: grid;
   place-items: center;
-  background: #06070a;
+  background: #000;
   opacity: 1;
-  transition: opacity 0.9s ease;
+  transition: opacity 1.1s ease-in-out;
   pointer-events: all;
 }
 
-/* cuando termina de cargar se va solo, y mientras se va deja pasar el mouse */
+/* cuando termina se va solo, y mientras se va deja pasar el mouse */
 .cargando[data-listo="true"] {
   opacity: 0;
   pointer-events: none;
 }
 
 /*
-  El logo. Las tres capas de adentro van recortadas por la MISMA mascara —el propio
-  archivo del logo— asi que todas tienen exactamente su silueta. La mascara se aplica
-  acá, en el contenedor, y la heredan los hijos.
+  La radio, con las proporciones del diseño (1362 x 432). Chica, como la marcó Santi:
+  un quinto del ancho de la pantalla, sola en el negro.
 */
-.cargando-logo {
+.radio-carga {
   position: relative;
-  width: clamp(84px, 10vw, 148px);
-  aspect-ratio: 1;
-  -webkit-mask-image: url(/brand/mthd_logo.svg);
-  mask-image: url(/brand/mthd_logo.svg);
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
+  width: clamp(230px, 19vw, 420px);
+  aspect-ratio: 1362 / 432;
 }
 
-/*
-  EL CONTORNO, sin convertir el relleno del path a trazo.
-
-  Son dos capas, una encima de la otra. La de abajo ocupa la silueta ENTERA y esta
-  encendida; la de arriba la tapa con el color del fondo, pero usando la misma
-  mascara escalada al 93 %. Lo que queda sin tapar es un anillo que sigue el borde del
-  logo — las treinta y dos puntas incluidas, porque una escala uniforme conserva la
-  forma. Eso es el contorno.
-
-  Por que asi y no con un trazo de verdad: el logo viene como UN path relleno, no como
-  una linea. Convertirlo a trazo es rehacer el archivo, y entonces habria dos logos en
-  el proyecto que hay que mantener iguales. Con la mascara hay uno solo.
-*/
-.cargando-borde {
+.radio-cuerpo,
+.radio-marco {
   position: absolute;
   inset: 0;
-  background: rgba(236, 233, 226, 0.52);
-}
-
-/* el hueco: tapa el centro y deja ver el anillo del borde */
-.cargando-hueco {
-  position: absolute;
-  inset: 0;
-  background: #06070a;
-  -webkit-mask-image: url(/brand/mthd_logo.svg);
-  mask-image: url(/brand/mthd_logo.svg);
-  -webkit-mask-size: 93%;
-  mask-size: 93%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-}
-
-/*
-  LO QUE YA CARGO, subiendo desde abajo.
-
-  UN COLOR PLANO, sin degrade. Antes los ultimos pixeles del borde superior se
-  desvanecian, con la idea de que el agua no tiene borde duro. Pero esto no es agua:
-  es un vector llenandose, y un degrade ahi no lo ablanda, lo ensucia. Color solido y
-  canto limpio.
-
-  Y el movimiento es `transform: scaleY` con el origen abajo, NO alto variable: una
-  transicion o animacion de `height` obliga al navegador a recalcular el layout en cada
-  cuadro, y eso vive en el hilo principal — el mismo que la compilacion de shaders
-  bloquea. `transform` lo corre el COMPOSITOR, que es otro hilo.
-
-  ACA NO HAY NI TRANSICION NI ANIMACION DECLARADA. La animacion la crea
-  `src/ui/Cargando.tsx` con la Web Animations API y vive alla entera, por una razon
-  concreta: hace falta poder ADELANTARLE EL RELOJ cuando llega progreso real, y eso una
-  regla de CSS no lo permite. Lo unico que queda aca es el estado de reposo.
-
-  La historia de por que no es una transicion esta en ese archivo; resumida: una
-  transicion anima hacia un objetivo que escribe JavaScript, asi que cuando JavaScript
-  se bloquea el relleno llega al objetivo viejo y SE ESTACIONA. Medido: dos capturas
-  seguidas identicas al pixel.
-*/
-.cargando-lleno {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  width: 100%;
   height: 100%;
-  transform-origin: bottom center;
-  /*
-    El estado de reposo es el primer cuadro de la animacion, no cero: si fuera cero
-    habria un parpadeo de un cuadro entre que el nodo existe y que la animacion
-    arranca. Y un relleno de altura cero no se ve, y el primer cuadro tiene que mostrar
-    que la cosa empezo.
-  */
-  transform: scaleY(0.015);
-  background: #f0ede6;
+  overflow: visible;
+}
+
+/* el display: el interior del rectángulo verde del diseño (88, 126, 944 x 180) */
+.lcd {
+  position: absolute;
+  left: calc(88 / 1362 * 100%);
+  top: calc(126 / 432 * 100%);
+  width: calc(944 / 1362 * 100%);
+  height: calc(180 / 432 * 100%);
+  border-radius: calc(26 / 944 * 100%) / calc(26 / 180 * 100%);
+  overflow: hidden;
+  /* apagado: verde muy oscuro, como un LCD sin energía */
+  background: #101813;
+}
+
+.lcd-capa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* las celdas de la matriz, apenas visibles con el display apagado */
+.lcd-fantasma-apagado {
+  fill: #8db9a3;
+  opacity: 0.055;
+}
+
+/*
+  Lo prendido. La ventana entra desde la izquierda y su contenido se corre al revés,
+  así el texto queda quieto y avanza el borde (ver Cargando.tsx). El estado de reposo
+  es el primer cuadro de la animación, para que no haya un cuadro de diferencia.
+*/
+.lcd-luz,
+.lcd-luz-int {
+  position: absolute;
+  inset: 0;
   will-change: transform;
+}
+.lcd-luz {
+  overflow: hidden;
+  transform: translateX(-98.5%);
+}
+.lcd-luz-int {
+  transform: translateX(98.5%);
+  background: #8db9a3;
+}
+
+.lcd-fantasma {
+  fill: #1c2a23;
+  opacity: 0.075;
+}
+.lcd-segmento {
+  fill: #1c2a23;
+  opacity: 0.9;
+}
+.lcd-sombra {
+  fill: #1c2a23;
+  opacity: 0.14;
+}
+
+/*
+  NO DISC alterna con READING mientras carga. Es la opacidad de cada <svg> entero, que
+  el navegador compone en otro hilo: sigue alternando aunque el principal esté trabado.
+  Un LCD no funde: cambia de golpe.
+*/
+.lcd-a,
+.lcd-b {
+  will-change: opacity;
+}
+.lcd-b {
+  opacity: 0;
+}
+.cargando[data-fase="carga"] .lcd-a {
+  animation: lcd-alterna-a 3.2s infinite;
+}
+.cargando[data-fase="carga"] .lcd-b {
+  animation: lcd-alterna-b 3.2s infinite;
+}
+/* NO DISC 1,9 s y READING 1,3 s. Al terminar, NO DISC fijo. */
+@keyframes lcd-alterna-a {
+  0%, 59.9% { opacity: 1; }
+  60%, 100% { opacity: 0; }
+}
+@keyframes lcd-alterna-b {
+  0%, 59.9% { opacity: 0; }
+  60%, 100% { opacity: 1; }
 }
 
 /*
@@ -545,20 +556,48 @@ button.mudo {
   color sale de la paleta de la UI: el mismo claro que los valores.
 */
 /* doc 13, B: el logo solo, sin caja ni fondo, un 20 % mas grande */
+/* y a su izquierda, "by @s4nt1_405", que lleva al perfil de X */
 .firma {
   position: absolute;
   top: 1.1rem;
   right: 1.2rem;
+  height: var(--ui-alto);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  pointer-events: auto;
+}
+
+.firma-autor,
+.firma-marca {
+  opacity: 0.62;
+  transition: opacity 0.2s ease;
+  color: var(--ui-gris-et);
+  text-decoration: none;
+}
+
+.firma-autor {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.firma-autor strong {
+  color: var(--ui-gris-val);
+  font-weight: 700;
+}
+
+.firma-marca {
   width: var(--ui-alto);
   height: var(--ui-alto);
   display: grid;
   place-items: center;
-  pointer-events: auto;
-  opacity: 0.62;
-  transition: opacity 0.2s ease;
 }
 
-.firma:hover {
+.firma-autor:hover,
+.firma-autor:focus-visible,
+a.firma-marca:hover,
+a.firma-marca:focus-visible {
   opacity: 1;
 }
 

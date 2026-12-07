@@ -578,14 +578,39 @@ const LOGO = (() => {
   return { vb, d }
 })()
 
+/*
+  LA FIRMA: "by @s4nt1_405", que lleva al perfil de X de Santi, y al lado el logo de
+  mthd_405, que lleva a la pagina de mthd. Abren en otra pestana, sin pasar quien los
+  manda (noopener, noreferrer): la escena sigue sonando en esta.
+
+  MTHD_URL esta vacio hasta que Santi pase la direccion: mientras tanto el logo se ve
+  igual pero no es un link. No se inventa una direccion.
+*/
+const X_URL = 'https://x.com/s4nt1_405'
+const MTHD_URL = ''
+
 function Firma() {
+  const logo = (
+    <svg className="firma-logo" viewBox={LOGO.vb} aria-hidden="true">
+      {LOGO.d.map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+    </svg>
+  )
   return (
-    <div className="firma" role="img" aria-label="mthd_405" title="mthd_405">
-      <svg className="firma-logo" viewBox={LOGO.vb} aria-hidden="true">
-        {LOGO.d.map((d, i) => (
-          <path key={i} d={d} />
-        ))}
-      </svg>
+    <div className="firma">
+      <a className="firma-autor" href={X_URL} target="_blank" rel="noopener noreferrer">
+        by <strong>@s4nt1_405</strong>
+      </a>
+      {MTHD_URL ? (
+        <a className="firma-marca" href={MTHD_URL} target="_blank" rel="noopener noreferrer" aria-label="mthd_405" title="mthd_405">
+          {logo}
+        </a>
+      ) : (
+        <span className="firma-marca" role="img" aria-label="mthd_405" title="mthd_405">
+          {logo}
+        </span>
+      )}
     </div>
   )
 }
