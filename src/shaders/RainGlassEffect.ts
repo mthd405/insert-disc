@@ -143,7 +143,8 @@ vec4 dropLayer(vec2 p, float cells, float seed, float rMin, float rMax, float fi
   */
   vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
   float ndl = max(0.0, dot(normalize(vec3(n * 0.8, nz)), L));
-  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.16;
+  // doc 12, C2: el punto nitido manda; el lobulo ancho rellenaba la gota de blanco
+  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.04;
 
   return vec4(off, mask, spec);
 }
@@ -303,20 +304,38 @@ vec4 runLayer(vec2 p, float cols, float t, float seed, float alto){
     out4.w = pow(max(0.0, dot(normalize(vec3(n * 0.8, nz)), L)), 46.0);
   }
 
-  // el reguero de gotitas que quedó arriba, dentro de la estela reciente
+  /*
+    El reguero de gotitas que quedó arriba, dentro de la estela reciente.
+
+    DOC 12, C4: "NADA DE RAYITAS UNIFORMES". Era una gotita en cada escalon de 6,7 mm,
+    todas en la misma vertical y del mismo tamaño salvo el achique: de lejos, una raya
+    punteada perfecta. Y su normal estaba mal (dividia por 36 en vez de por el paso),
+    asi que el especular salia casi constante y cada gotita brillaba blanca entera.
+    Ahora la mitad de los escalones no tiene gotita, las que hay se corren de costado
+    y de alto dentro de su escalon y van de muy chicas a medianas; la normal es la de
+    la gotita y el brillo el mismo de las demas gotas. El movimiento no cambia: el
+    reguero sigue a la cabeza igual que antes.
+  */
   float estela = alto * 0.34;
   if (dy > 0.0 && dy < estela) {
     float paso = 150.0;
-    float bead = fract(dy * paso + h.y * 10.0);
-    float br = r * (0.3 + 0.34 * hash11(floor(dy * paso) + col)) * (1.0 - dy / estela);
-    float db = length(vec2(dx, (bead - 0.5) / paso));
-    if (db < br && br > 0.0008) {
-      vec2 n = vec2(dx, (bead - 0.5) / 36.0) / br;
-      float m = smoothstep(br, br * 0.8, db);
-      if (m > out4.z) {
-        out4.xy = -n * br * 1.9;
-        out4.z = m;
-        out4.w = pow(max(0.0, n.y * 0.5 + 0.5), 20.0) * 0.5;
+    float escalon = floor(dy * paso + h.y * 10.0);
+    vec3 hb = hash32(vec2(escalon, col + seed * 0.37));
+    if (hb.x < 0.5) {
+      float bead = fract(dy * paso + h.y * 10.0);
+      vec2 db2 = vec2(dx - (hb.z - 0.5) * r * 0.9, (bead - (0.35 + 0.3 * hb.y)) / paso * 1.15);
+      float br = r * (0.18 + 0.5 * hb.y * hb.y) * (1.0 - dy / estela);
+      float db = length(db2);
+      if (db < br && br > 0.0007) {
+        vec2 n = db2 / br;
+        float m = smoothstep(br, br * 0.8, db);
+        if (m > out4.z) {
+          float nz = sqrt(max(0.0, 1.0 - dot(n, n)));
+          vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
+          out4.xy = -n * br * 1.9;
+          out4.z = m;
+          out4.w = pow(max(0.0, dot(normalize(vec3(n * 0.8, nz)), L)), 46.0);
+        }
       }
     }
   }
@@ -500,10 +519,13 @@ vec4 leerAzulejo(vec2 q, float umbral){
     al centro); el azulejo no sabe el radio de cada gota, sabe su pendiente, y para
     una esfera las dos cosas van juntas.
   */
-  vec2 off = -n * 0.0065;
+  // DOC 12, C1: de 6,5 a 8,5 mm. Las gotas gordas del azulejo nuevo tienen el techo
+  // chato (pendiente chica en el medio) y con 6,5 la miniatura de adentro casi no se
+  // separaba del fondo: la gota no se leia.
+  vec2 off = -n * 0.0085;
   vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
   float ndl = max(0.0, dot(normalize(vec3(n * 0.8, nz)), L));
-  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.16;
+  float spec = pow(ndl, 46.0) + pow(ndl, 7.0) * 0.04;
   return vec4(off, mask, spec);
 }
 
@@ -923,11 +945,26 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     borde del menisco siga existiendo.
   */
   float behind = dot(wet, vec3(0.2126, 0.7152, 0.0722));
-  col *= 1.0 + mask * 0.4;
+  /*
+    DOC 12, C1: LA GOTA ES CASI TRANSPARENTE.
+
+    Aca se aclaraba todo el interior de la gota un 40 %, mas un relleno de cielo y un
+    filo claro: sobre la fachada iluminada de la ventanilla eso daba rayitas blancas
+    opacas. Una gota no tiene relleno: lo que se ve adentro es el fondo, refractado y
+    dado vuelta (eso ya lo hace lens), y lo que la dibuja son tres cosas chicas: el
+    filo oscuro, el punto de brillo y la luz que junta abajo.
+  */
+  // C3: abajo de la gota, apenas mas claro: la luz que la gota concentra. La parte
+  // de abajo de la gota es la que tiene la normal hacia abajo, o sea desplazamiento
+  // hacia arriba en la textura (d.y > 0)
+  float bajo = smoothstep(0.2, 0.95, d.y / max(length(d.xy), 1e-5)) * step(1e-5, length(d.xy));
+  col += lens * mask * bajo * 0.32;
   // El piso sube de 0.035 a 0.055 y el peso del fondo de 1.5 a 2.3. En la
   // referencia cada gota tiene SU punto de luz, y eso pasa porque atras hay un
   // cartel encendido: donde el fondo da, la gota tiene que encenderse fuerte.
-  col += d.w * mask * (0.09 + behind * 2.3) * vec3(1.0, 0.97, 0.92);
+  // DOC 12, C2: con el azulejo nuevo las gotas gordas tienen el techo mas chato y el
+  // punto de brillo es mas chico; sube para que siga siendo el punto que las dibuja.
+  col += d.w * mask * (0.14 + behind * 3.6) * vec3(1.0, 0.97, 0.92);
   /*
     DOC 10, C2: "QUE CUBRAN LA TOTALIDAD DE CADA VIDRIO, SIN ZONAS LISAS".
 
@@ -940,7 +977,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     es ese naranja sucio— sumado solo adentro de la gota, mas un piso de especular y de
     filo un poco mas alto. Sobre un cartel encendido no cambia nada: ahi manda behind.
   */
-  col += mask * vec3(0.022, 0.0158, 0.0115) * (1.0 - smoothstep(0.02, 0.2, behind));
+  col += mask * vec3(0.022, 0.0158, 0.0115) * 0.3 * (1.0 - smoothstep(0.02, 0.2, behind));
 
   /*
     El menisco: solo el filo claro.
@@ -964,8 +1001,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     encienden. Queda un piso del 40 % para que la gota sobre negro siga existiendo,
     que era el motivo del filo.
   */
-  float filo = clamp(0.55 + behind * 7.0, 0.0, 1.0);
-  col += rim * 0.12 * filo * vec3(0.82, 0.9, 1.0);
+  /*
+    DOC 12, C2: EL FILO ES MAS OSCURO, NO MAS CLARO. En el contorno la superficie del
+    agua esta casi de canto y desvia la luz que la atraviesa hacia afuera del ojo: el
+    borde de una gota se ve como una linea fina mas oscura que lo que tiene atras. Es
+    lo que la separa del fondo cuando el fondo es claro, que es justo donde antes se
+    perdia. Un pixel de ancho, como el resto del borde.
+  */
+  // Medido contra 01-referencia-nitidez: a 0,55 las gotas chicas, que son casi todo
+  // filo, salian como puntitos negros. A 0,22 el filo separa la gota del fondo claro
+  // y sobre el fondo oscuro casi no se nota, que es lo que hace la referencia.
+  col *= 1.0 - rim * 0.34;
 
   // el agua tira a frío y come un poco de saturación
   col = mix(col, col * vec3(0.93, 0.97, 1.06), 0.3);
