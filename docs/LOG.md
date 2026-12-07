@@ -1,5 +1,91 @@
 # LOG de la sesión larga
 
+## Ronda 25 — doc 13 (correcciones, ronda 8)
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo).
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 45 de 45 pasos, cero fallos, cero errores de consola. Peor
+cuadro: 26,8 ms, ninguno por encima de 33.** Son dos pasos más que en la ronda 24: los de
+las pistas (ver C). Se corrió después de A, de C y del disco (D), siempre con UN disco.
+
+### A — VOLANTE (`capturas/13A-volante-antes-uniones-aro.jpg`, `13A-cuero-hasta-la-hendidura.jpg`, `13A-emblema.jpg`)
+
+- **Cuero tabaco oscuro** con poro fino, costura de puntadas cada 4 mm a 3,5 mm del borde
+  y un brillo de uso un poco más liso (rugosidad ×0,86, la costura 0,7). Es un shader sobre
+  el material del volante (`src/scene/Volante.tsx`), sin geometría nueva.
+- **El borde lo dicta la hendidura**, como pidió Santi. La primera versión cortaba por
+  radio y se pasaba de la hendidura de los rayos. Ahora cada rayo tiene la recta de su
+  hendidura, sacada de los bordes de las islas de UV del modelo, y el cuero arranca 0,6 mm
+  después de esa recta, hasta el aro.
+- **Aro completo: sí.** Comparadas las dos (`13A-volante-antes-uniones-aro.jpg`). Con cuero
+  solo en las uniones, el plástico del aro entre ellas hacía que el cuero se leyera como
+  parches. Con el aro entero se lee como un volante forrado, que es lo que tenían los autos
+  así. Con `?aro=0` queda solo en las uniones, para volver a comparar.
+- **Emblema de mthd_405** en el centro: el SVG de `public/brand/mthd_logo.svg` extruido
+  2,4 mm con bisel de 0,7 mm, 44 mm de ancho, hundido 1,8 mm en el pad. Metal satinado
+  (rugosidad 0,3) con el entorno de la cabina. Solo, reflejaba el fondo oscuro del auto y
+  salía casi negro, así que lleva un filo cálido de Fresnel que agarra la luz de la calle,
+  con techo de brillo para que no queme. El pad no se tocó.
+
+### B — LOGO DE LA UI (`capturas/13B-logo-antes-despues.png`)
+
+Sin recuadro ni fondo, 19 px (era 16, un 20 % más) y dibujado como SVG en línea con los
+trazos del archivo de marca, no como máscara sobre una imagen. Nota: el doc dice "el logo
+de la izquierda", pero el único logo de la UI está arriba a la derecha; es ese.
+
+### C — LAS PISTAS NO SALÍAN (`capturas/13C-pistas-incognito.mp4`, `13C-pista-apoyabrazos.jpg`, `13C-pista-tecla.jpg`)
+
+**La causa no era localStorage**, como se sospechaba: las pistas nunca se guardaron en el
+navegador. Eran dos cosas, y cualquiera de las dos alcanzaba para que no salieran nunca:
+
+1. **El precalentado abría el apoyabrazos.** Durante la carga, `Precalentar` abre la
+   consola y prende su luz para compilar esos materiales antes de que entres. La pista lo
+   tomaba como que ya lo habías abierto vos y se retiraba antes de que aparezca la escena.
+2. **En 16:9 la tapa queda apenas debajo del cuadro.** Con la cámara 10 cm más adelante
+   (ronda 24, A), el borde de la tapa cae en y = −1,06 a −1,09 en coordenadas de pantalla,
+   y la pista solo salía si estaba arriba de −0,97. En la ventana más ancha de las capturas
+   (1366×633) entraba; en una pantalla 16:9 normal, no.
+
+Además, el contador de inactividad arrancaba al cargar la página, no al aparecer la
+escena: la primera pista podía salir apenas entrabas.
+
+Lo que se hizo:
+- Lo aprendido (abrir el apoyabrazos, usar la tecla) vale solo en esta carga y se borra al
+  aparecer la escena. Solo cuenta lo que pasa después. `?pistas=reset` lo borra también,
+  por las dudas.
+- La inactividad cuenta desde que aparece la escena.
+- Si la tapa está apenas debajo del cuadro, la pista sale igual: el cartel se apoya en el
+  borde de abajo y dice "Open the armrest ↓".
+
+**Grabado en un contexto nuevo del navegador (como incógnito), sin tocar nada:** la escena
+aparece y a los 6,1 s sale "OPEN THE ARMREST ↓" (abajo a la derecha, sobre la consola) y
+la tapa late. Se abre la consola y en 1 s el LED de la tecla respira (0,12 a 0,54). Está en
+el video.
+
+**En la prueba automática**, el primer paso ahora es "pistas": sin tocar nada tiene que
+salir el cartel (sale a los 6,2 s) y con la consola abierta tiene que respirar la tecla
+(1,1 s). Va antes que todo porque cualquier clic simulado cuenta como gesto.
+
+### D — EL DISCO CON SU ESTAMPA ORIGINAL (`capturas/13D-disco-en-la-mano-antes-despues.jpg`)
+
+Pedido de Santi en el medio de la ronda: al agarrar el disco le aparecía un texto encima y
+cambiaba de color. Era así: el disco de la caja usaba el escaneo del sello, pero el disco
+suelto (en la mano, entrando a la ranura y asomando al expulsar) usaba el sello dibujado,
+con el título en letras y los colores de la paleta. Ahora los dos usan el escaneo, y el
+dibujado queda solo para un disco que no lo tenga. Es el mismo disco de punta a punta,
+como sale de la disquera.
+
+### PENDIENTE
+
+- `capturas/D3-acompanante-un-solo-color.png` está en la carpeta pero el doc 13 no lo
+  menciona. No se tocó nada del acompañante; si es para otra ronda, falta el pedido.
+- En los primeros segundos después de que aparece la escena todavía se suben texturas
+  (unas 45, el arte de los discos que termina de llegar) y un programa de shader. El peor
+  cuadro de ese tramo es 31 ms, sin cuadros por encima de 33, pero es el más alto de la
+  prueba.
+
 ## Ronda 24 — doc 12 (correcciones, ronda 7)
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
