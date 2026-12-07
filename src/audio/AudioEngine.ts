@@ -78,6 +78,8 @@ class Fondo {
     private ctx: AudioContext,
     nombre: string,
     salida: AudioNode,
+    /** cuando la primera toma empieza a sonar de verdad (ya bajo y ya hubo gesto) */
+    alSonar?: () => void,
   ) {
     const url = `/audio/${nombre}.${EXT}`
     // cada visita empieza en otro punto del loop, y cada capa en uno distinto
@@ -92,6 +94,7 @@ class Fondo {
       el.addEventListener('timeupdate', () => this.revisar())
       // por si los temporizadores se durmieron (pestaña de fondo): que no quede mudo
       el.addEventListener('ended', () => this.revisar(true))
+      if (i === 0 && alSonar) el.addEventListener('playing', alSonar, { once: true })
       this.els.push(el)
       this.gs.push(g)
     }
@@ -150,6 +153,11 @@ export class AudioEngine {
 
   private master!: GainNode
   private rainBus!: GainNode
+  /** el fundido de entrada de la lluvia: de 0 a 1 una sola vez, cuando empieza a sonar */
+  private entrada!: GainNode
+  private entro = false
+  /** hubo un gesto antes de que existiera el contexto (un clic durante la carga) */
+  private quiereDespertar = false
   /** cuánto suena la lluvia, aparte de la música (punto H3 del documento) */
   private rainNivel = 0.75
   /** cuanto la baja la musica: 1 sin musica, 1 - 0,45 v con el equipo sonando */
@@ -176,7 +184,9 @@ export class AudioEngine {
 
     this.rainBus = this.ctx.createGain()
     this.rainBus.gain.value = this.rainNivel
-    this.rainBus.connect(this.master)
+    this.entrada = this.ctx.createGain()
+    this.entrada.gain.value = 0
+    this.rainBus.connect(this.entrada).connect(this.master)
 
     this.musicBus = this.ctx.createGain()
     this.musicBus.gain.value = 0
@@ -187,6 +197,31 @@ export class AudioEngine {
     // entra de a poco, no de golpe
     // si ya estaba silenciado antes de que exista el contexto, no sube
     this.master.gain.linearRampToValueAtTime(this.silenciado ? 0 : 1, this.ctx.currentTime + 2.2)
+
+    /*
+      Si ya hubo un gesto —un clic o una tecla durante la carga—, el navegador deja
+      sonar sin esperar otro: la lluvia arranca apenas se entra. Antes ese gesto se
+      perdia, porque llegaba cuando el motor todavia no existia, y habia que volver a
+      tocar algo adentro del auto para oir la lluvia.
+    */
+    const activo = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive
+    if (this.quiereDespertar || activo) this.despertar()
+  }
+
+  /*
+    LA LLUVIA ENTRA CON UN FUNDIDO (pedido de Santi despues del doc 15: "apenas entro
+    no se escucha; estaria bueno un fade in"). Cuatro segundos desde que la primera
+    grabacion empieza a sonar de verdad, en una ganancia aparte: la barra de la lluvia
+    y la bajada con la musica siguen escribiendo la suya sin cortar el fundido.
+  */
+  private entrarLluvia() {
+    if (this.entro || !this.ctx) return
+    this.entro = true
+    const t = this.ctx.currentTime
+    const g = this.entrada.gain
+    g.cancelScheduledValues(t)
+    g.setValueAtTime(0, t)
+    g.linearRampToValueAtTime(1, t + 4)
   }
 
   /** silencio total, y se acuerda de que estaba silenciado */
@@ -224,7 +259,10 @@ export class AudioEngine {
    * sirve, y a esa altura ya está adentro de la escena. Se engancha una sola vez.
    */
   despertar() {
-    if (!this.ctx) return
+    if (!this.ctx) {
+      this.quiereDespertar = true
+      return
+    }
     // los fondos son elementos de audio: tambien esperan el gesto para sonar
     for (const f of this.fondos) f.play()
     if (this.ctx.state === 'suspended') void this.ctx.resume()
@@ -292,7 +330,7 @@ export class AudioEngine {
       const g = ctx.createGain()
       g.gain.value = nivel
       g.connect(this.rainBus)
-      this.fondos.push(new Fondo(ctx, nombre, g))
+      this.fondos.push(new Fondo(ctx, nombre, g, () => this.entrarLluvia()))
     }
     for (const [nombre] of PASADAS) void this.cargarPasada(nombre)
   }
@@ -666,3 +704,17 @@ export class AudioEngine {
 }
 
 export const audio = new AudioEngine()
+
+/**
+ * Bajar la lluvia MIENTRAS CARGA, para que este cuando se entra.
+ *
+ * Las tres grabaciones pesan casi 5 MB y se pedian recien al entrar a la escena: en
+ * una visita nueva eran varios segundos de silencio adentro del auto. Ahora se piden
+ * desde la pantalla de carga, con prioridad baja para no demorar lo que la escena
+ * necesita, y los elementos de audio las leen despues de la cache del navegador.
+ */
+export function precargarLluvia() {
+  for (const nombre of ['techo', 'vidrio', 'calle']) {
+    void fetch(`/audio/${nombre}.${EXT}`, { priority: 'low' } as RequestInit).catch(() => {})
+  }
+}

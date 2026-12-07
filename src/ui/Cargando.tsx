@@ -1,5 +1,6 @@
 import { useProgress } from '@react-three/drei'
 import { useEffect, useRef, useState } from 'react'
+import { precargarLluvia } from '../audio/AudioEngine'
 import { abortarPrecalentado } from '../scene/Precalentar'
 import { useStore } from '../state/store'
 import { contarDesdeAhora } from './pistas'
@@ -258,6 +259,9 @@ export function Cargando() {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
   )
+
+  // la lluvia se baja mientras tanto, asi suena apenas se entra (ver AudioEngine)
+  useEffect(() => precargarLluvia(), [])
 
   // la animación que corre sola, una vez
   useEffect(() => {
