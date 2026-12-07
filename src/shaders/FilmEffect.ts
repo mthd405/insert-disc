@@ -120,7 +120,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   */
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float sombra = 1.0 - smoothstep(0.0, 0.16, lum);
-  col += vec3(-0.0035, 0.0005, 0.0065) * sombra;
+  /*
+    Doc 11, punto 6: "sombras LEVEMENTE frias". Medido sobre la captura, las sombras
+    salian en (11, 10, 20) de media: el azul al doble que el rojo, mas que leve. El
+    cuadro de Jav ni siquiera las tiene frias (19, 8, 7). Se baja el tinte a dos
+    tercios: siguen tirando al azul contra el sodio, sin pintar la cabina.
+  */
+  col += vec3(-0.0024, 0.0004, 0.0043) * sombra;
 
   /*
     EL CONTRASTE VA PRIMERO, Y ESE ORDEN NO ES UN DETALLE: ERA EL BUG.
@@ -201,7 +207,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     4,4,6 — azulado, con el grano encima, y lo bastante arriba de cero como para que
     la puerta del conductor y el techo dejen de ser un agujero sin dibujo.
   */
-  vec3 piso = vec3(0.0011, 0.0013, 0.0019) * uLift;
+  // doc 11, 6: "negros levantados apenas". Un 40 % mas: el negro pasa de 4,4,6 a 5,6,7
+  vec3 piso = vec3(0.0016, 0.0018, 0.0024) * uLift;
   col = piso + col * (1.0 - piso);
 
   // los rojos se abren, el resto queda
