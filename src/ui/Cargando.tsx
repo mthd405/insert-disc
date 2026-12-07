@@ -57,23 +57,30 @@ import { PERILLA_LOGO } from './radioPerilla'
  */
 
 /*
-  La curva del llenado, en dos tramos. El primero, de entrada y salida suaves, llega al
-  80 % en 12 s: es lo que tarda la carga medida con el caché tibio (11 a 14 s). El
-  segundo se arrastra hasta el 97 % en los 28 s siguientes, para la carga en frío (22 s
-  medidos) o una máquina lenta: nunca se queda quieto. Las pendientes empalman en el
-  80 % (0,016 y 0,018 por segundo), así que no hay un frenazo en la unión.
+  LA CURVA DEL LLENADO: UN SOLO DESLIZAMIENTO, SUAVE DE PUNTA A PUNTA (pedido de Santi
+  despues del doc 15: "que sea una animacion ease in, ease out todo el tiempo").
+
+  La anterior iba en dos tramos: al 80 % en 12 s y despues arrastrandose hasta el 97 %
+  en 28 s mas. Grabada en insert-disc.app (visita nueva, 29 s de carga) se veia lo que
+  Santi llamo "a tironcitos": los primeros doce segundos a 12 px por segundo y despues
+  a 1 o 2, o sea el borde avanzando de a UN pixel con pausas, y al final un salto de
+  30 px en 0,45 s.
+
+  Ahora el grueso es una sola curva de entrada y salida suaves, del 1,5 % al 95 % en
+  24 s: arranca despacio, va parejo y se asienta. Si la carga tarda mas, sigue
+  avanzando muy de a poco hasta el 98,5 % en los 32 s siguientes (nunca se queda
+  quieto). Y el final ya no es un salto: ver FIN.
 */
-const DURACION = 40000
-const UNION = 0.3
-const NIVEL_UNION = 0.8
-const TRAMO_1 = [0.4, 0, 0.6, 0.9] as const
-const TRAMO_2 = [0.2, 0.6, 0.35, 1] as const
+const DURACION = 56000
+const UNION = 24000 / DURACION
+const NIVEL_UNION = 0.95
+const TRAMO_1 = [0.42, 0, 0.32, 1] as const
 /*
   Arranca en 0.015 y no en 0: el primer cuadro tiene que mostrar que la cosa empezó.
   Termina en 0.97 y no en 1: llegar al borde es decir "listo", y no está listo.
 */
 const DESDE = 0.015
-const HASTA = 0.97
+const HASTA = 0.985
 
 /** La cubic-bezier de CSS, resuelta a mano, en los dos sentidos. */
 function bezier(x1: number, y1: number, x2: number, y2: number) {
@@ -108,7 +115,6 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
 }
 
 const B1 = bezier(...TRAMO_1)
-const B2 = bezier(...TRAMO_2)
 const cb = (c: readonly number[]) => `cubic-bezier(${c.join(',')})`
 
 /** De "en qué milisegundo va" a "cuánto está prendido": para empalmar el final. */
@@ -116,7 +122,7 @@ function nivelEn(ms: number) {
   const x = Math.min(1, Math.max(0, ms / DURACION))
   return x < UNION
     ? DESDE + (NIVEL_UNION - DESDE) * B1.y(x / UNION)
-    : NIVEL_UNION + (HASTA - NIVEL_UNION) * B2.y((x - UNION) / (1 - UNION))
+    : NIVEL_UNION + (HASTA - NIVEL_UNION) * ((x - UNION) / (1 - UNION))
 }
 
 // la ventana entra desde la izquierda y el contenido se corre al revés: ver arriba
@@ -261,7 +267,7 @@ export function Cargando() {
     const op: KeyframeAnimationOptions = { duration: DURACION, fill: 'forwards' }
     const curva = (en: (p: number) => string): Keyframe[] => [
       { transform: en(DESDE), easing: cb(TRAMO_1) },
-      { transform: en(NIVEL_UNION), offset: UNION, easing: cb(TRAMO_2) },
+      { transform: en(NIVEL_UNION), offset: UNION, easing: 'linear' },
       { transform: en(HASTA) },
     ]
     anims.current = [v.animate(curva(ventanaEn), op), c.animate(curva(contenidoEn), op)]
@@ -285,11 +291,19 @@ export function Cargando() {
     const desde = a && typeof a.currentTime === 'number' ? nivelEn(a.currentTime) : HASTA
     anims.current.forEach((x) => x.cancel())
     const timers: number[] = []
+    const llenar = quieto ? 0 : Math.round(Math.min(1200, 700 + 1000 * (1 - desde)))
+    // el cierre arranca cuando el display termino de prenderse
+    const corrido = Math.max(0, llenar - 450)
     if (quieto) {
       v.style.transform = ventanaEn(1)
       c.style.transform = contenidoEn(1)
     } else {
-      const op: KeyframeAnimationOptions = { duration: 450, easing: 'cubic-bezier(0.3, 0, 0.1, 1)', fill: 'forwards' }
+      /*
+        FIN: lo que falta se completa en un deslizamiento suave, mas largo cuanto mas
+        falta (de 0,7 s si ya estaba casi lleno a 1,2 s si estaba por la mitad), y no
+        en 0,45 s fijos: eso era el salto del final.
+      */
+      const op: KeyframeAnimationOptions = { duration: llenar, easing: 'cubic-bezier(0.35, 0.1, 0.25, 1)', fill: 'forwards' }
       anims.current = [
         v.animate([{ transform: ventanaEn(desde) }, { transform: ventanaEn(1) }], op),
         c.animate([{ transform: contenidoEn(desde) }, { transform: contenidoEn(1) }], op),
@@ -301,7 +315,8 @@ export function Cargando() {
       parpadeo o algo pase, y ahí entrás a la escena"). Todo es opacidad o transform:
       compositor.
 
-        0,0 s  el display termina de prenderse
+        0,0 s  el display termina de prenderse (en 0,7 a 1,2 s; lo que pase de 0,45 s
+               corre todo lo demas)
         0,5 s  NO DISC titila dos veces, como una radio a la que no le pusiste disco
         1,6 s  el display entero hace el parpadeo de un equipo que se prende
         2,0 s  la radio y el negro funden a la escena (1,1 s), sin moverse: Santi
@@ -317,16 +332,16 @@ export function Cargando() {
             [paso(1, 0), paso(0, 0.25), paso(1, 0.5), paso(0, 0.75), paso(1)],
             { duration: 1000 },
           )
-        }, 500),
+        }, 500 + corrido),
         window.setTimeout(() => {
           // se corta, vuelve a medias, se prende del todo
           v.animate([paso(1, 0), paso(0.08, 0.25), paso(0.7, 0.55), paso(0.35, 0.7), paso(1)], {
             duration: 260,
           })
-        }, 1600),
+        }, 1600 + corrido),
       )
     }
-    timers.push(window.setTimeout(() => setFase('fundido'), quieto ? 600 : 2000))
+    timers.push(window.setTimeout(() => setFase('fundido'), quieto ? 600 : 2000 + corrido))
     return () => {
       timers.forEach(clearTimeout)
       anims.current.forEach((x) => x.cancel())
