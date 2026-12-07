@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { buildingFacade, neonSign } from '../shaders/textures'
 import { luzDe, type Luz } from './semaforo'
+import { FILA, FILA_ALTO, FILA_BRAZO, FILA_POSTE_X, NIEBLA, PARED, type FarolDePared as FarolDeParedT } from './faroles'
 
 /**
  * La ciudad del otro lado del vidrio.
@@ -114,8 +115,9 @@ function NightSky() {
 
 function Asphalt() {
   return (
+    // 200 m y no 120: la calle sigue pasando la avenida, hasta la fila de faroles (doc 11)
     <mesh position={[-2.4, -0.01, -10]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[90, 120]} />
+      <planeGeometry args={[90, 200]} />
       {/*
         El asfalto mojado es lo que dice "está lloviendo" sin mostrar una sola gota:
         los faroles y los faros se estiran hacia abajo en un reguero.
@@ -185,12 +187,12 @@ function Sidewalk() {
     <group>
       {/* vereda derecha, la del auto. Mojada pero no espejo: la baldosa absorbe */}
       <mesh position={[3.4, 0.07, -10]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[4.6, 120]} />
+        <planeGeometry args={[4.6, 200]} />
         <meshStandardMaterial color="#070809" roughness={0.42} metalness={0.3} />
       </mesh>
       {/* cordón, con la pintura amarilla gastada del lado de la calle */}
       <mesh position={[1.12, 0.035, -10]}>
-        <boxGeometry args={[0.2, 0.14, 120]} />
+        <boxGeometry args={[0.2, 0.14, 200]} />
         <meshStandardMaterial color="#0e0f12" roughness={0.72} />
       </mesh>
       <mesh position={[1.018, 0.04, -10]} rotation={[0, Math.PI / 2, 0]}>
@@ -199,11 +201,11 @@ function Sidewalk() {
       </mesh>
       {/* vereda de enfrente */}
       <mesh position={[-9.5, 0.07, -10]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[5, 120]} />
+        <planeGeometry args={[5, 200]} />
         <meshStandardMaterial color="#070809" roughness={0.42} metalness={0.3} />
       </mesh>
       <mesh position={[-7.1, 0.035, -10]}>
-        <boxGeometry args={[0.2, 0.14, 120]} />
+        <boxGeometry args={[0.2, 0.14, 200]} />
         <meshStandardMaterial color="#0e0f12" roughness={0.72} />
       </mesh>
       {/* línea divisoria de carriles, despintada */}
@@ -314,6 +316,183 @@ function Streetlight({ z, lit = false, brazo = 1.42 }: { z: number; lit?: boolea
           decay={2}
         />
       )}
+    </group>
+  )
+}
+
+/*
+  ===========================================================================
+  DOC 11, PUNTO 1: UN FAROL QUE SE LEE COMO FAROL
+  ===========================================================================
+
+  Los de la fila de la calle que sigue (ver scene/faroles.ts). Lo que hace que un
+  farol se lea como farol a cincuenta metros y desenfocado no es la lampara —es un
+  punto— sino tres cosas alrededor:
+
+    - la cabeza con forma: una carcasa oscura y, ABAJO, la lente encendida. La luz
+      sale para abajo, no para todos lados como una bola;
+    - el charco de luz que deja en el piso, que es lo que dice que alumbra la calle;
+    - y la fila entera, igual cada doce metros, achicandose hacia el punto de fuga.
+
+  El charco es un disco aditivo sobre el asfalto con caida suave, no una luz de
+  verdad: seis pointLight mas obligan a recompilar todos los materiales iluminados y
+  cada una cuesta en cada pixel de la ciudad. El disco cuesta su area.
+*/
+/*
+  La niebla, a mano: un material aditivo con la niebla de three se suma con el color
+  de la niebla encima, o sea que pinta un rectangulo marron en el aire. Aca se apaga
+  con la misma curva que todo lo demas y no agrega nada.
+*/
+const charcoVert = /* glsl */ `
+uniform float uNiebla;
+varying vec2 vUv;
+varying float vNiebla;
+void main(){
+  vUv = uv * 2.0 - 1.0;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float d = uNiebla * length(mv.xyz);
+  vNiebla = exp(-d * d);
+  gl_Position = projectionMatrix * mv;
+}
+`
+const charcoFrag = /* glsl */ `
+uniform vec3 uColor;
+varying vec2 vUv;
+varying float vNiebla;
+void main(){
+  float r2 = dot(vUv, vUv);
+  // gaussiana recortada: centro fuerte, borde que se pierde sin linea
+  float a = exp(-r2 * 3.2) * (1.0 - smoothstep(0.75, 1.0, r2));
+  gl_FragColor = vec4(uColor * a * vNiebla, 1.0);
+}
+`
+/*
+  La luz de un farol de pared sobre su propia pared: el abanico. Arriba de la lampara
+  un resplandor corto; abajo un cono que se abre y se apaga hacia el piso. Es la forma
+  que dice "aca hay una lampara colgada de la pared" aunque la lampara misma sea un
+  disco desenfocado. Las medidas van en metros: uSize es el plano, uLampY la altura de
+  la lampara medida desde el centro del plano.
+*/
+const abanicoFrag = /* glsl */ `
+uniform vec3 uColor;
+uniform vec2 uSize;
+uniform float uLampY;
+varying vec2 vUv;
+varying float vNiebla;
+void main(){
+  vec2 q = vUv * 0.5 * uSize - vec2(0.0, uLampY);
+  float dy = max(-q.y, 0.0);
+  float ancho = 0.3 + dy * 0.7;
+  float vertical = q.y < 0.0 ? exp(-dy * 0.5) : exp(-q.y * q.y * 5.0);
+  float a = exp(-q.x * q.x / (ancho * ancho)) * vertical + 0.6 * exp(-dot(q, q) * 4.0);
+  float borde = (1.0 - smoothstep(0.75, 1.0, abs(vUv.x))) * (1.0 - smoothstep(0.85, 1.0, abs(vUv.y)));
+  gl_FragColor = vec4(uColor * a * borde * vNiebla, 1.0);
+}
+`
+
+function materialAditivo(frag: string, uniforms: Record<string, THREE.IUniform>) {
+  return new THREE.ShaderMaterial({
+    vertexShader: charcoVert,
+    fragmentShader: frag,
+    uniforms: { uNiebla: { value: NIEBLA }, ...uniforms },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  })
+}
+const color3 = (c: readonly number[], k: number) => new THREE.Color(c[0] * k, c[1] * k, c[2] * k)
+
+function FarolLejano({ z }: { z: number }) {
+  const charco = useMemo(() => materialAditivo(charcoFrag, { uColor: { value: color3([1.5, 0.62, 0.15], NOCHE.luces) } }), [])
+  const largo = FILA_BRAZO + 0.1
+  return (
+    <group position={[FILA_POSTE_X, 0, z]}>
+      <mesh position={[0, FILA_ALTO / 2 + 0.15, 0]}>
+        <cylinderGeometry args={[0.06, 0.09, FILA_ALTO + 0.3, 8]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* el brazo, apenas subiendo hacia la calle, como los de las avenidas */}
+      <mesh position={[largo / 2, FILA_ALTO + 0.22, 0]} rotation={[0, 0, Math.PI / 2 - 0.08]}>
+        <cylinderGeometry args={[0.045, 0.045, largo, 6]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* la cabeza: carcasa oscura alargada... */}
+      <mesh position={[FILA_BRAZO, FILA_ALTO + 0.08, 0]}>
+        <boxGeometry args={[0.78, 0.16, 0.34]} />
+        <meshStandardMaterial color="#121214" roughness={0.6} metalness={0.3} />
+      </mesh>
+      {/*
+        ...y la lente encendida colgando abajo: un casco de vidrio y no un plano. Desde
+        el auto se la mira casi de canto, y un plano de canto mide medio pixel.
+      */}
+      <mesh position={[FILA_BRAZO, FILA_ALTO, 0]} scale={[0.34, 0.11, 0.15]} rotation={[Math.PI, 0, 0]}>
+        <sphereGeometry args={[1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        {/*
+          Sin niebla y fuerte. A 60 m la niebla exponencial se comia dos tercios de la
+          lente, y el desenfoque reparte una fuente de dos pixeles en un disco de
+          veinte: lo que quedaba era una raya naranja apenas mas clara que el fondo.
+          La fuente misma no se apaga con la distancia; lo que la niebla le agrega es
+          el halo, y eso lo pone el pase de aire.
+        */}
+        <meshBasicMaterial color={esc([26, 11.5, 3.0], NOCHE.fuentes)} side={THREE.DoubleSide} fog={false} />
+      </mesh>
+      {/* el charco de luz en el asfalto, un poco hacia la calle */}
+      <mesh position={[FILA_BRAZO + 0.3, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={charco}>
+        <planeGeometry args={[9, 9]} />
+      </mesh>
+    </group>
+  )
+}
+
+/*
+  Un farol de pared (ver PARED en scene/faroles.ts): brazo corto, sombrerete oscuro y
+  el vidrio encendido abajo; su abanico en la fachada y su charco en la vereda. Va
+  mirando a la calle, o sea hacia +x, colgado de la fachada de enfrente.
+*/
+function FarolDePared({ en: [x, y, z], giro, piso }: FarolDeParedT) {
+  const ALTO = 5
+  const abanico = useMemo(
+    () =>
+      materialAditivo(abanicoFrag, {
+        uColor: { value: color3([0.95, 0.4, 0.1], NOCHE.luces) },
+        uSize: { value: new THREE.Vector2(5, ALTO) },
+        // el plano va del piso a ALTO, la lampara a y - 0.1
+        uLampY: { value: y - 0.1 - ALTO / 2 },
+      }),
+    [y],
+  )
+  const charco = useMemo(() => materialAditivo(charcoFrag, { uColor: { value: color3([1.1, 0.46, 0.11], NOCHE.luces) } }), [])
+  return (
+    <group position={[x, 0, z]} rotation={[0, giro, 0]}>
+      {/* el brazo, saliendo de la pared, y la placa donde se atornilla */}
+      <mesh position={[0.3, y + 0.12, 0]}>
+        <boxGeometry args={[0.6, 0.04, 0.04]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      <mesh position={[0.03, y + 0.1, 0]}>
+        <boxGeometry args={[0.05, 0.26, 0.16]} />
+        <meshStandardMaterial color="#0a0a0c" roughness={0.9} />
+      </mesh>
+      {/* el sombrerete */}
+      <mesh position={[0.55, y + 0.06, 0]}>
+        <coneGeometry args={[0.2, 0.14, 4]} />
+        <meshStandardMaterial color="#111113" roughness={0.6} metalness={0.3} />
+      </mesh>
+      {/* el vidrio encendido, sin niebla por lo mismo que la lente de la fila */}
+      <mesh position={[0.55, y - 0.1, 0]}>
+        <cylinderGeometry args={[0.1, 0.075, 0.26, 10]} />
+        <meshBasicMaterial color={esc([22, 9.8, 2.5], NOCHE.fuentes)} fog={false} />
+      </mesh>
+      {/* el abanico sobre la fachada, apenas despegado */}
+      <mesh position={[0.02, ALTO / 2, 0]} rotation={[0, Math.PI / 2, 0]} material={abanico}>
+        <planeGeometry args={[5, ALTO]} />
+      </mesh>
+      {/* el charco en el piso de abajo */}
+      <mesh position={[1.2, piso, 0]} rotation={[-Math.PI / 2, 0, 0]} material={charco}>
+        <planeGeometry args={[4.5, 4.5]} />
+      </mesh>
     </group>
   )
 }
@@ -672,6 +851,14 @@ export function City() {
         // el fondo, pasando la avenida
         { position: [4, 16, -62] as [number, number, number], size: [16, 32, 10] as [number, number, number], seed: 83, rotY: Math.PI / 2 },
         { position: [-18, 13, -60] as [number, number, number], size: [14, 26, 10] as [number, number, number], seed: 97, rotY: Math.PI / 2 },
+        /*
+          La calle que sigue (doc 11): paredes a los dos lados de la fila de faroles,
+          para que la hilera corra entre fachadas y no sobre el vacio. Casi negras y
+          con pocas ventanas, como todo lo lejano.
+        */
+        { position: [-15, 9, -86] as [number, number, number], size: [7, 18, 26] as [number, number, number], seed: 101, rotY: Math.PI },
+        { position: [7.5, 10, -88] as [number, number, number], size: [6, 20, 30] as [number, number, number], seed: 103 },
+        { position: [-15, 11, -112] as [number, number, number], size: [7, 22, 24] as [number, number, number], seed: 107, rotY: Math.PI },
       ],
     [],
   )
@@ -723,6 +910,13 @@ export function City() {
       {/* en la esquina y no adentro de la avenida, que empieza en -21 */}
       <Streetlight z={-19.4} lit />
       <Streetlight z={-37} />
+      {/* la fila de la calle que sigue: ver scene/faroles.ts */}
+      {FILA.map((z) => (
+        <FarolLejano key={z} z={z} />
+      ))}
+      {PARED.map((p) => (
+        <FarolDePared key={p.en.join()} {...p} />
+      ))}
       <Streetlight z={5} />
       <Streetlight z={19} />
 

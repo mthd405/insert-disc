@@ -5,6 +5,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { ponerEntornoCabina } from '../shaders/pbr'
 import { CENTRO_CABINA, panelesCabina } from './entornoCabina'
 import { useStore } from '../state/store'
+import { NIEBLA } from './faroles'
 
 /*
   Las luces de area necesitan dos tablas precomputadas (las LTC) que no vienen
@@ -392,7 +393,7 @@ export function Lighting() {
         neutro: así los edificios lejanos se funden con las nubes en vez de recortarse
         contra ellas.
       */}
-      <fogExp2 attach="fog" args={['#15110e', 0.017]} />
+      <fogExp2 attach="fog" args={['#15110e', NIEBLA]} />
 
       {/*
         El cielo nublado de una ciudad de noche nunca es negro: es naranja sucio.
