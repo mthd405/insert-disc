@@ -1,5 +1,80 @@
 # LOG de la sesión larga
 
+## Ronda 26 — doc 14 (pantalla de carga y radio)
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo).
+
+**B se descartó por pedido de Santi:** la radio 3D del tablero queda como estaba. Se hizo
+solo A, más tres pedidos que llegaron en el medio (ver abajo).
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 45 de 45, cero fallos, cero errores de consola, peor cuadro
+23,7 ms.** Ahora espera a que la radio de la carga se vaya antes de empezar: al irse
+reinicia la cuenta de inactividad de las pistas.
+
+### A — LA CARGA ES LA RADIO DE NO DISC (`capturas/14A-carga.mp4`, `14A-carga-secuencia.jpg`, `14A-radio-de-cerca.png`)
+
+- **La radio de `radio_ref.svg` dibujada como vector en línea**, con sus medidas y colores
+  tal cual: frente #171717 con borde #262626, ranura arriba, los cinco botones, expulsar y
+  la perilla con el sol de mthd_405 (el trazo sale del mismo archivo). Fondo negro liso.
+- **Tamaño: un quinto del ancho de la pantalla** (19 vw, entre 230 y 420 px), como lo marcó
+  Santi en su captura. La primera versión ocupaba el 72 %.
+- **El display es la barra.** Arranca apagado (#101813, verde casi negro) con las celdas
+  de la matriz apenas visibles, y se prende de izquierda a derecha en el verde #8DB9A3.
+  Se prende con dos transformaciones opuestas: la ventana entra y su contenido se corre al
+  revés. Así el texto queda quieto y avanza el borde. Todo en el compositor.
+- **Letras en matriz de puntos de 5 × 7**, en un verde más oscuro que el fondo, con la
+  sombra que tira cada punto sobre el fondo del LCD. NO DISC alterna con READING (1,9 s y
+  1,3 s). Cada leyenda es un `<svg>` aparte con su opacidad, así también va en el
+  compositor: la grabación midió el cambio cada 3,2 s parejo durante toda la carga.
+- **Sin porcentaje**, aunque el doc lo permitía. Se probó y mentía: es texto que escribe
+  React, en el hilo que la carga tiene ocupado, y la grabación lo mostró diciendo "2%" con
+  el display a tres cuartos.
+- **El cierre** (lo pidió Santi: "que haga algún parpadeo o algo pase, y ahí entrás"): el
+  display termina de prenderse, NO DISC titila dos veces como una radio sin disco, el
+  display hace el parpadeo de un equipo que se prende y todo funde a la escena (1,1 s).
+  Se probó que la radio se viniera encima mientras fundía; Santi pidió solo el fundido.
+- **La cámara que sale de la radio del tablero (opcional) no se hizo.** Con B descartado,
+  la radio del tablero no es la de la carga, y salir de ella sería un corte de diseño.
+
+**Que no se congele.** Se grabó la carga en frío varias veces y se midió el borde de lo
+prendido, con fracción de píxel, cuadro por cuadro:
+- Primera versión: el progreso real cambiaba la velocidad de la animación
+  (`updatePlaybackRate`). Hubo dos saltos para atrás, de 4 y 2 px. Con el hilo principal
+  trabado, el reloj que ve JavaScript va detrás del que ve el compositor, y cambiar la
+  velocidad los resincroniza para atrás.
+- Ahora nadie toca la animación durante la carga. Es una curva fija en dos tramos:
+  - entrada y salida suaves hasta el 80 % en 12 s, que es lo que tarda con el caché tibio;
+  - un arrastre hasta el 97 % en los 28 s siguientes, para la carga en frío (22 s medidos).
+
+  Las pendientes empalman en la unión, y al terminar se completa desde donde esté.
+- Resultado: el borde solo avanza. El único "retroceso" que quedó en la medición eran
+  dos cuadros de la grabación con la misma hora, ordenados al revés. Hubo 7 huecos de más
+  de 250 ms entre cuadros entregados, todos mientras se compilan shaders. Ahí se traba
+  también el proceso de la placa, que es el que dibuja el compositor; no lo arregla
+  ninguna animación. La posición después de cada hueco es la que corresponde al tiempo:
+  no hay salto.
+
+### PEDIDOS EN EL MEDIO
+
+- **El disco entra con la estampa para arriba** (`6e3b8b1`). Cuando la ranura atrapaba
+  el disco de la mano, lo acostaba con la estampa para abajo (+90°), y el disco de la
+  ranura aparece con la estampa para arriba (−90°). Así que entraba dado vuelta y además
+  se daba vuelta en el cambio. Verificado en la grabación de la prueba: se acuesta con el
+  prisma de Pink Floyd para arriba y entra así.
+- **"by @s4nt1_405"** arriba a la derecha, al lado del logo de mthd, con el usuario en
+  negrita. Lleva a https://x.com/s4nt1_405 en otra pestaña.
+- **El logo de mthd todavía no es un link**: falta la dirección de la página de mthd.
+  Está en `MTHD_URL` en `src/ui/Hud.tsx`; con la dirección ahí, el logo pasa a ser link
+  solo.
+
+### PENDIENTE
+
+- La dirección de la página de mthd para el logo.
+- `docs/15-sugerencias.md` apareció en la carpeta durante la ronda; no se tocó.
+- `capturas/D3-acompanante-un-solo-color.png` sigue sin pedido (ver ronda 25).
+
 ## Ronda 25 — doc 13 (correcciones, ronda 8)
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo).
