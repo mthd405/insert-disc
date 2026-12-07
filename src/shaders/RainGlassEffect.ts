@@ -452,7 +452,27 @@ vec4 leerAzulejo(vec2 q, float umbral){
     espesor: un rango fijo es ancho en pixeles cuando la gota es chica en pantalla, y
     ahi otra vez el menisco tapa la gota. Con fwidth el borde mide un pixel siempre.
   */
-  float fw = max(fwidth(esp), 0.002);
+  /*
+    DOC 10, A2: LOS CUADRADITOS HUECOS DEL LADO DEL ACOMPAÑANTE.
+
+    En la ventanilla derecha el vidrio queda lejos y de canto: un pixel cubre un
+    milimetro o mas de vidrio y la gota tipica mide dos. Ahi la textura se lee por un
+    mipmap donde cada gota es una mancha de dos por dos texeles, y fwidth del espesor
+    sobre esa mancha da un salto del tamaño de la mancha entera: el filo de "un pixel"
+    pasaba a ocupar toda la gota, la mascara nunca llegaba a uno y lo unico que quedaba
+    era el menisco, un anillo de un pixel con la forma del bilineal. Cuadrado y hueco.
+    Sembrado parejo sobre todo el vidrio, se leia como ruido de sensor.
+
+    Se mide cuanto vidrio cubre un pixel (mmPx). Cuando es mucho, las gotas que no dan
+    tres pixeles dejan de dibujarse como gotas —el umbral sube y solo pasan las gordas,
+    que si tienen interior— y lo que se va queda en la pelicula de agua, que es lo que
+    una gota de un milimetro es vista de canto a metro y medio. Y el filo deja de salir
+    de fwidth: se fija en un rango de espesor, asi la gota que queda es un punto lleno.
+  */
+  float mmPx = max(length(dFdx(q)), length(dFdy(q))) * 1000.0;
+  float lejos = smoothstep(0.3, 0.7, mmPx);
+  umbral = mix(umbral, max(umbral, 0.14), lejos);
+  float fw = mix(max(fwidth(esp), 0.002), 0.06, lejos);
   float mask = smoothstep(umbral - fw, umbral + fw, esp);
   float nz = sqrt(max(0.0, 1.0 - dot(n, n)));
   /*

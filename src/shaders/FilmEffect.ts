@@ -246,9 +246,15 @@ export class FilmEffect extends Effect {
   setSize(w: number, h: number) {
     const a = this.uniforms.get('uAspect')!.value as THREE.Vector2
     a.set(Math.max(1, w / h), 1)
-    // el grano se ata a la resolucion real: si no, cambia de tamano con la ventana
+    /*
+      El grano se ata a la resolucion real: si no, cambia de tamano con la ventana. Y va
+      a UN PIXEL (doc 10, A2): estaba en 0,8, o sea granos de un pixel y cuarto, que el
+      muestreo partia en bloques de dos y se leian como ruido de sensor sobre las
+      superficies lisas. La emulsion es mas fina que el pixel; lo mas fino que se
+      puede dibujar es uno.
+    */
     const gs = this.uniforms.get('uGrainScale')!.value as THREE.Vector2
-    gs.set(w * 0.8, h * 0.8)
+    gs.set(w, h)
   }
 
   set halation(v: number) {
