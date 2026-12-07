@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { clonarPBR, materialPBR, usePBR } from '../shaders/pbr'
-import { cueroDelVolante } from './Volante'
+import { cueroDelVolante, Emblema } from './Volante'
 
 /**
  * El interior del auto, ya no es proxy.
@@ -557,7 +557,7 @@ export function Interior() {
           material={resaltar ? (p.name === resaltar ? DEBUG_ON : DEBUG_OFF) : p.material}
         />
       ))}
-      {/*EMB*/}
+      <Emblema />
     </group>
   )
 }
