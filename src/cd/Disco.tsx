@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useMemo } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { antiAliasEspecular, toparBrillo } from '../shaders/pbr'
 import type { Album } from '../data/albums'
@@ -48,6 +48,12 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
     uv.needsUpdate = true
     return g
   }, [])
+  /*
+    DOC 12, H: el anillo se arma a mano, asi que React no lo libera al desmontar: cada
+    disco que entraba y salia de la escena dejaba su geometria en la placa (11 por
+    corrida de la prueba del flujo). Se libera aca.
+  */
+  useEffect(() => () => geo.dispose(), [geo])
 
   const label = useMemo(
     () => discLabel(album.title, album.palette, !!album.burned),

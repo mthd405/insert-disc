@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { antiAliasEspecular, toparBrillo, usePBR } from '../shaders/pbr'
 import type { Album } from '../data/albums'
@@ -45,7 +45,7 @@ const PIT = -0.0028
 
 /** Anillo con las UV pasadas de polares a planares, para pegarle una etiqueta redonda. */
 function useDiscGeometry() {
-  return useMemo(() => {
+  const geo = useMemo(() => {
     const g = new THREE.RingGeometry(HOLE_R, DISC_R, 160, 1)
     const pos = g.attributes.position
     const uv = g.attributes.uv
@@ -55,6 +55,10 @@ function useDiscGeometry() {
     uv.needsUpdate = true
     return g
   }, [])
+  // DOC 12, H: armado a mano, React no lo libera; sin esto cada caja que se
+  // desmontaba dejaba su anillo en la placa
+  useEffect(() => () => geo.dispose(), [geo])
+  return geo
 }
 
 /**
