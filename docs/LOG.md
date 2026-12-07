@@ -30,13 +30,13 @@ cero fallos, cero errores de consola, peor cuadro 24 ms.
 - **El proyecto se llama INSERT DISC**: la pestaña y los créditos. La pantalla de carga
   sigue diciendo NO DISC, que parpadea y entra.
 
-### PENDIENTE
+### SUGERENCIAS, DE PUNTA A PUNTA
 
-- **`SUPABASE_SECRET_KEY` sigue sin estar en Vercel** (solo está `SUPABASE_URL`). Sin ella
-  SEND contesta "closed for now". Va en Settings → Environment Variables del proyecto
-  insert-disc, y después hace falta volver a subir.
-- Con la clave puesta: una sugerencia de prueba en insert-disc.app, verla en el ranking y
-  borrarla antes de anunciar.
+Santi cargó `SUPABASE_SECRET_KEY` en Vercel y se volvió a subir. En insert-disc.app una
+sugerencia de prueba (Kid A y OK Computer, usuario `prueba_claude`) contestó `ok` y salió
+en la vista `ranking` con título, artista, año y tapa; después se borró y el ranking quedó
+en cero. Un rato antes MusicBrainz contestaba 503 a todo (también desde esta máquina):
+mientras dura, el buscador dice que no contesta y SEND no guarda nada.
 
 ---
 
