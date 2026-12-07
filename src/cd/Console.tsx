@@ -398,6 +398,8 @@ function Slot({
   const setHover = useStore((s) => s.setHover)
   const abierta = useStore((s) => s.consoleOpen)
   const enRanura = useStore((s) => s.enRanura)
+  // su disco vuela de vuelta desde la radio: la caja lo muestra cuando llega
+  const volviendo = useStore((s) => s.volviendo === album.id)
 
   /*
     ===========================================================================
@@ -527,7 +529,7 @@ ${album.artist} — ${album.title}`)
         el acrilico es transparente y al inclinarse la fila el disco se adivina. Ademas
         son tres mallas menos por caja mientras el disco no esta.
       */}
-      <JewelCase album={album} quality="low" showDisc={album.id !== enRanura && !vacia} />
+      <JewelCase album={album} quality="low" showDisc={album.id !== enRanura && !vacia && !volviendo} />
     </group>
   )
 }

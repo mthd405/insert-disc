@@ -74,7 +74,20 @@ export function InspectView() {
     `visible = false` cuando termina de desvanecerse— y de paso la salida se ve.
   */
   const elegido = useInspectAlbum()
-  const album = elegido ?? ALBUMS[0]
+  /*
+    SIN ELEGIDO, EL ULTIMO, NO EL PRIMERO DE LA LISTA (Santi: "cuando cambio un disco
+    por otro aparece el disco de Pink Floyd").
+
+    Al meter el disco en la radio, `load` borra `inspectId` en el mismo instante, pero
+    el disco de la mano y la caja se apagan uno o dos cuadros despues (los apaga el
+    useFrame de abajo, y la caja se desvanece). Con `?? ALBUMS[0]` esos cuadros
+    dibujaban The Dark Side of the Moon, el primero de la lista: un disco de Pink Floyd
+    entrando a la ranura en lugar del que llevabas. El que se va tiene que seguir siendo
+    el mismo hasta desaparecer.
+  */
+  const ultimo = useRef(elegido)
+  if (elegido) ultimo.current = elegido
+  const album = elegido ?? ultimo.current ?? ALBUMS[0]
   const view = useStore((s) => s.view)
   const caseOpen = useStore((s) => s.caseOpen)
   const enRanura = useStore((s) => s.enRanura)

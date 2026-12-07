@@ -89,6 +89,12 @@ interface State {
   enRanura: string | null
   /** agarrar el disco que asoma: vuelve a su caja */
   sacarDeRanura: () => void
+  /**
+   * EL DISCO QUE ESTA VOLANDO DE VUELTA A SU CAJA, o null. Mientras vuela, su caja
+   * del apoyabrazos no lo muestra: un disco no puede estar en dos lugares. Lo maneja
+   * `DiscoDeVuelta` en HeadUnit.tsx.
+   */
+  volviendo: string | null
 
   /**
    * UN AVISO CORTO EN EL DISPLAY DEL EQUIPO.
@@ -241,6 +247,7 @@ export const useStore = create<State>((set, get) => ({
   caseFlipped: false,
   loadedId: null,
   enRanura: null,
+  volviendo: null,
   aviso: null,
   avisoHasta: 0,
   leyendo: false,

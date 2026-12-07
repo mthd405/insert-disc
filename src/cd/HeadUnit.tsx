@@ -1,5 +1,5 @@
 import { useGLTF } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { albumById, type Album } from '../data/albums'
@@ -451,6 +451,105 @@ const SALIDA = 520
 const PLANO_FRENTE = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(UNIT_Z + Z_RANURA))
 const PLANOS = [PLANO_FRENTE]
 
+/*
+  EL DISCO QUE SALE VUELVE A SU CAJA, Y SE VE (Santi: "cuando cambio un disco por otro
+  se va de la pantalla y aparece el disco de Pink Floyd; estaria bien que vuelva a la
+  guantera, siendo el mismo disco y al mismo lugar").
+
+  Al cambiar de disco, el que estaba sonando asomaba medio segundo y desaparecia. En el
+  store ya volvia a su caja, pero no se veia: un disco que se esfuma no se lee como
+  guardado. Ahora sale de la ranura y VUELA hasta su lugar en el apoyabrazos, el mismo
+  disco y a la misma caja, que no lo muestra hasta que llega (`volviendo` en el store).
+
+  Vive en la raiz de la escena (portal), no dentro del equipo: va del tablero a la
+  consola y no tiene que heredar la pose de la radio ni su plano de recorte. Va con
+  prueba de profundidad (`clip` vacio, ver Disco.tsx): con el apoyabrazos cerrado entra
+  en la tapa y la tapa lo tapa, como pasaria de verdad.
+*/
+const VUELO_S = 0.85
+
+function DiscoDeVuelta({
+  album,
+  desde,
+  onLlego,
+}: {
+  album: Album
+  /** la pose del disco en la ranura en el momento en que sale */
+  desde: THREE.Matrix4
+  onLlego: () => void
+}) {
+  const scene = useThree((s) => s.scene)
+  const g = useRef<THREE.Group>(null)
+  const t = useRef(0)
+  const v = useMemo(() => {
+    const p0 = new THREE.Vector3()
+    const q0 = new THREE.Quaternion()
+    const s0 = new THREE.Vector3()
+    desde.decompose(p0, q0, s0)
+    return {
+      p0,
+      q0,
+      s0,
+      p1: new THREE.Vector3(),
+      q1: new THREE.Quaternion(),
+      s1: s0.clone(),
+      medio: new THREE.Vector3(),
+      caja: null as THREE.Object3D | null,
+    }
+  }, [desde])
+  const llego = useRef(false)
+
+  useFrame((_, dt) => {
+    const d = g.current
+    if (!d || llego.current) return
+    // su caja en la fila del apoyabrazos (el blanco de la prueba del flujo la marca)
+    if (!v.caja) {
+      scene.traverse((o) => {
+        if (!v.caja && o.userData.prueba === 'disco' && o.userData.pruebaId === album.id) v.caja = o
+      })
+    }
+    t.current = Math.min(1, t.current + Math.min(dt, 0.05) / VUELO_S)
+    const s = t.current
+    const e = s * s * (3 - 2 * s)
+    if (v.caja) {
+      v.caja.updateWorldMatrix(true, false)
+      v.caja.getWorldPosition(v.p1)
+      v.caja.getWorldQuaternion(v.q1)
+      v.caja.getWorldScale(v.s1)
+    } else {
+      // sin caja a la vista (no deberia pasar): baja hacia la consola y se va
+      v.p1.copy(v.p0).add(new THREE.Vector3(0, -0.25, 0.25))
+      v.q1.copy(v.q0)
+    }
+    // un arco: primero sale hacia la cabina y sube un poco, despues baja a su lugar
+    v.medio.lerpVectors(v.p0, v.p1, 0.5)
+    v.medio.y = Math.max(v.p0.y, v.p1.y) + 0.06
+    const a = 1 - e
+    d.position.set(
+      a * a * v.p0.x + 2 * a * e * v.medio.x + e * e * v.p1.x,
+      a * a * v.p0.y + 2 * a * e * v.medio.y + e * e * v.p1.y,
+      a * a * v.p0.z + 2 * a * e * v.medio.z + e * e * v.p1.z,
+    )
+    d.quaternion.slerpQuaternions(v.q0, v.q1, e)
+    d.scale.lerpVectors(v.s0, v.s1, e)
+    if (s >= 1) {
+      llego.current = true
+      d.visible = false
+      onLlego()
+    }
+  })
+
+  return createPortal(
+    // nace donde estaba el de la ranura: sin esto, el primer cuadro se dibujaba en el origen
+    <group ref={g} position={v.p0} quaternion={v.q0} scale={v.s0}>
+      <Disco album={album} visible clip={SIN_RECORTE} />
+    </group>,
+    scene,
+  )
+}
+/** vacio a proposito: sin planos, pero con prueba de profundidad (ver Disco.tsx) */
+const SIN_RECORTE: THREE.Plane[] = []
+
 function DiscoRanura({
   album,
   fuera,
@@ -679,6 +778,22 @@ export function HeadUnit() {
   */
   const [slot, setSlot] = useState<{ id: string | null; fuera: number }>({ id: null, fuera: 0 })
   const previo = useRef<string | null>(null)
+  /** el disco que vuela de vuelta a su caja (ver `DiscoDeVuelta`) */
+  const [vuelta, setVuelta] = useState<{ id: string; desde: THREE.Matrix4; n: number } | null>(null)
+  /*
+    Saca la foto de donde esta el disco de la ranura y lo manda a su caja. Solo con la
+    escena andando: el precalentado de la carga mete y saca un disco detras del logo,
+    y eso no tiene que volar a ningun lado.
+  */
+  const mandarDeVuelta = useCallback((id: string) => {
+    const g = discoAsomado.current
+    if (!g || !useStore.getState().started || estaPrecalentando()) {
+      if (useStore.getState().volviendo === id) useStore.setState({ volviendo: null })
+      return
+    }
+    g.updateWorldMatrix(true, false)
+    setVuelta({ id, desde: g.matrixWorld.clone(), n: performance.now() })
+  }, [])
 
   useEffect(() => {
     const antes = previo.current
@@ -690,11 +805,30 @@ export function HeadUnit() {
       return
     }
 
-    // se lo llevaron: sale un poco mas y la ranura queda vacia
+    // el que estaba va a volver a su caja: desde ya, la caja lo espera vacia
+    if (antes && useStore.getState().started && !estaPrecalentando()) useStore.setState({ volviendo: antes })
+
+    // se lo llevaron: sale un poco mas y vuelve volando a su caja
+    /*
+      Si el temporizador se cancela antes de que el disco salga (otro cambio encima),
+      el vuelo no arranca: la caja no puede quedarse esperando para siempre.
+    */
+    let salio = false
+    const soltar = () => {
+      if (!salio && antes && useStore.getState().volviendo === antes) useStore.setState({ volviendo: null })
+    }
+
     if (!enRanura) {
       setSlot({ id: antes, fuera: AGARRADO })
-      const t = setTimeout(() => setSlot({ id: null, fuera: 0 }), SALIDA_MANO)
-      return () => clearTimeout(t)
+      const t = setTimeout(() => {
+        salio = true
+        if (antes) mandarDeVuelta(antes)
+        setSlot({ id: null, fuera: 0 })
+      }, SALIDA_MANO)
+      return () => {
+        clearTimeout(t)
+        soltar()
+      }
     }
 
     // entra uno y no habia ninguno: arranca asomando y se mete
@@ -704,13 +838,18 @@ export function HeadUnit() {
       return () => clearTimeout(t)
     }
 
-    // cambio en caliente: primero sale el que estaba, despues entra el nuevo
+    // cambio en caliente: primero sale el que estaba —y vuelve a su caja—, despues entra el nuevo
     setSlot({ id: antes, fuera: AGARRADO })
-    const t1 = setTimeout(() => setSlot({ id: enRanura, fuera: 1 }), SALIDA)
+    const t1 = setTimeout(() => {
+      salio = true
+      mandarDeVuelta(antes)
+      setSlot({ id: enRanura, fuera: 1 })
+    }, SALIDA)
     const t2 = setTimeout(() => setSlot({ id: enRanura, fuera: 0 }), SALIDA + 60)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
+      soltar()
     }
   }, [enRanura, loadedId])
 
@@ -922,6 +1061,19 @@ export function HeadUnit() {
           <planeGeometry args={[0.131, 0.008]} />
         </mesh>
       </group>
+
+      {/* el que salio, volando a su caja del apoyabrazos. Ver `DiscoDeVuelta` */}
+      {vuelta && albumById(vuelta.id) && (
+        <DiscoDeVuelta
+          key={vuelta.n}
+          album={albumById(vuelta.id)!}
+          desde={vuelta.desde}
+          onLlego={() => {
+            setVuelta((v) => (v && v.n === vuelta.n ? null : v))
+            if (useStore.getState().volviendo === vuelta.id) useStore.setState({ volviendo: null })
+          }}
+        />
+      )}
 
       {/* el disco entrando o asomando, recortado por el frente. Ver `DiscoRanura` */}
       <DiscoRanura
