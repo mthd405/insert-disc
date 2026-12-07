@@ -1,4 +1,4 @@
-# Lo que sube a Vercel: solo lo que hace falta para el build (vite build).
+# Lo que sube a Vercel: solo lo que hace falta para el build (vite build) y las funciones.
 # Todo lo demas -los .blend, los zips del modelo, docs, scripts y los escaneos crudos
 # de las tapas (unos 200 MB, ver .gitignore)- se queda en esta maquina.
 /*
@@ -9,6 +9,8 @@
 !/package-lock.json
 !/tsconfig.json
 !/vite.config.ts
+# las funciones de Vercel (doc 15): el buscador y el guardado de sugerencias
+!/api
 public/albums/*/crudo-*.jpg
 public/albums/*/.mbid
 public/textures/_dl
