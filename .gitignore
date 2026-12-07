@@ -45,3 +45,7 @@ public/albums/*/crudo-*.jpg
 # la cache de los pedidos a MusicBrainz, al archivo de caratulas y a YouTube
 scripts/.cache/
 public/albums/*/.mbid
+
+# el enlace local al proyecto de Vercel (insert-disc) y las variables que baja
+.vercel
+.env*
