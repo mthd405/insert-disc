@@ -60,6 +60,32 @@ const lens = (mm: number) => (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI
 const FOV = lens(35)
 
 /*
+  EN EL CELULAR, MAS CAMPO (pedido de Santi: "en mobile me quedan como por delante de
+  la cara todas las cosas").
+
+  El 35 mm es un campo VERTICAL: el horizontal sale del aspecto de la pantalla. En una
+  compu 16:10 son 57 grados de lado a lado; en un celular parado (0,46) son 18, y el
+  volante solo ya llena el cuadro. No es que la camara este mas cerca: es que la
+  pantalla corta los costados.
+
+  Por debajo de `ASPECTO_REF` el campo se abre para devolver parte de lo que la
+  pantalla angosta se come. No todo (`ABRE` < 1): devolver los 57 grados en un
+  celular parado pediria un vertical de 100 y todo se estiraria hacia arriba y abajo.
+  Con 0,7 un celular parado ve ~36 grados de ancho y ~70 de alto (antes 18 y 38). En la compu, y en
+  cualquier ventana mas ancha que `ASPECTO_REF`, no cambia nada.
+
+  Sigue habiendo un solo objetivo para todas las poses (ver arriba): lo que lo abre es
+  la pantalla, no el estado.
+*/
+const ASPECTO_REF = 1.3
+const ABRE = 0.7
+function fovPara(base: number, aspecto: number) {
+  if (!(aspecto > 0) || aspecto >= ASPECTO_REF) return base
+  const t = Math.tan(d(base) / 2) * Math.pow(ASPECTO_REF / aspecto, ABRE)
+  return (2 * Math.atan(t) * 180) / Math.PI
+}
+
+/*
   DOC 12, A: LA CAMARA MAS ADELANTE.
 
   Cuantos metros se corre el ojo hacia el volante respecto de la pose de cabina de
@@ -387,13 +413,14 @@ export function DriverCamera() {
     const v3 = vel3.current
     // el cabeceo y el giro del mouse siguen con suavizado simple: ahi no hay cambios
     // de objetivo bruscos, el objetivo es el mouse y el mouse ya se mueve suave
-    const k = 1 - Math.pow(0.0015, delta)
     const kSlow = 1 - Math.pow(0.02, delta)
 
     // la pose, con resorte critico. Ver `amortiguar`.
     amortiguar(c.pos, target.pos, v3.pos, SUAVIZADO, delta, v3.a, v3.b)
     amortiguar(c.look, target.look, v3.look, SUAVIZADO, delta, v3.a, v3.b)
-    c.fov += (target.fov - c.fov) * k * 0.5
+    // directo, sin interpolar: todas las poses comparten objetivo, asi que solo cambia
+    // si cambia la pantalla (girar el celular), y ahi tiene que acompañar al instante
+    c.fov = fovPara(target.fov, camera.aspect)
 
     // el mouse manda, pero recortado a los topes de esta pose
     const px = started ? ease(THREE.MathUtils.clamp(state.pointer.x, -1, 1)) : 0

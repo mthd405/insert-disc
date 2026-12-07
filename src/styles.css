@@ -1430,3 +1430,54 @@ a.firma-marca:focus-visible {
   6%, 85% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
+
+/*
+  EN EL CELULAR (pedido de Santi: que se vea mejor si lo abren desde el telefono).
+
+  La barra de abajo mide 534 px en una fila y un celular parado tiene 390: CONTROLS
+  quedaba cortado y SUGGEST afuera de la pantalla. En pantallas angostas la barra
+  ocupa el ancho, se parte en dos filas y la lluvia se estira a lo que sobre. Los
+  paneles que abren (creditos, controles) salen de su propio boton, asi que no se
+  enteran del cambio. En la compu nada de esto aplica.
+*/
+@media (max-width: 640px) {
+  .arriba {
+    top: 12px;
+    left: 12px;
+  }
+  .firma {
+    top: 12px;
+    right: 12px;
+  }
+  .barra {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .lluvia {
+    width: auto;
+    flex: 1 1 180px;
+  }
+  .creditos-panel {
+    width: min(330px, calc(100vw - 24px));
+  }
+  /* el titulo del disco en la mano, arriba de las dos filas de la barra */
+  .tray {
+    bottom: calc(12px + 2 * var(--ui-alto) + 6px + 14px);
+  }
+}
+
+/* celular acostado: la barra entra en una fila pero el titulo le caia encima */
+@media (max-height: 500px) {
+  .tray {
+    bottom: calc(16px + var(--ui-alto) + 12px);
+  }
+}
+
+/* sin mouse no hay hover que la vuelva entera: en pantallas tactiles queda casi plena */
+@media (hover: none) {
+  .barra {
+    opacity: 0.9;
+  }
+}
