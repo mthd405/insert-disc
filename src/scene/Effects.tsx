@@ -72,7 +72,7 @@ function Film() {
 function Aire() {
   const camera = useThree((s) => s.camera)
   const effect = useMemo(
-    () => new AireEffect({ halo: num('aireh', 1), densidad: num('aired', 0.02), cabina: num('airec', 1) }),
+    () => new AireEffect({ halo: num('aireh', 1), densidad: num('aired', 0.035), cabina: num('airec', 1) }),
     [],
   )
   /*

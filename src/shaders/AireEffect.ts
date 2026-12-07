@@ -112,7 +112,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   aire *= uHalo * viento;
 
   // el velo frio de la distancia
-  float velo = (1.0 - exp(-uDensidad * T)) * viento;
+  // empieza a los 10 m: la calle de al lado queda contrastada y se aplana lo lejos
+  float velo = (1.0 - exp(-uDensidad * max(T - 10.0, 0.0))) * viento;
   vec3 col = mix(inputColor.rgb, uVelo, velo * 0.6) + uVelo * velo * 0.4;
 
   // el polvo de la cabina, en el tramo de aire de adentro
@@ -146,7 +147,7 @@ export class AireEffect extends Effect {
         // sodio, en lineal: el mismo naranja de las lamparas, apagado
         ['uSodio', new THREE.Uniform(new THREE.Vector3(0.016, 0.0072, 0.0019))],
         // el velo: un gris azulado apenas por encima del negro
-        ['uVelo', new THREE.Uniform(new THREE.Vector3(0.010, 0.013, 0.018))],
+        ['uVelo', new THREE.Uniform(new THREE.Vector3(0.016, 0.021, 0.029))],
         ['uDensidad', new THREE.Uniform(densidad)],
         ['uCabina', new THREE.Uniform(cabina * 0.05)],
         ['uVer', new THREE.Uniform(0)],

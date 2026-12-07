@@ -79,8 +79,8 @@ export const NIEBLA = 0.017
 
 export const FAROLES: Farol[] = [
   // los de la vereda del auto (Streetlight en City.tsx: poste en x 1,35, brazo 1,42)
-  { lampara: [-0.07, 6.5, -9], aire: 1.4 },
-  { lampara: [-0.07, 6.5, -19.4], aire: 1.4 },
+  { lampara: [-0.07, 6.5, -9], aire: 0.8 },
+  { lampara: [-0.07, 6.5, -19.4], aire: 0.8 },
   { lampara: [-0.07, 6.5, -37], aire: 1 },
   { lampara: [-0.07, 6.5, 5], aire: 0.8 },
   // el de enfrente, con el brazo largo hasta el medio de la calle
