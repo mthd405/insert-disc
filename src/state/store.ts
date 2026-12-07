@@ -44,8 +44,16 @@ export type View = 'cabin' | 'inspect'
 export type Foco = 'radio' | 'console' | 'glovebox' | 'visor' | null
 
 interface State {
-  /** arrancó la experiencia (hace falta un gesto del usuario para el audio) */
+  /** la escena está lista: terminó la carga y el precalentado */
   started: boolean
+  /**
+   * La persona ENTRÓ: hizo clic en "enjoy the rain." de la pantalla de carga. Recién
+   * ahí se crea el audio y empieza la lluvia, porque ese clic es el gesto que el
+   * navegador exige para dejar sonar algo. Nada suena antes. Con `?auto=1`, entra solo
+   * y sin sonido. Ver Cargando.tsx.
+   */
+  adentro: boolean
+  entrar: () => void
   view: View
 
   /**
@@ -238,6 +246,8 @@ export const useStore = create<State>((set, get) => ({
     lo exige el navegador, no nosotros — así que saltearlo no rompe nada.
   */
   started: typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto'),
+  adentro: typeof window !== 'undefined' && new URLSearchParams(location.search).has('auto'),
+  entrar: () => set({ adentro: true }),
   view: 'cabin',
   foco: null,
   openDrawer: null,

@@ -20,9 +20,16 @@ export function useAudio() {
   const rainVolume = useStore((s) => s.rainVolume)
   const mute = useStore((s) => s.mute)
 
+  /*
+    El audio nace cuando la persona ENTRA (el clic en "enjoy the rain."), no cuando
+    termina la carga: ese clic es el gesto que el navegador pide, y la lluvia no tiene
+    que sonar sola. Cargando.tsx llama a `audio.init()` dentro del mismo clic; esto
+    es la red por si entra por otro lado (`?auto=1`).
+  */
+  const adentro = useStore((s) => s.adentro)
   useEffect(() => {
-    if (started) audio.init()
-  }, [started])
+    if (adentro) audio.init()
+  }, [adentro])
 
   /*
     El primer gesto del usuario despierta el audio. Ver `despertar` en AudioEngine:

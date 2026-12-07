@@ -194,9 +194,12 @@ export class AudioEngine {
 
     this.buildRain()
 
-    // entra de a poco, no de golpe
-    // si ya estaba silenciado antes de que exista el contexto, no sube
-    this.master.gain.linearRampToValueAtTime(this.silenciado ? 0 : 1, this.ctx.currentTime + 2.2)
+    /*
+      El maestro abre enseguida: el fundido de la lluvia lo hace `entrada` (ver
+      `entrarLluvia`), y si los dos subieran de a poco se multiplicarian y la lluvia
+      tardaria el doble en oirse. Si ya estaba silenciado, no sube.
+    */
+    this.master.gain.linearRampToValueAtTime(this.silenciado ? 0 : 1, this.ctx.currentTime + 0.05)
 
     /*
       Si ya hubo un gesto —un clic o una tecla durante la carga—, el navegador deja
@@ -210,18 +213,32 @@ export class AudioEngine {
 
   /*
     LA LLUVIA ENTRA CON UN FUNDIDO (pedido de Santi despues del doc 15: "apenas entro
-    no se escucha; estaria bueno un fade in"). Cuatro segundos desde que la primera
-    grabacion empieza a sonar de verdad, en una ganancia aparte: la barra de la lluvia
-    y la bajada con la musica siguen escribiendo la suya sin cortar el fundido.
+    no se escucha; estaria bueno un fade in"). Dos segundos desde el silencio, desde
+    que la primera grabacion empieza a sonar de verdad (despues del clic en "enjoy the
+    rain.", ver Cargando.tsx), en una ganancia aparte: la barra de la lluvia y la
+    bajada con la musica siguen escribiendo la suya sin cortar el fundido.
   */
   private entrarLluvia() {
     if (this.entro || !this.ctx) return
     this.entro = true
+    this.lluviaDesde = performance.now()
     const t = this.ctx.currentTime
     const g = this.entrada.gain
     g.cancelScheduledValues(t)
     g.setValueAtTime(0, t)
-    g.linearRampToValueAtTime(1, t + 4)
+    g.linearRampToValueAtTime(1, t + 2)
+  }
+
+  /** cuando empezo a sonar la lluvia (performance.now), o null; lo lee la prueba del flujo */
+  lluviaDesde: number | null = null
+
+  /** como esta la lluvia, para la prueba del flujo: el contexto y si ya entro */
+  estadoLluvia() {
+    return {
+      contexto: this.ctx?.state ?? 'sin-contexto',
+      sonando: this.entro,
+      entrada: this.entrada ? this.entrada.gain.value : 0,
+    }
   }
 
   /** silencio total, y se acuerda de que estaba silenciado */

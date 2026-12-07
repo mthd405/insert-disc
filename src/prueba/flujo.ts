@@ -5,6 +5,7 @@ import { ALBUMS } from '../data/albums'
 import { useStore } from '../state/store'
 import { hayContorno, lucesPrendidas, quienTieneContorno } from '../scene/HoverMask'
 import { contarDesdeAhora, pista, reiniciarPistas, senalPistas } from '../ui/pistas'
+import { audio } from '../audio/AudioEngine'
 
 /**
  * LA PRUEBA DEL FLUJO COMPLETO.
@@ -1593,11 +1594,78 @@ async function esperarLaEscena() {
   const limite = performance.now() + 60000
   while (!S().started && performance.now() < limite) await dormir(200)
   if (!S().started) throw new Error('la escena no termino de cargar en 60 s')
-  // doc 14, A: la radio de la carga cierra con un parpadeo y un fundido de unos tres
-  // segundos, y al irse reinicia la cuenta de inactividad de las pistas. Se espera a
-  // que se vaya: antes de eso la escena todavia no se ve
-  const hastaQueSeVaya = performance.now() + 8000
-  while (document.querySelector('.cargando') && performance.now() < hastaQueSeVaya) await dormir(100)
+  // la carga ya no se va sola: espera el clic en "enjoy the rain.", que es el primer
+  // paso de la prueba (ver `entrada`)
+}
+
+/*
+  LA ENTRADA: LAS TRES FRASES, LA PUERTA Y LA LLUVIA.
+
+  La pantalla de carga dice que hacer ("grab a cd. press play. enjoy the rain.") y la
+  ultima frase es la puerta: hasta el clic no se entra y NADA suena (el navegador no
+  deja sonar sin un gesto, y la lluvia no tiene que arrancar sola). Se mide:
+
+    - que esten las tres frases, en orden y visibles;
+    - que antes del clic no exista siquiera el audio;
+    - que la ultima quede como invitacion cuando termina la carga;
+    - que el clic entre a la escena (la carga se va);
+    - que la lluvia arranque, y desde el silencio: con el fundido a medio camino al
+      principio y entera a los 2 s.
+
+  El contexto de audio solo corre si la pagina ya tuvo un gesto de verdad. Corriendo la
+  prueba por CDP con `userGesture` lo tiene; si no, el paso lo dice en el detalle.
+*/
+async function entrada(pasos: Paso[]) {
+  const anota = (p: string, ok: boolean, d?: string) => anotar(pasos, 'entrada', p, ok, d)
+  const frases = () =>
+    [...document.querySelectorAll<HTMLElement>('.cargando .frase')].map((e) => ({
+      t: (e.textContent ?? '').trim(),
+      o: Number(getComputedStyle(e).opacity),
+    }))
+  const todas = () => {
+    const f = frases()
+    return f.length === 3 && f.every((x) => x.o > 0.95)
+  }
+  await hasta(todas, 10000, 100)
+  const f = frases()
+  anota(
+    'las tres frases, en orden',
+    f.map((x) => x.t).join(' ') === 'grab a cd. press play. enjoy the rain.' && todas(),
+    f.map((x) => `"${x.t}" ${x.o.toFixed(2)}`).join(' · ') || 'no estan',
+  )
+
+  const antes = audio.estadoLluvia()
+  anota('nada suena antes del clic', antes.contexto === 'sin-contexto' && !antes.sonando, JSON.stringify(antes))
+
+  const enEspera = await hasta(() => !!document.querySelector('.cargando[data-fase="espera"]'), 10000, 50)
+  const puerta = document.querySelector<HTMLButtonElement>('.cargando .frase-puerta')
+  anota(
+    'enjoy the rain. queda como puerta',
+    enEspera && !!puerta && !puerta.disabled && getComputedStyle(puerta).cursor === 'pointer',
+    puerta ? `fase=${document.querySelector('.cargando')?.getAttribute('data-fase')} cursor=${getComputedStyle(puerta).cursor}` : 'no hay boton',
+  )
+  if (!puerta) return
+
+  const r = puerta.getBoundingClientRect()
+  const ev = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }
+  puerta.dispatchEvent(new PointerEvent('pointerdown', { ...ev, pointerType: 'mouse', isPrimary: true }))
+  puerta.dispatchEvent(new PointerEvent('pointerup', { ...ev, pointerType: 'mouse', isPrimary: true }))
+  puerta.click()
+  anota(
+    'el clic entra a la escena',
+    (await hasta(() => !document.querySelector('.cargando'), 3500, 50)) && S().adentro,
+    document.querySelector('.cargando') ? 'la carga sigue ahi' : undefined,
+  )
+
+  const arranco = await hasta(() => audio.estadoLluvia().sonando, 6000, 20)
+  const alArrancar = audio.estadoLluvia()
+  await dormir(2300)
+  const despues = audio.estadoLluvia()
+  anota(
+    'la lluvia arranca, desde el silencio, en 2 s',
+    arranco && alArrancar.contexto === 'running' && alArrancar.entrada < 0.6 && despues.entrada > 0.99,
+    `al arrancar ${JSON.stringify(alArrancar)} · a los 2,3 s ${JSON.stringify(despues)}`,
+  )
   // un respiro despues del precalentado: deja que el ultimo lote termine de asentarse
   await dormir(600)
 }
@@ -1657,6 +1725,7 @@ export async function correr(): Promise<Reporte> {
   const pasos: Paso[] = []
 
   try {
+    await entrada(pasos)
     await pistas(pasos)
     const lista = ALBUMS.slice(0, CUANTOS_DISCOS)
     for (const a of lista) {
