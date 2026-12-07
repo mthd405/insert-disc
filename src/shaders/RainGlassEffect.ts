@@ -927,7 +927,20 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // El piso sube de 0.035 a 0.055 y el peso del fondo de 1.5 a 2.3. En la
   // referencia cada gota tiene SU punto de luz, y eso pasa porque atras hay un
   // cartel encendido: donde el fondo da, la gota tiene que encenderse fuerte.
-  col += d.w * mask * (0.055 + behind * 2.3) * vec3(1.0, 0.97, 0.92);
+  col += d.w * mask * (0.09 + behind * 2.3) * vec3(1.0, 0.97, 0.92);
+  /*
+    DOC 10, C2: "QUE CUBRAN LA TOTALIDAD DE CADA VIDRIO, SIN ZONAS LISAS".
+
+    La mascara ya cubria todo (con ?gotas=1 se ve el vidrio entero sembrado); lo que
+    quedaba liso era la IMAGEN: delante de la calle negra cada gota refractaba negro,
+    su especular tenia un piso de 0,055 y su filo uno del 40 %, y el parabrisas sobre la
+    calle oscura salia como vidrio seco. Una gota de verdad, de noche y contra nada,
+    igual se ve: es una lente chiquita que junta el resplandor naranja de las nubes y
+    lo devuelve como un punto apagado. Eso es este termino —el cielo de NightSky, que
+    es ese naranja sucio— sumado solo adentro de la gota, mas un piso de especular y de
+    filo un poco mas alto. Sobre un cartel encendido no cambia nada: ahi manda behind.
+  */
+  col += mask * vec3(0.022, 0.0158, 0.0115) * (1.0 - smoothstep(0.02, 0.2, behind));
 
   /*
     El menisco: solo el filo claro.
@@ -951,8 +964,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     encienden. Queda un piso del 40 % para que la gota sobre negro siga existiendo,
     que era el motivo del filo.
   */
-  float filo = clamp(0.4 + behind * 7.0, 0.0, 1.0);
-  col += rim * 0.105 * filo * vec3(0.82, 0.9, 1.0);
+  float filo = clamp(0.55 + behind * 7.0, 0.0, 1.0);
+  col += rim * 0.12 * filo * vec3(0.82, 0.9, 1.0);
 
   // el agua tira a frío y come un poco de saturación
   col = mix(col, col * vec3(0.93, 0.97, 1.06), 0.3);
