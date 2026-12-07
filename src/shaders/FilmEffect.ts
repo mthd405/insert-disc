@@ -136,7 +136,25 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     funciona la pelicula: la densidad base esta FISICAMENTE debajo de la imagen y el
     contraste del copiado no la puede bajar.
   */
-  col = (col - 0.5) * 1.06 + 0.5;
+  /*
+    RONDA 23: EL CONTRASTE VA EN ESPACIO PERCEPTUAL, NO EN LINEAL.
+
+    Estaba como "(col - 0.5) * 1.06 + 0.5" sobre el buffer LINEAL. En lineal, 0,5 no
+    es el gris medio (es casi blanco en pantalla), asi que el pivote quedaba arriba de
+    toda la imagen y el contraste era, en la practica, una resta de 0,03 a cada pixel
+    oscuro: todo lo que salia por debajo de ~47/255 en pantalla iba a negro. Eso es
+    casi todo el interior. Medido sobre la misma toma, el pase de pelicula solo bajaba
+    el brillo medio del interior de 23 a 13 y se comia el tablero, las puertas y la
+    consola. Santi lo vio al prender y apagar pases: "con todos los pases todo se
+    vuelve muy oscuro".
+
+    Ahora el contraste se aplica sobre la raiz 2,2 (aproximadamente lo que ve el ojo)
+    y se vuelve a lineal: el mismo 1,06, pero alrededor del gris medio de verdad. Las
+    sombras bajan un poco en vez de desaparecer.
+  */
+  vec3 perc = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  perc = (perc - 0.5) * 1.06 + 0.5;
+  col = pow(max(perc, 0.0), vec3(2.2));
 
   /*
     Y aca se recortan los negativos, que es la otra mitad del mismo bug.
