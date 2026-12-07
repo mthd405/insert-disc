@@ -368,6 +368,117 @@
     ]
   },
   {
+    "slug": "jessico",
+    "title": "Jessico",
+    "artist": "Babasónicos",
+    "year": 2001,
+    "label": null,
+    "mbid": "daa562ad-861b-4dd5-b315-552773a7afa2",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#614539",
+      "#fffe56",
+      "#fbfc55"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release daa562ad-861b-4dd5-b315-552773a7afa2",
+    "youtube": {
+      "playlistId": "OLAK5uy_lYPKsGqwA7MCMVhmooxCIxui7aDuceRVY",
+      "channel": "Collaborators"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Babasonicos - Los Calientes",
+        "videoId": "4AVJ7Cxi7KA",
+        "duration": "4:38",
+        "seconds": 278
+      },
+      {
+        "n": 2,
+        "title": "Fizz",
+        "videoId": "exyPQqohghs",
+        "duration": "2:49",
+        "seconds": 169
+      },
+      {
+        "n": 3,
+        "title": "Deléctrico",
+        "videoId": "SbHppJC4CKA",
+        "duration": "3:07",
+        "seconds": 187
+      },
+      {
+        "n": 4,
+        "title": "Soy Rock",
+        "videoId": "KY5efvnTVTI",
+        "duration": "2:41",
+        "seconds": 161
+      },
+      {
+        "n": 5,
+        "title": "Pendejo",
+        "videoId": "rmy6h7XspGE",
+        "duration": "3:18",
+        "seconds": 198
+      },
+      {
+        "n": 6,
+        "title": "Babasonicos - El loco",
+        "videoId": "a2cKv33Gkks",
+        "duration": "3:13",
+        "seconds": 193
+      },
+      {
+        "n": 7,
+        "title": "La Fox",
+        "videoId": "Kgib9d-4pnI",
+        "duration": "2:22",
+        "seconds": 142
+      },
+      {
+        "n": 8,
+        "title": "Tóxica",
+        "videoId": "h1FICjVDHc0",
+        "duration": "2:41",
+        "seconds": 161
+      },
+      {
+        "n": 9,
+        "title": "Yoli",
+        "videoId": "T6zGu6mQu7E",
+        "duration": "3:24",
+        "seconds": 204
+      },
+      {
+        "n": 10,
+        "title": "Rubí",
+        "videoId": "ebm8Wmebafw",
+        "duration": "3:46",
+        "seconds": 226
+      },
+      {
+        "n": 11,
+        "title": "Camarín",
+        "videoId": "Tv-HI_Ohqq4",
+        "duration": "5:21",
+        "seconds": 321
+      },
+      {
+        "n": 12,
+        "title": "Atomicum",
+        "videoId": "Q1Pi6T1VNbs",
+        "duration": "2:52",
+        "seconds": 172
+      }
+    ]
+  },
+  {
     "slug": "amor-amarillo",
     "title": "Amor Amarillo",
     "artist": "Gustavo Cerati",

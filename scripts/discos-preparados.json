@@ -271,5 +271,22 @@
       "spine: habia uno de la edicion anterior, borrado",
       "tray: habia uno de la edicion anterior, borrado"
     ]
+  },
+  "jessico": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#614539",
+      "#fffe56",
+      "#fbfc55"
+    ],
+    "notas": [
+      "back: proporcion 1.293, trae los dos lomos"
+    ]
   }
 }

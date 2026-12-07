@@ -1176,5 +1176,85 @@
         "duration": "4:09"
       }
     ]
+  },
+  "jessico": {
+    "slug": "jessico",
+    "playlistId": "OLAK5uy_lYPKsGqwA7MCMVhmooxCIxui7aDuceRVY",
+    "playlistTitle": "Jessico",
+    "channel": "Collaborators",
+    "tracks": [
+      {
+        "n": 1,
+        "videoId": "4AVJ7Cxi7KA",
+        "title": "Babasonicos - Los Calientes (video oficial)",
+        "duration": "4:38"
+      },
+      {
+        "n": 2,
+        "videoId": "exyPQqohghs",
+        "title": "Babasónicos - Fizz (video oficial) [HD]",
+        "duration": "2:49"
+      },
+      {
+        "n": 3,
+        "videoId": "SbHppJC4CKA",
+        "title": "Babasónicos - Deléctrico (video oficial) [HD]",
+        "duration": "3:07"
+      },
+      {
+        "n": 4,
+        "videoId": "KY5efvnTVTI",
+        "title": "Soy Rock",
+        "duration": "2:41"
+      },
+      {
+        "n": 5,
+        "videoId": "rmy6h7XspGE",
+        "title": "Pendejo",
+        "duration": "3:18"
+      },
+      {
+        "n": 6,
+        "videoId": "a2cKv33Gkks",
+        "title": "Babasonicos - El loco (video oficial) [HD]",
+        "duration": "3:13"
+      },
+      {
+        "n": 7,
+        "videoId": "Kgib9d-4pnI",
+        "title": "La Fox",
+        "duration": "2:22"
+      },
+      {
+        "n": 8,
+        "videoId": "h1FICjVDHc0",
+        "title": "Tóxica",
+        "duration": "2:41"
+      },
+      {
+        "n": 9,
+        "videoId": "T6zGu6mQu7E",
+        "title": "Yoli",
+        "duration": "3:24"
+      },
+      {
+        "n": 10,
+        "videoId": "ebm8Wmebafw",
+        "title": "Rubí",
+        "duration": "3:46"
+      },
+      {
+        "n": 11,
+        "videoId": "Tv-HI_Ohqq4",
+        "title": "Camarín",
+        "duration": "5:21"
+      },
+      {
+        "n": 12,
+        "videoId": "Q1Pi6T1VNbs",
+        "title": "Atomicum",
+        "duration": "2:52"
+      }
+    ]
   }
 }

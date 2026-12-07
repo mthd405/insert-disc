@@ -61,6 +61,14 @@ const PRIMER_BATCH = [
   { slug: 'in-rainbows', title: 'In Rainbows', artist: 'Radiohead', year: 2007 },
   { slug: 'oktubre', title: 'Oktubre', artist: 'Patricio Rey y sus Redonditos de Ricota', year: 1986 },
   { slug: 'clics-modernos', title: 'Clics Modernos', artist: 'Charly García', year: 1983 },
+  {
+    slug: 'jessico',
+    title: 'Jessico',
+    artist: 'Babasónicos',
+    year: 2001,
+    // por titulo y artista gana Jessico Megamix (los remixes de 2002): el disco va por su release group
+    rg: 'b5353410-b2d1-362a-b64e-c2deb99770e5',
+  },
   { slug: 'amor-amarillo', title: 'Amor Amarillo', artist: 'Gustavo Cerati', year: 1993 },
   { slug: 'ten', title: 'Ten', artist: 'Pearl Jam', year: 1991 },
   { slug: 'currents', title: 'Currents', artist: 'Tame Impala', year: 2015 },
