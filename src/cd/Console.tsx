@@ -507,6 +507,8 @@ ${album.artist} — ${album.title}`)
           abrirEnLugarDeAgarrar()
           return
         }
+        // recien guardaste una caja: este clic es el segundo de "dejarla", no uno nuevo
+        if (performance.now() - useStore.getState().guardadaEn < GRACIA_FILA_MS) return
         audio.slide()
         inspect(album.id)
       }}
@@ -521,6 +523,21 @@ ${album.artist} — ${album.title}`)
     </group>
   )
 }
+
+/*
+  DEJAR UNA CAJA NO AGARRA OTRA (pedido de Santi, despues de la ronda 28).
+
+  "Lo quiero dejar y queda agarrado otro." Con una caja en la mano, un clic afuera la
+  guarda y la camara vuelve al apoyabrazos. Si llega otro clic enseguida -un doble
+  clic, o el segundo de alguien que no vio reaccionar al primero- la fila ya esta
+  pasando por debajo del cursor y ese clic agarraba la caja que cayera ahi. Medido con
+  el mouse de verdad: un segundo clic a los 200 y a los 500 ms del primero sacaba
+  Tercer Arco y Favourite Worst Nightmare.
+
+  Por eso la fila no deja agarrar durante casi un segundo despues de guardar. Elegir
+  un disco nuevo a proposito lleva mas que eso: hay que ver la fila y apuntar.
+*/
+const GRACIA_FILA_MS = 900
 
 /*
   ===========================================================================

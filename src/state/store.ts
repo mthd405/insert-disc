@@ -61,6 +61,11 @@ interface State {
   openDrawer: AlbumSource | null
   /** el CD que tengo en la mano, mirándolo de cerca */
   inspectId: string | null
+  /**
+   * Cuando se guardo la ultima caja (performance.now). La fila del apoyabrazos no
+   * deja agarrar otra hasta que pase un momento: ver `GRACIA_FILA_MS` en Console.tsx.
+   */
+  guardadaEn: number
   /** la tapa de la caja está abierta */
   caseOpen: boolean
   /** estoy viendo la contratapa */
@@ -231,6 +236,7 @@ export const useStore = create<State>((set, get) => ({
   foco: null,
   openDrawer: null,
   inspectId: null,
+  guardadaEn: -1e9,
   caseOpen: false,
   caseFlipped: false,
   loadedId: null,
@@ -303,7 +309,14 @@ export const useStore = create<State>((set, get) => ({
 
   inspect: (id) =>
     set({ view: 'inspect', inspectId: id, caseOpen: false, caseFlipped: false, foco: null }),
-  stopInspect: () => set({ view: 'cabin', inspectId: null, caseOpen: false, caseFlipped: false }),
+  stopInspect: () =>
+    set((s) => ({
+      view: 'cabin',
+      inspectId: null,
+      caseOpen: false,
+      caseFlipped: false,
+      guardadaEn: s.view === 'inspect' ? performance.now() : s.guardadaEn,
+    })),
 
   toggleCase: () => set((s) => ({ caseOpen: !s.caseOpen })),
   flipCase: () => set((s) => ({ caseFlipped: !s.caseFlipped })),

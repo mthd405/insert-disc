@@ -989,7 +989,8 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
     elegido = S().inspectId ?? ''
     if (elegido === id) break
     if (elegido) S().stopInspect()
-    await dormir(200)
+    // la fila no deja agarrar enseguida de guardar una caja (GRACIA_FILA_MS, Console.tsx)
+    await dormir(elegido ? 1000 : 200)
   }
   anota(
     'clic en el disco: a la mano',
