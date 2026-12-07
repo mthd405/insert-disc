@@ -428,11 +428,16 @@ const GESTOS: { mouse: ReactNode; tactil: ReactNode; gesto: string; hace: string
 ]
 
 function Leyenda() {
+  /*
+    Arranca PLEGADA (pedido de Santi): al abrir la pagina se ve solo el bloque
+    "CONTROLS SHOW", y la lista se despliega si la pedis. Si la dejaste abierta, la
+    proxima visita la recuerda abierta.
+  */
   const [oculta, setOculta] = useState(() => {
     try {
-      return localStorage.getItem(LEYENDA_KEY) === '1'
+      return localStorage.getItem(LEYENDA_KEY) !== '0'
     } catch {
-      return false
+      return true
     }
   })
   const cambiar = () => {
