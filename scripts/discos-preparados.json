@@ -168,24 +168,6 @@
       "tray: habia uno de la edicion anterior, borrado"
     ]
   },
-  "nevermind": {
-    "art": {
-      "front": "front.jpg",
-      "spine": "spine.jpg",
-      "back": "back.jpg",
-      "disc": "disc.jpg"
-    },
-    "palette": [
-      "#17528c",
-      "#2995ae",
-      "#0f91b0"
-    ],
-    "notas": [
-      "back: proporcion 1.275, trae los dos lomos",
-      "tray: no se bajo",
-      "tray: habia uno de la edicion anterior, borrado"
-    ]
-  },
   "off-the-wall": {
     "art": {
       "front": "front.jpg",

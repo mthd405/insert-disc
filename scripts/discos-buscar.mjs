@@ -69,7 +69,6 @@ const PRIMER_BATCH = [
   { slug: 'dire-straits', title: 'Dire Straits', artist: 'Dire Straits', year: 1978 },
   { slug: 'led-zeppelin-iv', title: 'Led Zeppelin IV', artist: 'Led Zeppelin', year: 1971, busca: 'Led Zeppelin IV' },
   { slug: 'rumours', title: 'Rumours', artist: 'Fleetwood Mac', year: 1977 },
-  { slug: 'nevermind', title: 'Nevermind', artist: 'Nirvana', year: 1991 },
   {
     slug: 'where-the-light-is',
     title: 'Where the Light Is: Live in Los Angeles',
