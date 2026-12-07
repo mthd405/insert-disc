@@ -3,9 +3,10 @@
  *
  * Dos cosas pasan acá, y la segunda es la que hace la mitad del realismo de toda la escena.
  *
- * 1. La lluvia está SINTETIZADA, no es un sample. Tres capas de ruido filtrado más gotas
- *    sueltas disparadas al azar. Así no hay loop que se note (un loop de lluvia de 10
- *    segundos se escucha repetir a los 30) y no hay que bajar ningún archivo.
+ * 1. La lluvia es GRABADA desde adentro de un auto (doc 12, G): el techo, el vidrio y la
+ *    calle de fondo, cada una en loops de dos minutos con fundido cruzado, y cada auto
+ *    que pasa con su propia grabacion, sincronizada con el auto que se ve. Hasta la
+ *    ronda 24 era ruido filtrado, y sonaba a eso.
  *
  * 2. La música pasa por un parlante de puerta de auto del 94 antes de llegarte. Sin graves
  *    debajo de 110 Hz, sin agudos arriba de 12 kHz, con el pico áspero en 2.5 kHz que tienen
@@ -13,6 +14,136 @@
  *    Si la música sale limpia de los parlantes, no estás en un auto: estás con auriculares
  *    mirando un render. Esto es lo que más barato convence.
  */
+
+/** ogg donde se pueda (Chrome, Firefox); mp3 donde no */
+const EXT =
+  typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"')
+    ? 'ogg'
+    : 'mp3'
+
+/**
+ * Las grabaciones de autos pasando, con el segundo en que cae el golpe de agua (lo
+ * anota scripts/lluvia_audio.py). La primera es la de los autos grandes.
+ */
+const PASADAS: [string, number][] = [
+  ['paso_a', 5.12],
+  ['paso_b', 6.53],
+]
+
+function hash(s: string) {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0
+  return h
+}
+
+interface Voz {
+  src: AudioBufferSourceNode
+  g: GainNode
+  pan: StereoPannerNode
+  buf: AudioBuffer
+  /** el segundo de la grabacion en que pasa el auto */
+  pico: number
+  /** la velocidad de reproduccion de partida, y la de ahora */
+  base: number
+  rate: number
+  /** por donde va la grabacion, en segundos de la grabacion, a la hora `t` del contexto */
+  pos: number
+  t: number
+}
+
+/** cuanto dura el loop de cada fondo, y cuanto el fundido cruzado al volver a empezar */
+const LOOP = 120
+const CRUCE = 6
+
+/**
+ * Un fondo de lluvia: una grabacion de 126 s que se repite cada 120 con un fundido
+ * cruzado de 6.
+ *
+ * Son DOS elementos de audio que se turnan, y no un `AudioBuffer` con `loop`: dos
+ * minutos en estereo, decodificados, son 46 MB de memoria por capa, y el elemento
+ * los va leyendo del archivo. Ademas un mp3 tiene relleno al principio y al final, y
+ * un loop exacto sobre eso chasquea; el fundido lo tapa.
+ *
+ * El cruce lo dispara `timeupdate` (cuatro veces por segundo): con seis segundos de
+ * fundido, un cuarto de segundo de imprecision no se oye.
+ */
+class Fondo {
+  private els: HTMLAudioElement[] = []
+  private gs: GainNode[] = []
+  private activo = 0
+  private cruzando = false
+  private timer = 0
+
+  constructor(
+    private ctx: AudioContext,
+    nombre: string,
+    salida: AudioNode,
+  ) {
+    const url = `/audio/${nombre}.${EXT}`
+    // cada visita empieza en otro punto del loop, y cada capa en uno distinto
+    const inicio = Math.random() * (LOOP - 20)
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio(i === 0 ? `${url}#t=${inicio.toFixed(1)}` : url)
+      // el segundo recien hace falta a los dos minutos: que no baje el archivo dos veces al entrar
+      el.preload = i === 0 ? 'auto' : 'metadata'
+      const g = ctx.createGain()
+      g.gain.value = i === 0 ? 1 : 0
+      ctx.createMediaElementSource(el).connect(g).connect(salida)
+      el.addEventListener('timeupdate', () => this.revisar())
+      // por si los temporizadores se durmieron (pestaña de fondo): que no quede mudo
+      el.addEventListener('ended', () => this.revisar(true))
+      this.els.push(el)
+      this.gs.push(g)
+    }
+    this.play()
+  }
+
+  play() {
+    void this.els[this.activo].play().catch(() => {})
+  }
+
+  private revisar(termino = false) {
+    const a = this.els[this.activo]
+    if (this.cruzando || (!termino && a.currentTime < LOOP)) return
+    this.cruzando = true
+    const sig = 1 - this.activo
+    const b = this.els[sig]
+    b.currentTime = 0
+    void b.play().catch(() => {})
+
+    // igual potencia: las dos tomas no estan correlacionadas, asi que seno y coseno
+    const n = 64
+    const sube = new Float32Array(n)
+    const baja = new Float32Array(n)
+    for (let i = 0; i < n; i++) {
+      sube[i] = Math.sin((i / (n - 1)) * Math.PI * 0.5)
+      baja[i] = Math.cos((i / (n - 1)) * Math.PI * 0.5)
+    }
+    const t = this.ctx.currentTime
+    const dur = termino ? 0.05 : CRUCE
+    for (const [g, curva] of [
+      [this.gs[this.activo], baja],
+      [this.gs[sig], sube],
+    ] as const) {
+      g.gain.cancelScheduledValues(t)
+      g.gain.setValueCurveAtTime(curva, t, dur)
+    }
+    this.timer = window.setTimeout(() => {
+      a.pause()
+      this.activo = sig
+      this.cruzando = false
+    }, dur * 1000 + 150)
+  }
+
+  parar() {
+    clearTimeout(this.timer)
+    for (const el of this.els) {
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
+    }
+  }
+}
 
 export class AudioEngine {
   ctx: AudioContext | null = null
@@ -25,8 +156,6 @@ export class AudioEngine {
   private rainDuck = 1
   private musicBus!: GainNode
 
-  private rainNodes: AudioBufferSourceNode[] = []
-  private dropTimer: number | null = null
 
   private el: HTMLAudioElement | null = null
   private elSource: MediaElementAudioSourceNode | null = null
@@ -95,8 +224,10 @@ export class AudioEngine {
    * sirve, y a esa altura ya está adentro de la escena. Se engancha una sola vez.
    */
   despertar() {
-    if (!this.ctx || this.ctx.state !== 'suspended') return
-    void this.ctx.resume()
+    if (!this.ctx) return
+    // los fondos son elementos de audio: tambien esperan el gesto para sonar
+    for (const f of this.fondos) f.play()
+    if (this.ctx.state === 'suspended') void this.ctx.resume()
   }
 
   /**
@@ -131,103 +262,165 @@ export class AudioEngine {
 
   /* ------------------------------------------------------------------ lluvia */
 
-  private noiseBuffer(seconds: number, pink = false) {
+  /** ruido blanco, para los sonidos de interaccion */
+  private noiseBuffer(seconds: number) {
     const ctx = this.ctx!
     const len = Math.floor(ctx.sampleRate * seconds)
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const d = buf.getChannelData(0)
-
-    if (!pink) {
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
-    } else {
-      // ruido rosa por el método de Voss: suena mucho más a lluvia que el blanco
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1
-        b0 = 0.99886 * b0 + w * 0.0555179
-        b1 = 0.99332 * b1 + w * 0.0750759
-        b2 = 0.969 * b2 + w * 0.153852
-        b3 = 0.8665 * b3 + w * 0.3104856
-        b4 = 0.55 * b4 + w * 0.5329522
-        b5 = -0.7616 * b5 - w * 0.016898
-        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11
-        b6 = w * 0.115926
-      }
-    }
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
     return buf
   }
 
-  private layer(buf: AudioBuffer, type: BiquadFilterType, freq: number, q: number, gain: number) {
-    const ctx = this.ctx!
-    const src = ctx.createBufferSource()
-    src.buffer = buf
-    src.loop = true
+  /*
+    DOC 12, G: LA LLUVIA ES GRABADA.
 
-    const f = ctx.createBiquadFilter()
-    f.type = type
-    f.frequency.value = freq
-    f.Q.value = q
+    La sintetizada sonaba a lo que era, ruido filtrado. Ahora son tres grabaciones
+    (ver CREDITS.md y scripts/lluvia_audio.py), cada una con su volumen, todas al
+    mismo bus: la barra de la lluvia y la bajada con la musica las mueven juntas.
 
-    const g = ctx.createGain()
-    g.gain.value = gain
-
-    src.connect(f).connect(g).connect(this.rainBus)
-    src.start()
-    this.rainNodes.push(src)
-    return g
-  }
-
+    Los niveles salen de medir: las tres juntas, a la salida del bus, dan lo mismo
+    que daba la sintetizada (-35 dB con la barra en 30 %).
+  */
   private buildRain() {
-    const pink = this.noiseBuffer(6, true)
-    const white = this.noiseBuffer(5)
-
-    // el siseo general del agua cayendo
-    const hiss = this.layer(white, 'bandpass', 2400, 0.6, 0.11)
-    // el cuerpo de la lluvia sobre el vidrio
-    this.layer(pink, 'bandpass', 900, 0.8, 0.3)
-    // el retumbe grave sobre el techo de chapa
-    this.layer(pink, 'lowpass', 260, 0.9, 0.42)
-
-    // rachas: la lluvia no es constante, sube y baja
     const ctx = this.ctx!
-    const lfo = ctx.createOscillator()
-    lfo.frequency.value = 0.055
-    const lfoGain = ctx.createGain()
-    lfoGain.gain.value = 0.045
-    lfo.connect(lfoGain).connect(hiss.gain)
-    lfo.start()
-
-    this.scheduleDrops()
+    for (const [nombre, nivel] of [
+      ['techo', 0.45],   // el golpeteo grave y cercano: la base
+      ['vidrio', 0.35],  // las gotas sobre el parabrisas y la ventanilla
+      ['calle', 0.4],    // la lluvia lejana y los neumaticos, del otro lado del vidrio
+    ] as const) {
+      const g = ctx.createGain()
+      g.gain.value = nivel
+      g.connect(this.rainBus)
+      this.fondos.push(new Fondo(ctx, nombre, g))
+    }
+    for (const [nombre] of PASADAS) void this.cargarPasada(nombre)
   }
 
-  /** Gotas gordas sueltas sobre la chapa. Es el detalle que delata que no es un loop. */
-  private scheduleDrops() {
-    const ctx = this.ctx!
-    const tick = () => {
-      const n = 1 + Math.floor(Math.random() * 3)
-      for (let i = 0; i < n; i++) {
-        const t = ctx.currentTime + Math.random() * 0.9
-        const src = ctx.createBufferSource()
-        src.buffer = this.noiseBuffer(0.05)
+  private fondos: Fondo[] = []
+  private pasadas = new Map<string, AudioBuffer>()
 
-        const f = ctx.createBiquadFilter()
-        f.type = 'bandpass'
-        f.frequency.value = 500 + Math.random() * 2600
-        f.Q.value = 3 + Math.random() * 7
-
-        const g = ctx.createGain()
-        const amp = 0.04 + Math.random() * 0.1
-        g.gain.setValueAtTime(0, t)
-        g.gain.linearRampToValueAtTime(amp, t + 0.004)
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05 + Math.random() * 0.12)
-
-        src.connect(f).connect(g).connect(this.rainBus)
-        src.start(t)
-        src.stop(t + 0.3)
-      }
-      this.dropTimer = window.setTimeout(tick, 350 + Math.random() * 500)
+  private async cargarPasada(nombre: string) {
+    try {
+      const r = await fetch(`/audio/${nombre}.${EXT}`)
+      const buf = await this.ctx!.decodeAudioData(await r.arrayBuffer())
+      this.pasadas.set(nombre, buf)
+    } catch {
+      /* sin esa pasada: los autos pasan callados */
     }
-    tick()
+  }
+
+  /*
+    LOS AUTOS QUE PASAN, SINCRONIZADOS CON EL AUTO QUE SE VE.
+
+    La grabacion de una pasada tiene su forma: se oye venir, el golpe de agua cuando
+    pasa al lado y se va. Lo que importa es que el golpe caiga cuando el auto PASA,
+    asi que no se dispara a una distancia fija: cada cuadro, para cada auto cerca, se
+    calcula cuanto le falta para el punto mas cercano (con su posicion y su velocidad
+    de ese momento, asi un auto que frena en el semaforo no suena) y la grabacion
+    arranca cuando eso coincide con lo que tarda ella en llegar a su pico.
+
+    El lado lo pone un paneo que sigue al auto cuadro a cuadro, en coordenadas de la
+    camara: si giras la cabeza, el auto suena de donde lo ves.
+  */
+  private voces = new Map<string, Voz>()
+
+  /**
+   * Para cada auto cerca, cada cuadro. `x`, `z` es donde esta respecto de la camara,
+   * en coordenadas de la camara (x a la derecha, z hacia atras); `vx`, `vz` su
+   * velocidad en las mismas coordenadas. `grande` es colectivo o camioneta.
+   */
+  autoCerca(clave: string, x: number, z: number, vx: number, vz: number, grande = false) {
+    const c = this.ctx
+    if (!c || c.state !== 'running') return
+    const ahora = c.currentTime
+    const d = Math.hypot(x, z)
+    const v2 = vx * vx + vz * vz
+    const acercandose = x * vx + z * vz < 0
+    // parado no suena; y a mas de 40 m/s es el salto de punta a punta del anillo, no un auto
+    const anda = v2 >= 1 && v2 <= 1600
+    const tCerca = anda ? -(x * vx + z * vz) / v2 : Infinity
+
+    const voz = this.voces.get(clave)
+    if (voz) {
+      voz.pos += (ahora - voz.t) * voz.rate
+      voz.t = ahora
+      if (voz.pos < voz.buf.duration) {
+        voz.pan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, x / Math.max(d, 1.5))), ahora, 0.05)
+        /*
+          LA GRABACION SIGUE AL AUTO. El momento del paso se calcula al arrancar con
+          la velocidad de ese instante, y un auto que sale del semaforo acelerando, o
+          que frena detras de otro, llegaba hasta seis segundos antes o despues que
+          su golpe de agua. Asi que cada cuadro se vuelve a calcular y la grabacion
+          se apura o se frena un poco para llegar a su pico a la vez que el auto. Es
+          un cambio de tono de unos semitonos, que en un auto que pasa se lee como lo
+          que es: un auto mas rapido o mas lento.
+        */
+        const resta = voz.pico - voz.pos
+        if (resta > 0.25) {
+          /*
+            Si el auto frena antes de pasar (el semaforo de la avenida) o se aleja
+            tanto del horario que ni apurando ni frenando la grabacion llega, la
+            grabacion se apaga de a poco y se vuelve a arrancar, en el punto justo,
+            cuando el auto este de nuevo en camino.
+          */
+          const quiere = acercandose && anda ? resta / tCerca : 0
+          if (quiere < voz.base * 0.6 || quiere > voz.base * 1.6) {
+            this.soltar(clave, voz, 0.6)
+          } else {
+            voz.rate += (Math.max(voz.base * 0.78, Math.min(voz.base * 1.3, quiere)) - voz.rate) * 0.08
+            voz.src.playbackRate.setValueAtTime(voz.rate, ahora)
+            return
+          }
+        } else return
+      } else {
+        // termino: se puede volver a disparar cuando el auto ya se alejo
+        if (acercandose) return
+        this.voces.delete(clave)
+      }
+    }
+    if (!anda || tCerca <= 0) return
+    const dCerca = Math.hypot(x + vx * tCerca, z + vz * tCerca)
+    if (dCerca > 40) return
+
+    const [nombre, pico] = PASADAS[grande ? 0 : Math.abs(hash(clave)) % PASADAS.length]
+    const buf = this.pasadas.get(nombre)
+    if (!buf) return
+    const base = grande ? 0.86 : 1
+    const adelanto = pico / base
+    if (tCerca > adelanto) return
+
+    const src = c.createBufferSource()
+    src.buffer = buf
+    src.playbackRate.value = base
+    const g = c.createGain()
+    /*
+      Mas empinado que la distancia sola: un auto a 25 m, del otro lado de los vidrios
+      cerrados y de la lluvia, casi no llega. Los de la avenida pasan cada pocos
+      segundos y con la ley de la distancia sola tapaban la calle de fondo.
+    */
+    g.gain.value = 0.6 * Math.pow(3 / (3 + dCerca), 1.5)
+    const pan = c.createStereoPanner()
+    pan.pan.value = Math.max(-0.9, Math.min(0.9, x / Math.max(d, 1.5)))
+    src.connect(g).connect(pan).connect(this.rainBus)
+    // si el auto ya esta mas cerca de lo que la grabacion necesita, arranca adelantada
+    const desde = (adelanto - tCerca) * base
+    if (desde > 0.5) {
+      // empezar en el medio de la grabacion chasquearia: entra en medio segundo
+      const nivel = g.gain.value
+      g.gain.setValueAtTime(0, ahora)
+      g.gain.linearRampToValueAtTime(nivel, ahora + 0.5)
+    }
+    src.start(ahora, desde)
+    this.voces.set(clave, { src, g, pan, buf, pico, base, rate: base, pos: desde, t: ahora })
+  }
+
+  private soltar(clave: string, voz: Voz, tiempo: number) {
+    const t = this.ctx!.currentTime
+    voz.g.gain.cancelScheduledValues(t)
+    voz.g.gain.setTargetAtTime(0, t, tiempo / 4)
+    voz.src.stop(t + tiempo)
+    this.voces.delete(clave)
   }
 
   /* ------------------------------------------------------------------ música */
@@ -365,7 +558,7 @@ export class AudioEngine {
 
   /* ------------------------------------------------------- sonidos de interacción
    *
-   * Todo sintetizado, como la lluvia: ni un sample.
+   * Sintetizados: son golpes cortos y conviene que cada uno salga distinto.
    *
    * Un objeto suena por lo que es. El plástico de una caja de CD es duro, hueco y
    * chico, así que su golpe es corto y agudo con un cuerpo resonante de unos
@@ -456,83 +649,19 @@ export class AudioEngine {
     src.start(t)
   }
 
-  /**
-   * Un auto que pasa.
-   *
-   * El efecto Doppler no es un adorno: es la única razón por la que el oído sabe que
-   * algo pasó AL LADO y no de frente. Mientras se acerca, las ondas llegan apretadas
-   * y el sonido sube; cuando se aleja, se estiran y baja. El salto ocurre justo en el
-   * punto más cercano, y es brusco: por eso el barrido de frecuencia está partido en
-   * dos tramos con un quiebre en el medio y no es una rampa suave.
-   *
-   * El sonido en sí son dos capas, que es de lo que está hecho un auto pasando sobre
-   * asfalto mojado: el ruido de los neumáticos desplazando agua (ruido de banda ancha,
-   * agudo) y el motor (ruido grave, filtrado bajo). En lluvia la primera domina.
-   *
-   * `lado` va de -1 a 1 y es por dónde pasa. La panoramización recorre el estéreo
-   * durante la pasada, que es lo que termina de ubicarlo en el espacio.
-   */
-  passBy(lado = -1, velocidad = 1, lejania = 1) {
-    const c = this.ctx
-    if (!c) return
-    const t = c.currentTime
-    const dur = 1.9 / velocidad
-    const cerca = t + dur * 0.45        // el momento del paso
-
-    const g = c.createGain()
-    const pan = c.createStereoPanner()
-    g.connect(pan).connect(this.master)
-
-    // sube al acercarse y cae al alejarse, con el pico en el punto mas cercano
-    const vol = 0.085 / (0.6 + lejania)
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(vol, cerca)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-
-    // la panoramica cruza: se acerca por un lado y se va por el otro
-    pan.pan.setValueAtTime(lado * 0.85, t)
-    pan.pan.linearRampToValueAtTime(-lado * 0.85, t + dur)
-
-    // neumaticos sobre agua
-    const neu = c.createBufferSource()
-    neu.buffer = this.noiseBuffer(dur + 0.3)
-    const bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.Q.value = 0.7
-    bp.frequency.setValueAtTime(900, t)
-    bp.frequency.linearRampToValueAtTime(1500, cerca)      // acercandose: sube
-    bp.frequency.linearRampToValueAtTime(620, t + dur)     // alejandose: cae
-    neu.connect(bp).connect(g)
-
-    // motor
-    const mot = c.createBufferSource()
-    mot.buffer = this.noiseBuffer(dur + 0.3)
-    const lp = c.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(210, t)
-    lp.frequency.linearRampToValueAtTime(330, cerca)
-    lp.frequency.linearRampToValueAtTime(150, t + dur)
-    const mg = c.createGain()
-    mg.gain.value = 0.55
-    mot.connect(lp).connect(mg).connect(g)
-
-    neu.start(t)
-    mot.start(t)
-    neu.stop(t + dur + 0.2)
-    mot.stop(t + dur + 0.2)
-  }
-
   dispose() {
-    if (this.dropTimer) clearTimeout(this.dropTimer)
-    this.rainNodes.forEach((n) => {
-      try {
-        n.stop()
-      } catch {
-        /* ya parado */
-      }
-    })
+    for (const f of this.fondos) f.parar()
+    this.fondos = []
+    this.voces.clear()
     this.stopTrack()
     void this.ctx?.close()
+    this.ctx = null
+    /*
+      Que se pueda volver a armar: en desarrollo React monta todo dos veces, y con
+      `?auto=1` la escena arranca antes del segundo montaje. Sin esto el motor quedaba
+      con el contexto cerrado y la escena muda.
+    */
+    this.started = false
   }
 }
 

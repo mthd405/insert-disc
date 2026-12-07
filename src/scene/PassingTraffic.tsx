@@ -61,6 +61,12 @@ const GENTE = (() => {
   return v === null ? true : v !== '0'
 })()
 
+/* temporales del sonido de los autos, para no crear vectores por cuadro */
+const aqui = new THREE.Vector3()
+const vel = new THREE.Vector3()
+const rel = new THREE.Vector3()
+const inv = new THREE.Quaternion()
+
 const Z_START = 38
 const Z_END = -66
 const SPAN = Z_START - Z_END
@@ -289,7 +295,8 @@ function texturaVentanillas() {
 function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
   const group = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
-  const sono = useRef(false)
+  const antes = useRef<THREE.Vector3 | null>(null)
+  const clave = `${cfg.via ?? 'calle'}:${cfg.lane}:${cfg.offset}`
   const m = MEDIDAS[cfg.tipo]
 
   /** lo que se prende y se apaga, agarrado una vez */
@@ -455,23 +462,25 @@ function PassingCar({ cfg, headlight }: { cfg: CarCfg; headlight: boolean }) {
       for (const l of luces.current) l.mat.color.copy(l.base).multiplyScalar(fade)
     }
 
+    /*
+      DOC 12, G: EL SONIDO SIGUE AL AUTO. Cada cuadro, donde esta y a que velocidad va
+      respecto de la camara; el motor de audio decide cuando arrancar la grabacion
+      para que el golpe de agua caiga justo cuando pasa (ver `autoCerca`). Tambien los
+      de la avenida, que cruzan de un lado al otro del parabrisas, lejos y bajito.
+    */
+    g.getWorldPosition(aqui)
+    if (dt > 0 && antes.current && aqui.distanceToSquared(state.camera.position) < 60 * 60) {
+      vel.copy(aqui).sub(antes.current).divideScalar(dt)
+      rel.copy(aqui)
+      state.camera.worldToLocal(rel)
+      vel.applyQuaternion(inv.copy(state.camera.quaternion).invert())
+      audio.autoCerca(clave, rel.x, rel.z, vel.x, vel.z, cfg.tipo === 'colectivo' || cfg.tipo === 'camioneta')
+    }
+    ;(antes.current ??= new THREE.Vector3()).copy(aqui)
+
     if (enAvenida) {
       for (const s of stop.current) s.visible = frenando
       return
-    }
-
-    /*
-      El sonido se dispara cuando el auto entra en el tramo cercano, no cuando ya
-      esta al lado: un auto se escucha ANTES de verse pasar, y si el audio arranca
-      en el punto mas cercano se pierde justo la parte que el oido usa para saber
-      que algo se acerca.
-      `sono` evita repetirlo mientras sigue adentro del tramo.
-    */
-    const lejos = Math.abs(z) > 26
-    if (lejos) sono.current = false
-    else if (!sono.current && Math.abs(z) < 24) {
-      sono.current = true
-      audio.passBy(cfg.lane < -3 ? -1 : 1, cfg.speed * 26, Math.abs(cfg.lane) / 4)
     }
 
     const dist = Math.abs(z)
