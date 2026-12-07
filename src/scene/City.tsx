@@ -446,12 +446,53 @@ function Neon({
  * Los tubos son barras horizontales con separacion: un cartel de neon no es un panel
  * parejo, y esa estructura se ve en el reflejo. Un rectangulo liso se delata.
  */
+/*
+  DOC 10, B1: EL CARTEL DEL KIOSCO SE LEIA COMO UN COLECTIVO.
+
+  El de arriba del puesto de diarios tenia tres tubos iguales, horizontales, sobre una
+  caja oscura mas ancha que alta, a diez metros y detras del retrovisor. Desenfocado
+  por la lente y por el agua eso es exactamente la fila de ventanillas encendidas de un
+  colectivo con la cola en sombra: nadie podia decir que era. Lo que hace que un neon se
+  lea como neon aunque este borroso es que sus tubos dibujan LETRAS —trazos de largo
+  distinto, verticales y curvas— y no franjas parejas.
+
+  Asi que ese cartel ahora dice KIOSCO en tubo: el texto trazado (no relleno) con el
+  grosor de un tubo, sobre la misma caja oscura. El area encendida queda parecida a la
+  de los tres tubos, asi que la sonda de entorno —para eso estaba el cartel— sigue
+  recibiendo la misma luz.
+*/
+function texturaDeNeon(texto: string, aspecto: number) {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = Math.round(1024 / aspecto)
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, c.width, c.height)
+  let tam = c.height * 0.86
+  ctx.font = `700 ${tam}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`
+  const ancho = ctx.measureText(texto).width
+  if (ancho > c.width * 0.92) {
+    tam *= (c.width * 0.92) / ancho
+    ctx.font = `700 ${tam}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`
+  }
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = tam * 0.085
+  ctx.strokeText(texto, c.width / 2, c.height * 0.54)
+  const t = new THREE.CanvasTexture(c)
+  t.anisotropy = 4
+  return t
+}
+
 function CartelCerca({
   position,
   size,
   color,
   rotY = -Math.PI / 2,
   poste = false,
+  letrero,
 }: {
   position: [number, number, number]
   size: [number, number]
@@ -459,9 +500,12 @@ function CartelCerca({
   rotY?: number
   /** un pie desde la vereda hasta la caja, para los que estan parados en el piso */
   poste?: boolean
+  /** si lo tiene, los tubos dibujan esta palabra en vez de franjas */
+  letrero?: string
 }) {
   const [w, h] = size
   const tubos = Math.max(3, Math.round(h / 0.22))
+  const neon = useMemo(() => (letrero ? texturaDeNeon(letrero, w / h) : null), [letrero, w, h])
   const piso = -position[1] + 0.07
   const abajo = -(h + 0.26) / 2
   return (
@@ -488,13 +532,23 @@ function CartelCerca({
         <planeGeometry args={[w + 0.26, h + 0.26]} />
         <meshStandardMaterial color="#09090b" roughness={0.9} />
       </mesh>
-      {/* el fondo encendido, mas apagado que los tubos */}
+      {/* el fondo encendido, mas apagado que los tubos. Detras de un letrero va casi
+          negro: un panel parejo encendido detras de las letras vuelve a ser un
+          rectangulo de luz, que es lo que habia que sacar */}
       <mesh>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial color={esc(color, 0.26 * NOCHE.lugares)} />
+        <meshBasicMaterial color={esc(color, (neon ? 0.05 : 0.26) * NOCHE.lugares)} />
       </mesh>
+      {neon && (
+        <mesh position={[0, 0, 0.015]}>
+          <planeGeometry args={[w, h]} />
+          {/* al 55 %: el trazo de las letras tiene mas area encendida que los tres tubos
+              y a pleno florecia en un solo manchon donde no se leia ninguna letra */}
+          <meshBasicMaterial map={neon} color={esc(color, NOCHE.fuentes * 0.55)} transparent alphaTest={0.02} />
+        </mesh>
+      )}
       {/* los tubos */}
-      {Array.from({ length: tubos }, (_, i) => {
+      {!neon && Array.from({ length: tubos }, (_, i) => {
         const y = (i / (tubos - 1) - 0.5) * (h - 0.1)
         return (
           <mesh key={i} position={[0, y, 0.015]}>
@@ -732,7 +786,7 @@ export function City() {
         nivel de 255.
       */}
       <PuestoDeDiarios position={[2.3, 0, -10.2]} />
-      <CartelCerca position={[2.3, 1.22, -10.2]} size={[2.2, 0.62]} color={[7.0, 1.9, 0.5]} rotY={0} />
+      <CartelCerca position={[2.3, 1.22, -10.2]} size={[2.2, 0.62]} color={[7.0, 1.9, 0.5]} rotY={0} letrero="KIOSCO" />
 
       {/* vidriera de un local. Tiene que leerse como luz adentro de un local, no como
           un panel reventado: a 6 m de la cara, un valor alto se come medio cuadro */}
