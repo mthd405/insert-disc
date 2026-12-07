@@ -251,7 +251,6 @@ vec4 runLayer(vec2 p, float cols, float t, float seed, float alto){
   vec3 h = hash32(vec2(col, seed));
   if (h.x > 0.42) return vec4(0.0);
 
-  float speed = (0.05 + h.y * 0.12) / alto;
   // zigzag: el agua no baja derecho, sigue la suciedad del vidrio
   float wig = sin(p.y * 90.0 + h.z * 6.28) * 0.0015 + sin(p.y * 30.0 + h.y * 6.28) * 0.0028;
   float cx = (col + 0.5) / cols + wig;
@@ -268,7 +267,26 @@ vec4 runLayer(vec2 p, float cols, float t, float seed, float alto){
     ENCIMA de la cabeza, que es lo correcto justamente para una gota que baja: lo que
     queda atras queda arriba.
   */
-  float head = (1.0 - fract(h.z + t * speed)) * alto;
+  /*
+    DOC 10, C1: A TIRONES Y DESPACIO.
+
+    Bajaban de corrido a 5-17 cm por segundo (y casi el triple en las ventanillas):
+    eso es una manguera, no lluvia sobre un auto parado. En un vidrio quieto la gota que
+    se suelta no baja pareja: se queda, junta agua de las de abajo, da un tiron de un
+    centimetro y se vuelve a frenar contra la siguiente. Y no esta siempre: una columna
+    tiene una gota bajando un rato y despues nada, hasta que otra pesa lo suficiente.
+
+    Asi que el avance es una escalera suavizada: cada tanto un tiron de 1 a 3 cm que
+    dura medio intervalo, y quieto el resto. El promedio queda entre 4 y 27 mm por
+    segundo. Y el ciclo es mas largo que el vidrio: entre que una llega abajo y aparece
+    la siguiente pasa un rato sin nada en esa columna.
+  */
+  float tirones = 0.35 + h.y * 0.5;                 // por segundo
+  float paso = 0.012 + h.x * 0.045;                 // metros por tiron
+  float s = t * tirones + h.z * 37.0;
+  float avance = (floor(s) + smoothstep(0.5, 1.0, fract(s))) * paso;
+  float yRec = mod(avance + h.z * alto, alto * 1.7);
+  float head = alto - yRec;
   float dy = p.y - head;
 
   float r = 0.0022 + h.y * 0.0032;
@@ -711,7 +729,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     parado.
   */
   float columnas = mix(11.0, 28.0, vert);
-  float apuro = mix(0.7, 2.8, vert);              // la vertical escurre mas rapido
+  // la vertical escurre mas rapido, pero no el cuadruple: con el auto parado tambien
+  // ahi la gota se frena y arranca (doc 10, C1; antes 0,7 y 2,8)
+  float apuro = mix(0.8, 1.5, vert);
 
   vec4 hilo = topmost(runLayer(pv, columnas,        t * apuro, 3.0,  alto),
                       runLayer(pv, columnas * 1.55, t * apuro, 71.0, alto));
