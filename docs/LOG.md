@@ -1,5 +1,107 @@
 # LOG de la sesión larga
 
+## Ronda 22 — doc 10
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 43 de 43 pasos, cero fallos, cero errores de consola, 72,6 s.
+Peor cuadro: 32,2 ms.** Se corrió con UN disco, no con los 19 que pide el punto F1: es la
+regla de Santi (todos los discos pasan por el mismo código, si anda uno andan todos). Se
+corrió después del bloque D (43/43, peor cuadro 32,7 ms) y después del E (43/43, 32,2 ms).
+La prueba suma dos pasos nuevos de D3: "se queda mirando la radio" al poner el disco y
+"clic afuera: se aleja de la radio".
+
+### A — ARTEFACTOS
+
+1. **Las dos manchas de abajo** (`capturas/A1-manchas-antes-despues.jpg`). Eran dos
+   repisas reales a la altura de las rodillas (el borde del panel de la puerta y el
+   costado del túnel), fuera de foco y encendidas por el mapa de entorno, que les daba
+   luz de techo aunque estén debajo del tablero. Una caja simétrica sobre el túnel apaga
+   el entorno y baja el horneado en los dos huecos; ahora se leen como un canto en sombra.
+2. **El lado del acompañante** (`capturas/A2-acompanante-antes-despues.jpg`). El ruido
+   eran gotas lejanas convertidas en anillos cuadrados de un píxel: lejos, cada gota se
+   dibuja llena y con borde suave. El grano de película pasó a escala de píxel.
+3. **Destellos y línea violeta** (`capturas/A3-destellos-y-linea-antes-despues.jpg`).
+   Los cuatro LEDs del tablero bajan por debajo del umbral del bloom: sin estrellas
+   quietas. La línea violeta era una cara rota del modelo (un vértice suelto junto al
+   tirador de la puerta): se anula al cargar, sin tocar la forma de nada.
+
+### B — LUZ
+
+1. **Lo de detrás del retrovisor** (`capturas/B1-cartel-kiosco-antes-despues.jpg`). Eran
+   tres tubos de neón parejos de un cartel y se leían como un colectivo. Ahora el cartel
+   dice KIOSCO en letras de neón.
+2. **El retrovisor** (`capturas/B2-retrovisor-antes-despues.jpg`). Carcasa de plástico
+   negro con un filo cálido de fresnel, y en el vidrio la calle de atrás (sodio, rojos,
+   un faro) con paralaje.
+3. **Los rebotes** (`capturas/B3-rebotes-antes-despues.jpg`). Rebote ámbar y rojo de la
+   calle sobre lo que mira al parabrisas, el techo apenas tocado cerca del vidrio y los
+   cantos con filo. Costo medido en GPU: 6,17 contra 6,62 ms, dentro del ruido.
+
+### C — LLUVIA
+
+1. **Más lenta** (`capturas/C1-gotas-a-tirones.jpg`). Las gotas avanzan a tirones,
+   quietas la mayor parte del tiempo, y cada columna suelta una de a ratos.
+2. **Todo el vidrio cubierto** (`capturas/C2-vidrios-cubiertos-antes-despues.jpg`). Sobre
+   la calle negra cada gota junta un poco del resplandor del cielo y tiene filo: ya no
+   quedan zonas lisas.
+
+### D — INTERACCIÓN Y PISTAS
+
+1. **La pista del apoyabrazos** (`capturas/D1-pista-apoyabrazos.png`). Con 6 s sin un
+   clic, la rueda o una tecla (mover el mouse no cuenta), el contorno rayado de la tapa
+   late una vez y arriba del borde de la tapa aparece "OPEN THE ARMREST". Se repite cada
+   16 s hasta la primera vez que se abre, y después nunca más en esa visita. Desde la
+   pose de cabina la tapa asoma abajo a la derecha, así que el cartel apunta a su borde
+   delantero y no a su centro, que queda fuera del cuadro.
+2. **La tecla de la luz** (`capturas/D2-interruptor-respira.png`). Con el apoyabrazos
+   abierto, enfocado y la luz apagada, el LED respira (de 0,1 a 0,55 en 2,6 s) y el
+   contorno de la tecla late una vez por apertura. La primera vez que se usa, se acaba.
+3. **La cámara se queda en la radio.** Al poner un disco el foco queda en la radio. Se
+   sale con la rueda hacia abajo o con un clic en cualquier lugar que no sea algo que se
+   toca; un clic sobre el frente de la radio no te saca.
+
+### E — INTERFAZ (`capturas/E-ui-antes-despues.jpg`)
+
+Todo con el sistema de `capturas/04-referencia-ui.png`: mono en mayúsculas, bloques con
+esquinas de 3 px, fondo = el color oscurecido, etiqueta en el tono medio y valor en el
+pleno. Sin sombras, degradados, bordes ni desenfoque.
+
+1. **Una barra abajo a la izquierda**: CREDITS y el slider partido. A la izquierda
+   RAIN XX% en ámbar, a la derecha XX% QUIET en gris, y entre los dos un tirador blanco
+   fino. Debajo sigue un `input range` de verdad (teclado y lector de pantalla); su
+   pulgar mide lo mismo que el hueco del tirador, y medido, el tirador cae a 0,01 px de
+   donde el navegador pone el valor.
+2. **La leyenda de controles**, al costado derecho, a media altura (lejos de la barra y
+   del apoyabrazos, que es donde sale la pista). Cuatro gestos con icono de mouse y de
+   panel táctil: DRAG TO ROTATE, DOUBLE CLICK TO OPEN, CLICK TO TAKE, SCROLL DOWN TO GO
+   BACK. CONTROLS HIDE la oculta y queda oculta en la próxima visita. Reemplaza al
+   renglón de atajos de teclado.
+3. **El disco puesto y el cartel del cursor**, en el mismo sistema. El disco va en el
+   verde del display: PLAYING o PAUSED y el disco. El cartel del cursor es un bloque
+   gris y la pista del apoyabrazos uno ámbar. También pasaron al sistema el botón de
+   silencio, la ficha del disco en la mano y el panel de créditos.
+
+Los tres puntos comparten las mismas variables y los mismos bloques, así que van en un
+solo commit.
+
+### PENDIENTE
+
+- **La corrida con los 19 discos** no se hizo (regla de un disco). Si se quiere el número
+  completo: `?prueba=flujo` sin `discos=1`, unos 16 minutos.
+- **El peor cuadro de la prueba es 32 ms**; en la ronda 21 era 16,1 ms. No se buscó la
+  causa en esta ronda. Puede ser la máquina o el Chrome manejado por CDP, o algo de lo
+  nuevo; hay que medirlo.
+- **El cartel del cursor ya no lleva corchetes** (`[Open the armrest]` → `OPEN THE
+  ARMREST`), porque el sistema de la referencia no los usa. Si se los quiere de vuelta,
+  es una línea.
+- **Los LEDs de DashDetails pisan la radio** (viene del doc 08). No se tocaron, a la
+  espera de que Santi lo pida.
+- **El doc 11** (referencia de Jav) está en `docs/` y dice "después del doc 10". No se
+  empezó.
+
 ## Ronda 21 — doc 09: el flujo del CD, el interruptor, la ventanilla, el drama y la calle
 
 ### LA PRUEBA
