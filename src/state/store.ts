@@ -323,7 +323,13 @@ export const useStore = create<State>((set, get) => ({
       caseOpen: false,
       caseFlipped: false,
       openDrawer: null,
-      foco: null,
+      /*
+        Doc 10, D3: la camara se QUEDA en la radio. Antes volvia sola a la vista de
+        manejo en cuanto el disco entraba, y te perdias justo lo que acababas de hacer:
+        el disco tragado, READING, el primer tema en el display. Sale el que quiere, con
+        la rueda hacia abajo o con un clic afuera (ver `onPointerMissed` en App.tsx).
+      */
+      foco: 'radio',
       // al poner el disco se cierra el apoyabrazos: tenes una mano ocupada
       consoleOpen: false,
       hoverId: null,

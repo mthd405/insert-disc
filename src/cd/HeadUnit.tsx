@@ -856,6 +856,18 @@ export function HeadUnit() {
           <planeGeometry args={[W + 0.006, H + 0.006]} />
         </mesh>
       )}
+      {/*
+        EL FRENTE SE TRAGA LOS CLICS (doc 10, D3). Con el equipo enfocado, un clic que
+        no le pega a nada que responda te aleja (App.tsx). Pero el frente esta lleno de
+        cosas chicas, y errarle por dos milimetros a un boton no es "hacer clic afuera".
+        Este plano va DETRAS de los botones —el rayo les pega a ellos primero— y
+        absorbe el resto del frente sin hacer nada.
+      */}
+      {enfocada && (
+        <mesh position={[0, 0, -0.003]} visible={false} userData={{ clicInvisible: true }} onClick={(e) => e.stopPropagation()}>
+          <planeGeometry args={[W + 0.03, H + 0.03]} />
+        </mesh>
+      )}
 
       {/*
         RANURA DEL CD. El blanco es un plano invisible un poco mas grande que la

@@ -1016,6 +1016,8 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
   // --- 7. READING y que suene
   anota('READING', S().leyendo, S().leyendo ? undefined : 'no paso por leyendo')
   anota('arranca solo', await hasta(() => !S().leyendo && S().playing, 6000))
+  // doc 10, D3: la camara no vuelve sola a la vista de manejo
+  anota('se queda mirando la radio', S().foco === 'radio', `foco=${S().foco}`)
 
   // --- 8. siguiente y anterior. Los botones solo responden con el equipo enfocado
   S().mirar('radio')
@@ -1421,6 +1423,32 @@ async function casosDeError(pasos: Paso[]) {
       anota('rueda abajo: se aleja de la radio', await hasta(() => S().foco === null, 1000), `foco=${S().foco}`)
     } else anota('rueda abajo: se aleja de la radio', false, 'no se pudo apuntar: ' + porQueNo('boton', 'next'))
   } else anota('rueda arriba sobre el equipo: te acerca', false, 'el puntero no alcanzo al equipo')
+
+  /*
+    Doc 10, D3: con la radio enfocada, un clic afuera te aleja, y un clic sobre el
+    frente del equipo que no le pega a ningun boton NO. Se busca un punto donde no haya
+    nada que responda (sin cartel): el techo, arriba a la izquierda.
+  */
+  S().mirar('radio')
+  await camaraQuieta()
+  {
+    const c = document.querySelector('canvas')!.getBoundingClientRect()
+    let afuera: { x: number; y: number } | null = null
+    for (const [fx, fy] of [[0.08, 0.08], [0.5, 0.05], [0.15, 0.5], [0.9, 0.08]]) {
+      const q = { x: c.width * fx, y: c.height * fy }
+      await mover(q.x, q.y)
+      await cuadro()
+      await cuadro()
+      if (!S().hover) {
+        afuera = q
+        break
+      }
+    }
+    if (afuera) {
+      await clic(afuera.x, afuera.y)
+      anota('clic afuera: se aleja de la radio', await hasta(() => S().foco === null, 1000), `foco=${S().foco}`)
+    } else anota('clic afuera: se aleja de la radio', false, 'no hubo un punto sin nada que responda')
+  }
 
   await camaraQuieta()
   const tapaR = await apuntarConPaciencia('tapa')

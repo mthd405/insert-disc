@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { useAudio } from './audio/useAudio'
 import { Scene } from './scene/Scene'
+import { useStore } from './state/store'
 import { Cargando } from './ui/Cargando'
 import { Hud } from './ui/Hud'
 
@@ -190,6 +191,18 @@ export function App() {
         }}
         camera={{ fov: 37.8, near: 0.05, far: 220, position: [-0.3657, 0.782, 0.9569] }}
         events={eventosVisibles}
+        /*
+          CLIC AFUERA DE LA RADIO: TE ALEJA (doc 10, D3). Ahora que al poner un disco la
+          camara se queda en el equipo, tiene que haber una salida con el mouse ademas
+          de la rueda: un clic que no le pega a nada que responda. Solo con la radio
+          enfocada; el frente del equipo tiene un plano que se traga los clics (ver
+          HeadUnit), asi que errarle por un pelo a un boton no te saca.
+        */
+        onPointerMissed={(e) => {
+          if (e.button !== 0) return
+          const s = useStore.getState()
+          if (s.view === 'cabin' && s.foco === 'radio' && !s.discoEnMano) s.mirar(null)
+        }}
         onCreated={({ gl }) => {
           gl.setClearColor('#04060a')
           /*
