@@ -78,26 +78,6 @@
       "tray"
     ]
   },
-  "cancion-animal": {
-    "mbid": "43500162-0628-431f-90e4-8417eec3b6b5",
-    "tiene": {
-      "front": {
-        "id": 43315476126,
-        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315476126.jpg"
-      },
-      "back": {
-        "id": 43315477124,
-        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315477124.jpg"
-      },
-      "disc": {
-        "id": 43315477574,
-        "url": "https://coverartarchive.org/release/43500162-0628-431f-90e4-8417eec3b6b5/43315477574.jpg"
-      }
-    },
-    "falta": [
-      "tray"
-    ]
-  },
   "amor-amarillo": {
     "mbid": "931e4737-f1a6-46dd-87ba-6bc1580837cc",
     "tiene": {

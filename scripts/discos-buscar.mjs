@@ -61,7 +61,6 @@ const PRIMER_BATCH = [
   { slug: 'in-rainbows', title: 'In Rainbows', artist: 'Radiohead', year: 2007 },
   { slug: 'oktubre', title: 'Oktubre', artist: 'Patricio Rey y sus Redonditos de Ricota', year: 1986 },
   { slug: 'clics-modernos', title: 'Clics Modernos', artist: 'Charly García', year: 1983 },
-  { slug: 'cancion-animal', title: 'Canción Animal', artist: 'Soda Stereo', year: 1990 },
   { slug: 'amor-amarillo', title: 'Amor Amarillo', artist: 'Gustavo Cerati', year: 1993 },
   { slug: 'ten', title: 'Ten', artist: 'Pearl Jam', year: 1991 },
   { slug: 'currents', title: 'Currents', artist: 'Tame Impala', year: 2015 },
