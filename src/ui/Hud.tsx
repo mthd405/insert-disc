@@ -5,6 +5,7 @@ import { audio } from '../audio/AudioEngine'
 import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
 import { pista } from './pistas'
 import { gestoUsado, sentidoZoom, usarGesto } from './rueda'
+import logoSvg from '../../public/brand/mthd_logo.svg?raw'
 
 /**
  * La interfaz es lo más chica posible a propósito. Todo lo que se puede hacer con el objeto
@@ -562,17 +563,29 @@ function Mudo() {
 }
 
 /**
- * La firma: el logo de mthd_405, chico, arriba a la derecha (doc 12, E3).
+ * La firma: el logo de mthd_405 arriba a la derecha (doc 12, E3).
  *
- * Va dibujado con el SVG como MASCARA y el color de la interfaz de fondo, no como
- * imagen: asi toma exactamente el claro de los valores de la UI, sin un PNG blanco
- * que se vea distinto del texto de al lado. Mismo bloque, mismo alto y mismo radio
- * que el resto, y la misma regla de la barra: a media luz hasta que le pasas el mouse.
+ * DOC 13, B: sin recuadro, un 20 % mas grande (de 16 a 19 px) y dibujado como SVG en
+ * la pagina, no como mascara: la mascara se rasterizaba a 16 px y al agrandarla se
+ * veia el escalon. Ahora es el mismo trazado del archivo de la marca, vectorial a
+ * cualquier tamaño y a cualquier densidad de pantalla. El color sigue siendo el de
+ * los valores de la UI, y la misma regla de la barra: a media luz hasta que le pasas
+ * el mouse.
  */
+const LOGO = (() => {
+  const vb = /viewBox="([^"]+)"/.exec(logoSvg)?.[1] ?? '0 0 185.48 185.48'
+  const d = [...logoSvg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1])
+  return { vb, d }
+})()
+
 function Firma() {
   return (
     <div className="firma" role="img" aria-label="mthd_405" title="mthd_405">
-      <span className="firma-logo" />
+      <svg className="firma-logo" viewBox={LOGO.vb} aria-hidden="true">
+        {LOGO.d.map((d, i) => (
+          <path key={i} d={d} />
+        ))}
+      </svg>
     </div>
   )
 }
