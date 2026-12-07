@@ -107,7 +107,6 @@ const PRIMER_BATCH = [
     year: 1996,
     busca: 'Comfort y Música Para Volar',
   },
-  { slug: 'favourite-worst-nightmare', title: "Favourite Worst Nightmare", artist: 'Arctic Monkeys', year: 2007 },
 ]
 
 export const LISTA = path.join(AQUI, 'discos-lista.json')

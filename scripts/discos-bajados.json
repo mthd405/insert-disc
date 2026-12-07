@@ -325,25 +325,5 @@
     "falta": [
       "tray"
     ]
-  },
-  "favourite-worst-nightmare": {
-    "mbid": "0f370d8c-3300-4dd5-98cf-b8ff3c092d2e",
-    "tiene": {
-      "front": {
-        "id": 18419213992,
-        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419213992.jpg"
-      },
-      "back": {
-        "id": 18419222225,
-        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419222225.jpg"
-      },
-      "disc": {
-        "id": 18419221775,
-        "url": "http://coverartarchive.org/release/0f370d8c-3300-4dd5-98cf-b8ff3c092d2e/18419221775.jpg"
-      }
-    },
-    "falta": [
-      "tray"
-    ]
   }
 }
