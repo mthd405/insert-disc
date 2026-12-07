@@ -2,6 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { clonarPBR, materialPBR, usePBR } from '../shaders/pbr'
+import { cueroDelVolante } from './Volante'
 
 /**
  * El interior del auto, ya no es proxy.
@@ -273,7 +274,8 @@ function useMaterials() {
      * las manos pulen el aro por donde se agarra y lo dejan mate por detrás. Esa
      * diferencia es lo único que separa un volante de un toroide negro.
      */
-    const volante = materialPBR(sets, {
+    // doc 13, A: con el cuero de las uniones (ver Volante.tsx)
+    const volante = cueroDelVolante(materialPBR(sets, {
       nombre: 'volante',
       juego: 'cuero',
       albedo: [0.036, 0.034, 0.034],
@@ -282,7 +284,7 @@ function useMaterials() {
       relieve: 0.4,
       desgaste: 0.85,
       envMapIntensity: 2.0,
-    })
+    }))
 
     /** la tapa del apoyabrazos, donde va el codo: cuero, poro un poco más grande */
     const cuero = materialPBR(sets, {
@@ -555,6 +557,7 @@ export function Interior() {
           material={resaltar ? (p.name === resaltar ? DEBUG_ON : DEBUG_OFF) : p.material}
         />
       ))}
+      {/*EMB*/}
     </group>
   )
 }
