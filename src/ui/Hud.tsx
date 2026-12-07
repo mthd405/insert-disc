@@ -177,14 +177,25 @@ export function Hud() {
         tono medio, valor en el color pleno, fondo del mismo color oscurecido. Verde
         porque es el verde del display del equipo: el disco es lo que dice la radio.
       */}
-      {loadedAlbum && (
-        <div className="now" data-on={playing}>
-          <span className="ui-et">{playing ? 'Playing' : 'Paused'}</span>
-          <span className="ui-val now-meta">
-            {loadedAlbum.artist} — {loadedAlbum.title}
-          </span>
-        </div>
-      )}
+      {/*
+        DOC 12, E2: ARRIBA, LA TARJETA DEL DISCO Y AL LADO EL SONIDO. El mudo estaba solo
+        en la esquina derecha, lejos de lo que suena; ahora va pegado a lo que silencia.
+        Sin disco puesto queda el mudo solo, en el mismo lugar.
+      */}
+      <div className="arriba">
+        {loadedAlbum && (
+          <div className="now" data-on={playing}>
+            <span className="ui-et">{playing ? 'Playing' : 'Paused'}</span>
+            <span className="ui-val now-meta">
+              {loadedAlbum.artist} — {loadedAlbum.title}
+            </span>
+          </div>
+        )}
+        <Mudo />
+      </div>
+
+      {/* DOC 12, E3: en la esquina donde estaba el sonido, la firma. */}
+      <Firma />
 
       {/* el reproductor de YouTube, invisible: ver ui/NowPlaying.tsx */}
       <NowPlaying />
@@ -218,8 +229,6 @@ export function Hud() {
         </div>
       )}
 
-      <Mudo />
-
       {/*
         Doc 10, E1: los creditos y la lluvia en UNA barra, abajo a la izquierda. Antes
         eran dos cosas sueltas en dos esquinas, cada una con su estilo.
@@ -227,14 +236,13 @@ export function Hud() {
       <div className="barra">
         <Creditos />
         <BarraDeAmbiente />
+        {/*
+          DOC 12, E1: la leyenda de controles entra a la barra de abajo, como un bloque
+          mas. Estaba suelta a media altura a la derecha, con su propio lugar y su
+          propia logica; ahora se abre hacia arriba igual que los creditos.
+        */}
+        <Leyenda />
       </div>
-
-      {/*
-        Doc 10, E2: la leyenda de controles reemplaza al renglon de atajos de teclado.
-        Con iconos de mouse y de panel tactil, porque asi se usa la escena: todo se
-        puede hacer con el puntero, y el teclado era una pista para el que ya sabia.
-      */}
-      <Leyenda />
     </div>
   )
 }
@@ -442,7 +450,7 @@ function Leyenda() {
           ))}
         </ul>
       )}
-      <button className="ui-bloque leyenda-btn" onClick={cambiar} aria-expanded={!oculta}>
+      <button className="ui-bloque leyenda-btn" onClick={cambiar} aria-expanded={!oculta} data-abierto={!oculta}>
         <span className="ui-et">Controls</span> <span className="ui-val">{oculta ? 'Show' : 'Hide'}</span>
       </button>
     </div>
@@ -550,6 +558,22 @@ function Mudo() {
         )}
       </svg>
     </button>
+  )
+}
+
+/**
+ * La firma: el logo de mthd_405, chico, arriba a la derecha (doc 12, E3).
+ *
+ * Va dibujado con el SVG como MASCARA y el color de la interfaz de fondo, no como
+ * imagen: asi toma exactamente el claro de los valores de la UI, sin un PNG blanco
+ * que se vea distinto del texto de al lado. Mismo bloque, mismo alto y mismo radio
+ * que el resto, y la misma regla de la barra: a media luz hasta que le pasas el mouse.
+ */
+function Firma() {
+  return (
+    <div className="firma" role="img" aria-label="mthd_405" title="mthd_405">
+      <span className="firma-logo" />
+    </div>
   )
 }
 

@@ -190,11 +190,21 @@ button.mudo {
   color: var(--ui-gris-val);
 }
 
-/* el disco puesto: arriba a la izquierda, en el verde del display */
-.now {
+/*
+  ARRIBA A LA IZQUIERDA (doc 12, E2): la tarjeta del disco y, al lado, el sonido. Una
+  fila con el mismo hueco de 6 px que la barra de abajo.
+*/
+.arriba {
   position: absolute;
   top: 1.1rem;
   left: 1.2rem;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* el disco puesto, en el verde del display */
+.now {
   height: var(--ui-alto);
   display: flex;
   gap: 0.7em;
@@ -374,8 +384,13 @@ button.mudo {
 
 .barra:hover,
 .barra:focus-within,
-.barra:has([data-abierto="true"]) {
+.barra:has(.creditos-link[data-abierto="true"]) {
   opacity: 1;
+}
+
+/* con los creditos abiertos la leyenda se aparta: los dos paneles salen del mismo lugar */
+.barra:has(.creditos-link[data-abierto="true"]) .leyenda-lista {
+  display: none;
 }
 
 /* la lista de discos se desplaza: barra fina, en los mismos grises, sin la del sistema */
@@ -513,9 +528,7 @@ button.mudo {
   que molesta el sonido.
 */
 .mudo {
-  position: absolute;
-  top: 1.1rem;
-  right: 1.2rem;
+  flex: none;
   width: var(--ui-alto);
   height: var(--ui-alto);
   display: grid;
@@ -525,6 +538,37 @@ button.mudo {
   cursor: pointer;
   pointer-events: all;
   transition: color 0.18s;
+}
+
+/*
+  LA FIRMA (doc 12, E3), en la esquina que dejo el sonido. El logo es una mascara y el
+  color sale de la paleta de la UI: el mismo claro que los valores.
+*/
+.firma {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.2rem;
+  width: var(--ui-alto);
+  height: var(--ui-alto);
+  display: grid;
+  place-items: center;
+  background: var(--ui-gris-fondo);
+  border-radius: var(--ui-radio);
+  pointer-events: auto;
+  opacity: 0.62;
+  transition: opacity 0.2s ease;
+}
+
+.firma:hover {
+  opacity: 1;
+}
+
+.firma-logo {
+  width: 16px;
+  height: 16px;
+  background: var(--ui-gris-val);
+  -webkit-mask: url('/brand/mthd_logo.svg') center / contain no-repeat;
+  mask: url('/brand/mthd_logo.svg') center / contain no-repeat;
 }
 
 .mudo:hover,
@@ -621,31 +665,18 @@ button.mudo {
 }
 
 /*
-  LA LEYENDA DE CONTROLES (doc 10, E2): al costado derecho, a media altura, lejos de
-  la barra de abajo y del apoyabrazos, que es donde aparece la pista. Discreta hasta
-  que le pasas el mouse.
+  LA LEYENDA DE CONTROLES (doc 12, E1): un bloque mas de la barra de abajo. La lista se
+  abre hacia arriba, como el panel de los creditos, y la opacidad la maneja la barra.
 */
 .leyenda {
-  position: fixed;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 40;
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  pointer-events: auto;
-  opacity: 0.62;
-  transition: opacity 0.2s ease;
-}
-
-.leyenda:hover,
-.leyenda:focus-within {
-  opacity: 1;
 }
 
 .leyenda-lista {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--ui-alto) + 6px);
   list-style: none;
   margin: 0;
   padding: 9px 11px;
