@@ -59,6 +59,26 @@ const lens = (mm: number) => (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI
  */
 const FOV = lens(35)
 
+/*
+  DOC 12, A: LA CAMARA MAS ADELANTE.
+
+  Cuantos metros se corre el ojo hacia el volante respecto de la pose de cabina de
+  antes (z 0.887). Lo que se mueve con la cabeza se mueve con el: la pose de cabina, la
+  de inspeccion y el lugar donde flota la caja en la mano, que esta a un brazo del ojo.
+  Las poses de gesto (consola, guantera, visera, radio) encuadran cosas que estan
+  quietas en el auto, asi que siguen donde estan: lo que cambia es el camino, que sale
+  del ojo nuevo. `?adelante=cm` para probar otra distancia.
+
+  Probadas 6, 10 y 14 cm (capturas en docs/capturas/A-camara-6-10-14.jpg). Queda 10:
+  el aro del volante pasa justo por debajo de los relojes y la cabina se siente
+  alrededor, no adelante. A 14 el aro ya tapa la mitad de abajo de los relojes y la
+  rejilla izquierda; a 6 casi no se distingue de antes.
+*/
+const ADELANTE =
+  typeof window !== 'undefined' && new URLSearchParams(location.search).has('adelante')
+    ? parseFloat(new URLSearchParams(location.search).get('adelante')!) / 100
+    : 0.1
+
 // Ojos del conductor sentado: 1.12 m sobre el piso del auto, 36 cm a la izquierda del eje.
 const POSES: Record<string, Pose> = {
   cabin: {
@@ -74,8 +94,8 @@ const POSES: Record<string, Pose> = {
       a proposito: lo justo para que el volante y el tablero ganen presencia sin que
       la toma deje de ser la que fijaste.
     */
-    pos: new THREE.Vector3(-0.3657, 0.782, 0.887),
-    look: new THREE.Vector3(-0.3657, 0.2684, -1.9987),
+    pos: new THREE.Vector3(-0.3657, 0.782, 0.887 - ADELANTE),
+    look: new THREE.Vector3(-0.3657, 0.2684, -1.9987 - ADELANTE),
     // El recorrido no es simétrico: hacia la derecha hay más porque ahí están el stereo
     // y la guantera, y uno gira la cabeza para mirarlos.
     yaw: [d(30), d(50)],
@@ -181,8 +201,8 @@ const POSES: Record<string, Pose> = {
   },
   inspect: {
     // antes 38 mm desde z 0.9569; al 35 mm, misma linea, 36,8 cm en vez de 40
-    pos: new THREE.Vector3(-0.3657, 0.7766, 0.9258),
-    look: new THREE.Vector3(-0.3657, 0.7136, 0.5629),
+    pos: new THREE.Vector3(-0.3657, 0.7766, 0.9258 - ADELANTE),
+    look: new THREE.Vector3(-0.3657, 0.7136, 0.5629 - ADELANTE),
     yaw: [d(4), d(4)],
     pitch: [d(3), d(3)],
     fov: FOV,
@@ -201,7 +221,7 @@ const POSES: Record<string, Pose> = {
   ademas el ojo no enfoca comodo. 40 cm es el brazo medio doblado, que es como uno
   mira de verdad algo que acaba de agarrar.
 */
-export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7136, 0.5629)
+export const INSPECT_ANCHOR = new THREE.Vector3(-0.3657, 0.7136, 0.5629 - ADELANTE)
 /** inclinación para que la caja quede perpendicular a la mirada en esa pose */
 export const INSPECT_TILT = -0.172
 
