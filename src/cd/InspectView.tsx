@@ -557,7 +557,14 @@ export function InspectView() {
         */
         v.p.copy(RANURA).add(BOCA_AFUERA)
         dref.position.lerp(v.p, a)
-        v.qAcostado.setFromEuler(v.eAcostado.set(Math.PI / 2, 0, 0))
+        /*
+          Acostado CON LA ESTAMPA PARA ARRIBA, como entra un disco en un equipo de auto
+          (Santi: "siempre que entra el disco al auto entra con la grafica hacia
+          arriba"). Era +PI/2, que lo acostaba con la estampa para abajo: el disco de la
+          mano entraba dado vuelta y el de la ranura (-PI/2, ver DiscoRanura) aparecia
+          del derecho, o sea que ademas se daba vuelta en el cambio.
+        */
+        v.qAcostado.setFromEuler(v.eAcostado.set(-Math.PI / 2, 0, 0))
         dref.quaternion.slerp(v.qAcostado, a)
         dref.scale.setScalar(THREE.MathUtils.lerp(dref.scale.x, 1, a))
         return
