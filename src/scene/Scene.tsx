@@ -10,7 +10,8 @@ import { PassingTraffic } from './PassingTraffic'
 import { Medidor } from './Medidor'
 import { Precalentar } from './Precalentar'
 import { useStore } from '../state/store'
-import { precargarArte } from '../data/arte'
+import { bajarArte, precargarArte, subirUnaDeFondo } from '../data/arte'
+import { useFrame } from '@react-three/fiber'
 import { RainFall } from './RainFall'
 import { GloveBox } from '../cd/GloveBox'
 import { VisorHolder } from '../cd/VisorHolder'
@@ -30,11 +31,15 @@ export function Scene() {
     escena seguiria bajando imagenes en silencio.
 
     Es idempotente, asi que el doble montaje de React en desarrollo no lo duplica.
+
+    DOC 12, H: esto ahora solo ARMA las texturas; la descarga arranca cuando la escena
+    esta lista (ver SubirArteDeFondo y data/arte.ts).
   */
   precargarArte()
 
   return (
     <>
+      <SubirArteDeFondo />
       <DriverCamera />
       <Lighting />
 
@@ -78,4 +83,19 @@ export function Scene() {
       <Effects />
     </>
   )
+}
+
+/**
+ * El arte de los discos, en segundo plano (doc 12, H). Con la escena lista arranca la
+ * descarga, y de ahi en mas sube a la placa una imagen por cuadro, a medida que llegan.
+ * Asi la primera vez que abris el apoyabrazos las tapas ya estan arriba, sin el cuadro
+ * de cientos de milisegundos de subirlas todas juntas.
+ */
+function SubirArteDeFondo() {
+  useFrame(({ gl }) => {
+    if (!useStore.getState().started) return
+    bajarArte()
+    subirUnaDeFondo(gl)
+  })
+  return null
 }

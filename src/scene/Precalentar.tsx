@@ -2,7 +2,6 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { ALBUMS, useStore } from '../state/store'
-import { precargarArte, subirArte } from '../data/arte'
 import { ENTORNOS } from './Lighting'
 
 /**
@@ -87,6 +86,10 @@ import { ENTORNOS } from './Lighting'
   tapa que nadie iba a ver y faltaba precalentar la de verdad.
 
   Llamandola cuando hace falta, lee la lista que de verdad va a usar la escena.
+*/
+/*
+  DOC 12, H: las marcas `carga:*` (performance.mark) son para medir la carga desde
+  afuera, en el build de produccion: dicen en que se van los segundos. No cuestan nada.
 */
 const pasos = (): Record<string, unknown>[] => [
   {
@@ -408,8 +411,12 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         ve. Medido: eso era un cuadro de 115 ms la primera vez que se abre el
         apoyabrazos, contra 6,7 las veces siguientes. Ver `precargarArte`.
       */
-      await precargarArte()
-      if (abortado) return
+      performance.mark('carga:precalentar')
+      /*
+        DOC 12, H: el arte de los discos ya no se espera aca. Se baja y se sube en
+        segundo plano despues de entrar (ver data/arte.ts): el programa de shader de
+        una tapa es el mismo con imagen o sin ella, asi que compilar no la necesita.
+      */
 
       /*
         Y ESPERAR A QUE EXISTAN LOS MAPAS DE ENTORNO, que es lo mismo pero con shaders.
@@ -441,10 +448,9 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         return false
       }
       await hayEntornos()
+      performance.mark('carga:entornos')
       if (abortado) return
 
-      // y subirlas a la placa, que es un paso aparte. Ver `subirArte`.
-      subirArte(gl)
 
       /*
         EL CUADRO COMPLETO, QUE ES OTRA COSA QUE COMPILAR.
@@ -494,6 +500,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
         await compilarPorLotes(i / PASOS.length, (i + 1) / PASOS.length)
         if (!vivo || abortado) return
         await asentar()
+        performance.mark(`carga:paso${i}`)
         if (!vivo || abortado) return
       }
       /*
@@ -516,6 +523,7 @@ export function Precalentar({ onListo }: { onListo?: (paso: number, total: numbe
       if (!vivo || abortado) return
       await asentar()
       completo = true
+      performance.mark('carga:fin')
       avisar.current?.(100, 100)
     }
 
