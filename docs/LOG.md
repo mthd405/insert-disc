@@ -1,5 +1,125 @@
 # LOG de la sesión larga
 
+## Ronda 24 — doc 12 (correcciones, ronda 7)
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 43 de 43 pasos, cero fallos, cero errores de consola. Peor
+cuadro: 22 ms** (después del bloque I). Se corrió después de cada cambio de interacción
+(A, D, E, H, I), siempre con UN disco.
+
+### A — CÁMARA MÁS ADELANTE: 10 cm (`capturas/A-camara-6-10-14.jpg`, `A-caja-en-la-mano-0-10.jpg`)
+
+Probadas 6, 10 y 14 cm. **Quedó en 10.** Con 14 el aro del volante tapa la mitad de abajo
+de los relojes; con 6 casi no cambia nada. Con 10 el volante queda a mano y el tablero se
+lee entero. La pose de inspección corre lo mismo, así que la caja en la mano sigue a la
+distancia de un brazo. Las poses de gesto (consola, radio) no cambian y las transiciones
+siguen suaves. Con `?adelante=N` (en cm) se prueba otra. Al moverla, la prueba encontró que
+el contorno de un botón de la radio quedaba prendido si la cámara se iba con el puntero
+encima. Lo arregla `47b5181`.
+
+### B — LOS VIDRIOS CORTAN EN EL PARANTE A (`capturas/B-vidrios-antes-despues.jpg`, `B-vidrios-mascara.jpg`)
+
+El parabrisas y las ventanillas eran rectángulos que se pisaban. El "rectángulo más claro"
+de la ventanilla era la fachada de enfrente vista por el borde izquierdo del parabrisas,
+que invadía la ventanilla. Ahora cada vidrio es un polígono proyectado desde el ojo sobre
+su plano, con el borde sobre la línea del parante A (seis puntos medidos con rayos). El
+parabrisas va de parante a parante y la ventanilla de parante a marco. Lo mismo del lado
+del acompañante.
+
+### C — GOTAS (`capturas/C-gotas-antes-despues.jpg`, `C-gotas-vs-referencia.jpg`)
+
+- Azulejo nuevo (`scripts/gotas_tile.py`, sin Blender). Las gotas chicas son casi
+  redondas; las grandes, achatadas por el peso, con la panza abajo y el contorno irregular.
+- Shading: sin relleno blanco. Adentro se ve el fondo refractado (8,5 mm por unidad de
+  pendiente). El filo es más oscuro (fino), con un punto de brillo arriba del lado de la
+  luz y apenas más claro abajo.
+- Comparadas contra `01-referencia-nitidez.png` con recortes del mismo tamaño: ya no son
+  rayitas blancas, son lentes con su brillo.
+
+**Nota de Santi sobre el desenfoque** (`capturas/C-nitidez-cabina-antes-despues.jpg`). El
+foco tenía una banda de 0,8 m con bokeh 14, así que el volante y la puerta (a 35–55 cm)
+salían casi al máximo de desenfoque. Ahora la banda es de 3,5 m y la rampa va al cuadrado:
+la puerta queda a un cuarto de píxel, un auto a 4 m al 80 % y la calle, al 100 %. En la
+consola y la guantera la banda pasó de 5–6 cm a 30 cm.
+
+### D — LUZ DE LA CONSOLA (`capturas/D-luz-consola.jpg`)
+
+La luz la maneja solo la tecla. Con la tapa cerrada sigue prendida adentro, y por la junta
+(adelante y costados) se escapa un filo de luz. Al abrir sigue como estaba. Es la misma
+`pointLight`, que se mueve: agregar una luz habría recompilado todos los materiales.
+
+### E — UI (`capturas/E-ui.png`)
+
+- La leyenda de controles es un bloque más de la barra de abajo y se abre hacia arriba,
+  como los créditos.
+- El sonido está arriba, pegado a la tarjeta del disco.
+- La esquina derecha lleva el logo de mthd_405, como máscara con el claro de la UI.
+
+### F — SIN LA HOJA (`capturas/F-sin-hoja.jpg`)
+
+Se fue la hoja pegada al parabrisas.
+
+### H — CARGA Y FLUIDEZ
+
+Medido en el build de producción, sin caché (`performance.mark('carga:*')` para ver en
+qué se va el tiempo):
+
+| | antes | después |
+|---|---|---|
+| logo | 0,13 s | 0,13 s |
+| escena lista, local | 13,7 s | 13,0 s |
+| escena lista, red a 20 Mbps | **24,4 s** | **15,4 s** |
+| bajado antes de entrar | 29,2 MB | 8,5 MB |
+| interior.glb / radio.glb | 11,5 / 1,0 MB | 2,9 / 0,3 MB |
+| cuadros > 33 ms después de entrar | 0 | 0 (peor: 18 ms local, 18 ms a 20 Mbps) |
+
+- Los lightmaps del interior y de la radio pasaron de PNG a WebP 95, sin diferencia
+  visible y con un error medio de menos de 1/255 (`scripts/glb_webp.py`).
+- El arte de los 19 discos (74 imágenes, 11 MB) baja **después** de entrar, de a seis, y
+  se sube a la placa de a una imagen por cuadro.
+- **Fuga:** los anillos de los discos no se liberaban al desmontar; se perdían 11
+  geometrías por corrida del flujo. Ahora quedan estables (629 en tres corridas). Texturas
+  y programas ya estaban estables (216 / 158) y no hay texturas duplicadas: el arte se
+  comparte por ruta.
+- **Lo que no baja más:** en local el tiempo es compilar ~130 programas de shader. En esta
+  máquina compilar bloquea el hilo principal aunque se pida en paralelo (lotes de 10
+  mallas = cuadros de 350–790 ms). Mandarlo a segundo plano rompería la regla de 33 ms, así
+  que el precalentado sigue detrás del logo. Probado y descartado: subir el arte como
+  ImageBitmap y parar el render mientras React monta cada paso. El total no cambió.
+
+### I — CAJA (`capturas/I-caja-antes-despues.jpg`, `I-caja-abierta-material-clay.jpg`)
+
+- **La franja vacía** (D1). El librito cuadrado iba corrido hacia la apertura y la franja
+  de 21 mm contra la bisagra mostraba el canto del disco, la muesca y el lomo macizo de
+  acrílico. Ahora el librito es concéntrico con el disco y lo tapa entero. Un riel del
+  plástico de la bandeja llena cada costado hasta la pared, como en la referencia 06.
+- Acrílico más transparente (opacidad de 0,26 a 0,17). El mapa de uso (rayas, polvo,
+  huellas, de Plastic018A) va una sola vez sobre la tapa: repetido tres veces se leía el
+  patrón.
+- Tornasolado leve en el disco (película delgada sobre el reflejo, con el mismo techo de
+  brillo que todo): 0,55 en la cara de datos y 0,2 en la impresa. Va igual en el disco
+  suelto. Si no, agarrar el disco compilaba dos programas: 288 ms.
+
+### PENDIENTE
+
+- **G, sonido de lluvia real:** falta bajar las grabaciones (pide tu OK). Ya están
+  elegidas, todas CC0 de Freesound:
+  - techo: richwise 522901;
+  - vidrio: nick121087 342461;
+  - calle: eaglechopper 238019;
+  - autos que pasan: Garuda1982 613963 y TSP-Talk 846301.
+- **KTX2:** hace falta `toktx` (KTX-Software), que no está instalado. WebP ya bajó la
+  descarga. KTX2 bajaría memoria de placa y tiempo de subida.
+- **I:** la refracción en los cantos gruesos no está; el acrílico es transparencia más
+  reflejo, sin `transmission`, que en la ronda anterior emborronaba la portada. La bandeja
+  sigue negra: la referencia 06 es transparente, pero el doc pide sus nervios y relieves,
+  que ya están.
+- El vidrio que asoma bajo el parante B del acompañante con la cabeza girada del todo es
+  una abertura del modelo. Quedó como está.
+
 ## Ronda 23 — doc 11 (la referencia de Jav)
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
