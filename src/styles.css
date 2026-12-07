@@ -916,3 +916,398 @@ a.firma-marca:focus-visible {
   letter-spacing: 0.03em;
   color: rgba(232, 228, 220, 0.38);
 }
+
+/*
+  SUGERIR UN DISCO (doc 15, A). Ver src/ui/Sugerir.tsx.
+
+  El mismo sistema que la barra de abajo: mono en mayusculas, los grises de :root,
+  esquinas de 3 px, fondo plano. La escena sigue atras, apenas oscurecida, sin
+  desenfoque (un backdrop-filter redibuja la escena entera otra vez).
+*/
+.sugerir-btn {
+  white-space: nowrap;
+}
+
+.sugerir-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.42);
+  animation: sugerir-entra 0.22s ease-out;
+}
+
+@keyframes sugerir-entra {
+  from { opacity: 0; }
+}
+
+.sugerir {
+  width: min(560px, 100%);
+  max-height: min(680px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--ui-gris-fondo);
+  border-radius: var(--ui-radio);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-gris-et);
+  animation: sugerir-sube 0.26s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes sugerir-sube {
+  from { transform: translateY(8px); }
+}
+
+.sugerir button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sugerir-cabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sugerir-cabeza h2 {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: inherit;
+}
+
+.sugerir-cabeza h2 .ui-val {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.sugerir-x,
+.sugerir-sacar {
+  display: grid;
+  place-items: center;
+  width: var(--ui-alto);
+  height: var(--ui-alto);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radio);
+  background: transparent;
+  color: var(--ui-gris-et);
+  transition: color 0.18s, background 0.18s;
+}
+
+.sugerir-x svg,
+.sugerir-sacar svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.sugerir-x:hover,
+.sugerir-sacar:hover,
+.sugerir-x:focus-visible,
+.sugerir-sacar:focus-visible {
+  color: var(--ui-gris-val);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* los tres lugares */
+.sugerir-lugares {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sugerir-lugar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: var(--ui-radio);
+  background: #1b1b1d;
+}
+
+.sugerir-lugar[data-vacio="true"] {
+  background: transparent;
+  outline: 1px dashed rgba(133, 131, 127, 0.3);
+  outline-offset: -1px;
+}
+
+.sugerir-tapa.sugerir-tapa-vacia {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.025);
+  color: #5d5c59;
+}
+
+.sugerir-lugar .sugerir-tapa {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.sugerir-lugar-texto,
+.sugerir-fila-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+}
+
+.sugerir-lugar-texto > span,
+.sugerir-fila-texto > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sugerir-sacar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  background: rgba(20, 20, 22, 0.82);
+  color: var(--ui-gris-val);
+}
+
+.sugerir-sacar:hover,
+.sugerir-sacar:focus-visible {
+  background: rgba(20, 20, 22, 0.95);
+}
+
+/* tapas: cuadradas, con un gris de fondo mientras llegan */
+.sugerir-tapa {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #2c2c2f;
+}
+
+.sugerir-tapa-no {
+  background:
+    radial-gradient(circle at 50% 50%, #232325 0 9%, transparent 10%),
+    radial-gradient(circle at 50% 50%, #3a3a3d 0 38%, #2c2c2f 39%);
+}
+
+/* los campos */
+.sugerir-campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--ui-radio);
+  background: #1b1b1d;
+}
+
+.sugerir-campo:focus-within {
+  outline: 1px solid var(--ui-gris-et);
+}
+
+.sugerir-campo[data-mal="true"] {
+  outline: 1px solid var(--ui-ambar-et);
+}
+
+.sugerir-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-gris-val);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.sugerir-campo input::placeholder {
+  color: #5d5c59;
+}
+
+.sugerir-campo input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* el punto que late mientras busca */
+.sugerir-buscando {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-verde-val);
+  animation: sugerir-late 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes sugerir-late {
+  from { opacity: 0.2; }
+}
+
+/* los resultados */
+.sugerir-resultados {
+  flex: 1;
+  min-height: 140px;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-gris-et) transparent;
+}
+
+.sugerir-resultados ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sugerir-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px 5px 5px;
+  border: 0;
+  border-radius: var(--ui-radio);
+  background: transparent;
+  text-align: left;
+  transition: background 0.14s;
+}
+
+.sugerir-fila:hover:not(:disabled),
+.sugerir-fila:focus-visible {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sugerir-fila:focus-visible {
+  outline: 1px solid var(--ui-gris-et);
+}
+
+.sugerir-fila:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.sugerir-fila-texto {
+  flex: 1;
+}
+
+.sugerir-fila-accion {
+  flex: none;
+  color: var(--ui-gris-et);
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.sugerir-fila:hover .sugerir-fila-accion,
+.sugerir-fila:focus-visible .sugerir-fila-accion,
+.sugerir-fila[data-elegido="true"] .sugerir-fila-accion {
+  opacity: 1;
+}
+
+.sugerir-fila[data-elegido="true"] .sugerir-fila-accion {
+  color: var(--ui-verde-val);
+}
+
+.sugerir-aviso {
+  margin: 0;
+  padding: 18px 4px;
+  line-height: 1.6;
+  color: var(--ui-ambar-val);
+}
+
+.sugerir-aviso.ui-et {
+  color: var(--ui-gris-et);
+}
+
+/* el pie */
+.sugerir-pie {
+  display: flex;
+  gap: 6px;
+}
+
+.sugerir-usuario {
+  flex: 1;
+}
+
+.sugerir-send {
+  height: 34px;
+  padding: 0 22px;
+  background: var(--ui-verde-fondo);
+  color: var(--ui-verde-val);
+}
+
+.sugerir-send:hover:not(:disabled),
+.sugerir-send:focus-visible {
+  color: #b5ffd6;
+}
+
+.sugerir-send:disabled {
+  cursor: default;
+  background: #1b1b1d;
+  color: #5d5c59;
+}
+
+.sugerir-error {
+  margin: -4px 0 0;
+  line-height: 1.5;
+  color: var(--ui-ambar-val);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* la confirmacion: un bloque verde en la barra, al lado del boton, que se va solo */
+.sugerir-ok {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  height: var(--ui-alto);
+  padding: 0 12px;
+  border-radius: var(--ui-radio);
+  background: var(--ui-verde-fondo);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: sugerir-ok 4.2s ease both;
+}
+
+.sugerir-ok .ui-et { color: var(--ui-verde-et); }
+.sugerir-ok .ui-val { color: var(--ui-verde-val); }
+
+@keyframes sugerir-ok {
+  0% { opacity: 0; transform: translateX(-6px); }
+  6%, 85% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}

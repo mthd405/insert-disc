@@ -5,6 +5,7 @@ import { audio } from '../audio/AudioEngine'
 import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
 import { pista } from './pistas'
 import { gestoUsado, sentidoZoom, usarGesto } from './rueda'
+import { Sugerir } from './Sugerir'
 import logoSvg from '../../public/brand/mthd_logo.svg?raw'
 
 /**
@@ -243,6 +244,8 @@ export function Hud() {
           propia logica; ahora se abre hacia arriba igual que los creditos.
         */}
         <Leyenda />
+        {/* DOC 15, A: sugerir discos para el proximo batch (ver ui/Sugerir.tsx) */}
+        <Sugerir />
       </div>
     </div>
   )
@@ -697,6 +700,22 @@ function Creditos() {
                   MusicBrainz
                 </a>
                 , &copy; their respective owners.
+              </p>
+              <p>
+                Album search inspired by{' '}
+                <a href="https://www.my9albums.com/" target="_blank" rel="noreferrer noopener">
+                  my9albums
+                </a>{' '}
+                by nays.
+                <br />
+                Data:{' '}
+                <a href="https://musicbrainz.org" target="_blank" rel="noreferrer noopener">
+                  MusicBrainz
+                </a>{' '}
+                · Covers:{' '}
+                <a href="https://coverartarchive.org" target="_blank" rel="noreferrer noopener">
+                  Cover Art Archive
+                </a>
               </p>
               <p className="creditos-aviso">
                 Non-commercial fan project. Artwork and music belong to their owners;
