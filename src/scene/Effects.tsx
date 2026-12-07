@@ -20,6 +20,7 @@ import { RainGlassEffect } from '../shaders/RainGlassEffect'
 import { useStore } from '../state/store'
 import { FOCUS_POINT } from './focus'
 import { useRainMask } from './RainMask'
+import { useAjustes } from '../state/calidad'
 
 /**
  * La cadena de post-procesado. Acá se define más del look que en toda la geometría junta.
@@ -273,6 +274,8 @@ export function Effects() {
   const openDrawer = useStore((s) => s.openDrawer)
   const consoleOpen = useStore((s) => s.consoleOpen)
   const dof = useRef<{ target: THREE.Vector3 } | null>(null)
+  // lo que entra segun el nivel de calidad (state/calidad.ts): la normal o la minima
+  const aj = useAjustes()
 
   /**
    * Cuánta profundidad entra en foco en cada pose. Valores chicos = banda de foco
@@ -403,7 +406,7 @@ export function Effects() {
         oclusión deja de leerse como contacto y se vuelve una mancha que oscurece
         zonas enteras.
       */}
-      {pase('ao') && (
+      {pase('ao') && aj.ao > 0 && (
         <N8AO
           aoRadius={0.17}
           distanceFalloff={0.5}
@@ -411,14 +414,14 @@ export function Effects() {
           // media resolución: la oclusión es de baja frecuencia y a resolución
           // completa cuesta el doble para una diferencia que no se ve
           halfRes
-          aoSamples={num('aos', 16)}
-          denoiseSamples={num('aod', 8)}
+          aoSamples={num('aos', aj.ao)}
+          denoiseSamples={num('aod', aj.ao >= 16 ? 8 : 4)}
           denoiseRadius={10}
           color="#06060a"
         />
       )}
-      {pase('aire') && <Aire />}
-      {pase('dof') && (
+      {pase('aire') && aj.aire && <Aire />}
+      {pase('dof') && aj.dof > 0 && (
         /*
           `focusRange` y NO `focalLength`, que es su nombre viejo y hace lo mismo.
 
@@ -438,7 +441,7 @@ export function Effects() {
           target={FOCUS_POINT}
           focusRange={lens.focal}
           bokehScale={lens.bokeh}
-          height={num('dofh', 1440)}
+          height={num('dofh', aj.dof)}
         />
       )}
       {/*
@@ -455,7 +458,7 @@ export function Effects() {
         tablero, no solo las luces: el florecido se derramaba sobre los cantos y comia
         microcontraste justo donde hace falta. Ahora florecen las luces y nada mas.
       */}
-      {pase('bloom') && (
+      {pase('bloom') && aj.bloom && (
         <Bloom
           /*
             El umbral sube de 0.62 a 0.80 y la intensidad baja de 2.9 a 1.5.

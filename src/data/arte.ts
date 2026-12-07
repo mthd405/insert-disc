@@ -1,5 +1,29 @@
 import * as THREE from 'three'
 import { ALBUMS } from './albums'
+import { useCalidad } from '../state/calidad'
+
+/*
+  EN LA CALIDAD MINIMA (state/calidad.ts) EL ARTE SE ACHICA A 512 PX al
+  llegar. Son 76 imagenes de hasta 1024 px con sus mipmaps: unos 250 MB de memoria de
+  video, que en una placa integrada es memoria del sistema. A 512 ocupan la cuarta
+  parte, y en la minima la pantalla se dibuja a menos de la resolucion nativa:
+  la diferencia no se ve.
+*/
+const LADO_BAJO = 512
+function achicar(img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+  if (useCalidad.getState().nivel > 0) return img
+  const lado = Math.max(img.naturalWidth, img.naturalHeight)
+  if (lado <= LADO_BAJO) return img
+  const k = LADO_BAJO / lado
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(img.naturalWidth * k))
+  c.height = Math.max(1, Math.round(img.naturalHeight * k))
+  const ctx = c.getContext('2d')
+  if (!ctx) return img
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, c.width, c.height)
+  return c
+}
 
 /**
  * El arte escaneado de los discos de verdad, como texturas.
@@ -81,7 +105,7 @@ function bajar(url: string, t: THREE.Texture) {
         esto, la descompresion del JPEG cae en el cuadro en que se sube.
       */
       const lista = () => {
-        t.image = img
+        t.image = achicar(img)
         t.needsUpdate = true
         porSubir.push(t)
         avisar()
@@ -180,7 +204,9 @@ export function precargarArte(): Promise<void> {
   const pendientes: Promise<unknown>[] = []
   for (const a of ALBUMS) {
     if (!a.arte) continue
-    for (const url of [a.arte.front, a.arte.back, a.arte.spine, a.arte.disc, a.arte.tray]) {
+    // sin la bandeja: la caja la dibuja de acrilico y nunca uso esa imagen (eran 19
+    // descargas y 19 texturas de mas)
+    for (const url of [a.arte.front, a.arte.back, a.arte.spine, a.arte.disc]) {
       if (!url) continue
       pendientes.push(new Promise((listo) => textura(url, () => listo(null))))
     }

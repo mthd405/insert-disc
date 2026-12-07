@@ -1,5 +1,42 @@
 # LOG de la sesión larga
 
+## Ronda 30 — que ande en cualquier computadora
+
+Pedido de Santi: "que se pueda usar en cualquier computadora, sin perder tanta calidad,
+pero que sea fluido". Con `?dpr=1` a sus amigos les andaba mucho mejor y uno con una
+netbook entraba pero no lo podía usar. Prueba `?prueba=flujo&discos=1`: 45 de 45, cero
+fallos, peor cuadro 15,7 ms. Medido en la RTX 3080 y con el procesador frenado por
+Chrome (x4, x6); en una notebook de verdad no se probó.
+
+- **Dos niveles de calidad** (`src/state/calidad.ts`). La primera versión tuvo cuatro y
+  lado a lado la alta, la media y la baja se veían iguales: la supermuestra a 2x y la
+  oclusión ambiental costaban mucho y casi no se notaban. Quedan la **normal**
+  (resolución de la pantalla, dpr 0,85 a 1, sin oclusión ambiental, desenfoque a 1080) y
+  la **mínima** (0,7 Mpx, desenfoque a 480, sin aire, sin los autos de la avenida, el
+  arte de los discos a 512). El desenfoque y el bloom quedan en las dos: sin ellos la
+  calle sale nítida y un farol es una mancha blanca dura.
+- **De dónde sale el nivel.** Antes de dibujar, una adivinanza por la placa (software, o
+  integrada con cuatro hilos o menos: arranca en la mínima). Después, el ritmo de verdad:
+  tres tandas de 2 s lentas seguidas bajan; tres sobradas en la mínima suben. Y se fija
+  si bajar sirvió: Chrome frena una ventana sin foco y el ahorro de batería topa en 30
+  cuadros, y con eso la 3080 daba 27 ms clavados en los dos niveles y bajaba de gusto. Si
+  bajar no mejora la mediana un 10 %, vuelve a la normal y ese ritmo deja de contar como
+  lento. Sin foco no se mide. `?calidad=0|1` lo fija;
+  `__calidad.getState().historial` dice qué pasó.
+- **Las luces también en la capa del vidrio** (`RainMask.tsx`). El pase de la máscara
+  de lluvia veía cero luces y la escena nueve: el estado de luces cambiaba dos veces por
+  cuadro y three revisaba el programa de cada material. Era el 17 % del procesador; el
+  cuadro bajó de 6,5 a 5,3 ms.
+- **La bandeja de los discos ya no se precarga** (no se dibuja nunca).
+
+Resultado: la placa por cuadro pasó de 15 a 7 ms; con el procesador x4, de 14 a 35
+cuadros por segundo; x6, unos 18. La carga sigue trabándose un rato (es la compilación
+de sombreadores, que no cambió); lo que sigue, si hace falta, es juntar geometría para
+bajar los ~500 dibujos por cuadro. El caso "bajar no sirvió" está escrito pero la
+prueba no lo pasó: en la última corrida no hubo tope.
+
+---
+
 ## Ronda 29 — dejar una caja no agarra otra, y la luz se ve
 
 Prueba `?prueba=flujo&discos=1`: 45 de 45, cero fallos, cero errores de consola, peor

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { NOCHE } from './City'
 import { audio } from '../audio/AudioEngine'
 import { luzDe, type Via } from './semaforo'
+import { useCalidad } from '../state/calidad'
 
 /** el mismo escalador de colores que usa la ciudad */
 const esc = (c: readonly number[], k = 1) =>
@@ -819,6 +820,14 @@ function Pedestrian({
 
 export function PassingTraffic() {
   /*
+    En el nivel minimo de calidad (state/calidad.ts) la avenida se queda sin autos:
+    son seis lejanos, desenfocados, y unas noventa llamadas de dibujo, que en una
+    netbook es procesador que hace falta. Se pueden sacar y volver a poner sin que se
+    recompile nada porque no llevan luces de verdad. Los de nuestra calle si (los de
+    contramano), y esos no se tocan.
+  */
+  const conAvenida = useCalidad((s) => s.nivel > 0)
+  /*
     OCHO VEHICULOS EN LA CALLE, Y NINGUNO IGUAL A OTRO.
 
     Velocidades distintas a proposito: con todas parecidas la calle late, porque los
@@ -912,7 +921,7 @@ export function PassingTraffic() {
       ))}
       {/* el grupo girado noventa grados: el z de cada auto pasa a ser la x de la avenida */}
       <group position={[0, 0, -28]} rotation={[0, Math.PI / 2, 0]}>
-        {avenida.map((c, i) => (
+        {conAvenida && avenida.map((c, i) => (
           <PassingCar key={i} cfg={c} headlight={false} />
         ))}
       </group>

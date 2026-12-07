@@ -7,6 +7,7 @@ import { Scene } from './scene/Scene'
 import { useStore } from './state/store'
 import { Cargando } from './ui/Cargando'
 import { Hud } from './ui/Hud'
+import { ajustesActuales, anotarCuadro, useCalidad } from './state/calidad'
 
 /**
  * CUANTOS PIXELES SE DIBUJAN DE VERDAD POR CADA PIXEL DE PANTALLA.
@@ -84,13 +85,16 @@ import { Hud } from './ui/Hud'
  *
  * Se puede pisar con `?dpr=1.25` o `?dpr=2` para comparar sin recompilar.
  */
-const PRESUPUESTO_PX = 5.0e6
-const DPR_MIN = 1.25
-const DPR_MAX = 2
-
+/*
+  El presupuesto, el piso y el techo ya no son fijos: salen del nivel de calidad
+  (state/calidad.ts): la resolucion de la pantalla en la normal y bastante menos en
+  la minima, para las computadoras que no llegan. Lo de arriba (5 Mpx, 1,25 a 2) es
+  la historia de como se llego: se veia casi igual y costaba el triple.
+*/
 function dprDeVentana(ancho: number, alto: number) {
+  const { presupuestoPx, dprMin, dprMax } = ajustesActuales()
   const px = Math.max(1, ancho * alto)
-  return Math.min(DPR_MAX, Math.max(DPR_MIN, Math.sqrt(PRESUPUESTO_PX / px)))
+  return Math.min(dprMax, Math.max(dprMin, Math.sqrt(presupuestoPx / px)))
 }
 
 const DPR_FIJO = (() => {
@@ -107,19 +111,21 @@ const DPR_FIJO = (() => {
  * solo cuando el valor cruza un escalon de 0,25.
  */
 function useDpr() {
+  const nivel = useCalidad((s) => s.nivel)
   const [dpr, setDpr] = useState(() =>
-    DPR_FIJO ?? (typeof window === 'undefined' ? DPR_MIN : dprDeVentana(window.innerWidth, window.innerHeight)),
+    DPR_FIJO ?? (typeof window === 'undefined' ? 1.25 : dprDeVentana(window.innerWidth, window.innerHeight)),
   )
   useEffect(() => {
     if (DPR_FIJO) return
     const alCambiar = () => {
-      const v = Math.round(dprDeVentana(window.innerWidth, window.innerHeight) * 4) / 4
+      // de a un vigesimo y no de a un cuarto: abajo de 1 un cuarto es demasiado salto
+      const v = Math.round(dprDeVentana(window.innerWidth, window.innerHeight) * 20) / 20
       setDpr((antes) => (antes === v ? antes : v))
     }
     alCambiar()
     window.addEventListener('resize', alCambiar)
     return () => window.removeEventListener('resize', alCambiar)
-  }, [])
+  }, [nivel])
   return dpr
 }
 
@@ -232,6 +238,19 @@ function Ritmo() {
   return null
 }
 
+/**
+ * El nivel de calidad se ajusta con el ritmo de verdad (state/calidad.ts): cada cuadro
+ * dibujado se anota con lo que deberia durar segun el ritmo que eligio `Ritmo`.
+ */
+function AjusteDeCalidad() {
+  useFrame(() => {
+    const r = (window as unknown as { __ritmo?: { hz: number; paso: number } }).__ritmo
+    const esperado = r ? (1000 * r.paso) / r.hz : 1000 / 60
+    anotarCuadro(performance.now(), esperado, useStore.getState().started && !document.querySelector('.cargando'))
+  })
+  return null
+}
+
 export function App() {
   useAudio()
   const dpr = useDpr()
@@ -294,6 +313,7 @@ export function App() {
         }}
       >
         <Ritmo />
+        <AjusteDeCalidad />
         <Suspense fallback={null}>
           <Scene />
         </Suspense>

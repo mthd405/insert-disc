@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
 /**
@@ -124,7 +124,29 @@ export function useRainMask() {
     loop de render con prioridad positiva. Si corriera después, el pase de lluvia
     leería la máscara del frame anterior y las gotas irían un frame atrasadas.
   */
+  /*
+    LAS LUCES TAMBIEN VIVEN EN LA CAPA DEL VIDRIO (optimizacion, pedido de Santi:
+    "que se pueda usar en cualquier computadora").
+
+    three.js elige las luces de cada render por las capas de la camara. Este pase mira
+    solo la capa del vidrio, asi que veia CERO luces, y el render siguiente, el de la
+    escena, las nueve de siempre: el estado de luces cambiaba dos veces por cuadro, y
+    con cada cambio three revisa el programa de CADA material (getParameters,
+    getProgram). Era el 17 % del procesador. Con las luces tambien en esta capa los
+    dos renders ven las mismas y la revision no pasa: el procesador por cuadro bajo de
+    6,5 a 5,3 ms. A la mascara no le cambia nada: su material no usa luces.
+
+    Las luces se montan y desmontan (las del apoyabrazos, la guantera, el trafico), asi
+    que se repasan una vez por segundo y no una sola vez al arrancar.
+  */
+  const repaso = useRef(0)
   useFrame(({ gl, scene, camera }) => {
+    if (repaso.current-- <= 0) {
+      repaso.current = 60
+      scene.traverse((o) => {
+        if ((o as THREE.Light).isLight && !o.layers.isEnabled(GLASS_LAYER)) o.layers.enable(GLASS_LAYER)
+      })
+    }
     const prevRT = gl.getRenderTarget()
     const prevOverride = scene.overrideMaterial
     const prevLayers = camera.layers.mask
