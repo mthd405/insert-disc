@@ -132,6 +132,10 @@ export interface OpcionesPBR {
    * de geometría de un polígono de ancho vista casi de canto.
    */
   rasante?: number
+  /** polvo sobre las caras que miran para arriba (doc 11, punto 5): 0 nada, 1 un año sin pasarle un trapo */
+  polvo?: number
+  /** rayones finos en el plástico, de uñas, llaves y anillos */
+  marcas?: number
   envMapIntensity?: number
   side?: THREE.Side
   nombre?: string
@@ -216,6 +220,19 @@ export function pedirEntornoCabina(m: THREE.MeshStandardMaterial) {
   darEntorno(m)
 }
 
+/*
+  Donde van las manos (doc 11, punto 5): centro en el mundo y radio, en metros.
+  Medidos con rayos desde la camara de manejo sobre la captura.
+*/
+const USO: [number, number, number, number][] = [
+  // el pomo de la palanca
+  [-0.035, 0.425, -0.33, 0.05],
+  // el aro del volante, a las nueve y a las tres
+  [-0.54, 0.6, -0.29, 0.075],
+  [-0.22, 0.6, -0.29, 0.075],
+]
+const USO_UNIFORME = { uUso: { value: USO.map(([x, y, z, r]) => new THREE.Vector4(x, y, z, r)) } }
+
 /* -------------------------------------------------------------------- GLSL */
 
 const COMUN = /* glsl */ `
@@ -237,6 +254,9 @@ uniform float uDesgaste;
 uniform sampler2D tDesgaste;
 uniform vec2 uDesgSrc;
 uniform float uRasante;
+uniform float uPolvo;
+uniform float uMarcas;
+uniform vec4 uUso[${USO.length}];
 
 // Los pesos de la mezcla. El exponente alto es lo que mantiene las caras planas
 // limpias: con 1.0 un plano horizontal mezclaria las tres proyecciones y el grano
@@ -280,8 +300,54 @@ vec3 triN = normalize( vTriNrm ) * ( gl_FrontFacing ? 1.0 : -1.0 );
 vec3 triW = triPesos( triN );
 `
 
+/*
+  DOC 11, PUNTO 5: LA HISTORIA DEL AUTO, SUTIL.
+
+  En la referencia nada esta limpio ni es de un solo color. Aca se agregan tres
+  cosas que cuentan veinte años de uso sin que ninguna se lea como efecto:
+
+  - POLVO en las caras que miran para arriba: el tablero de arriba, la repisa de la
+    consola. Gris apenas mas claro que el plastico y mate, a manchones grandes (sale
+    del mismo mapa de desgaste, a otra escala). De noche se nota donde mas importa:
+    apaga un poco la franja especular del tablero donde hay polvo y la deja entera
+    donde no.
+  - BRILLO DE USO donde van las manos: el pomo de la palanca y el aro del volante a
+    las nueve y a las tres. Esferas en el mundo (medidas con rayos desde la camara),
+    adentro de las cuales la pieza esta pulida: mas lisa y un poco mas oscura.
+  - MARCAS en el plastico: rayitas de tres centimetros, finas, en una de cada dos
+    celdas de seis, cada una con su angulo. Apenas mas claras y mas lisas que el
+    plastico. El ancho se ata al pixel (fwidth) para que no titilen.
+*/
 const FRAG_MAP = /* glsl */ `
 diffuseColor *= triMuestra( map, vTriPos, triW, uEscala );
+float polvo = 0.0;
+if ( uPolvo > 0.0 ) {
+  float manchas = normaliza( triMuestra( tDesgaste, vTriPos * 1.7 + 3.1, triW, uEscala * 0.09 ).g, uDesgSrc );
+  polvo = uPolvo * smoothstep( 0.55, 0.92, triN.y ) * smoothstep( 0.2, 0.8, manchas );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.105, 0.1, 0.092 ), polvo * 0.32 );
+}
+float uso = 0.0;
+for ( int i = 0; i < ${USO.length}; i++ ) {
+  uso = max( uso, 1.0 - smoothstep( uUso[i].w * 0.35, uUso[i].w, distance( vTriPos, uUso[i].xyz ) ) );
+}
+diffuseColor.rgb *= 1.0 - 0.18 * uso;
+float raya = 0.0;
+if ( uMarcas > 0.0 ) {
+  vec2 q = ( abs( triN.y ) > 0.7 ? vTriPos.xz : ( abs( triN.x ) > 0.7 ? vTriPos.zy : vTriPos.xy ) ) * 16.0;
+  vec2 c = floor( q );
+  vec2 f = fract( q );
+  float h = fract( sin( dot( c, vec2( 41.3, 289.1 ) ) ) * 15731.7 );
+  if ( h > 0.5 ) {
+    float ang = h * 31.4;
+    vec2 d = vec2( cos( ang ), sin( ang ) );
+    vec2 p = f - 0.5 - ( vec2( fract( h * 7.1 ), fract( h * 3.3 ) ) - 0.5 ) * 0.4;
+    float a = dot( p, vec2( -d.y, d.x ) );
+    float largo = 1.0 - smoothstep( 0.12, 0.3, abs( dot( p, d ) ) );
+    float ancho = fwidth( a ) + 0.004;
+    raya = ( 1.0 - smoothstep( 0.0, ancho, abs( a ) ) ) * largo * uMarcas * fract( h * 13.7 );
+  }
+  diffuseColor.rgb += raya * 0.02;
+}
 `
 
 const FRAG_ROUGH = /* glsl */ `
@@ -319,6 +385,9 @@ if ( uRasante > 0.0 ) {
   float nv = abs( dot( triN, haciaCamara ) );
   roughnessFactor = mix( max( uRug.y, 0.85 ), roughnessFactor, smoothstep( 0.0, uRasante, nv ) );
 }
+roughnessFactor = mix( roughnessFactor, 0.92, polvo * 0.55 );
+roughnessFactor *= 1.0 - 0.5 * uso;
+roughnessFactor *= 1.0 - 0.35 * raya;
 roughnessFactor = clamp( roughnessFactor, 0.015, 1.0 );
 
 `
@@ -530,12 +599,14 @@ export function materialPBR(sets: SetsPBR, o: OpcionesPBR) {
     tDesgaste: { value: t.desgaste_rough },
     uDesgSrc: { value: new THREE.Vector2(...RUG_SRC.desgaste) },
     uRasante: { value: o.rasante ?? 0 },
+    uPolvo: { value: o.polvo ?? 0 },
+    uMarcas: { value: o.marcas ?? 0 },
   }
   // queda a mano para poder tocarlo desde la consola del navegador sin recompilar
   ;(mat as unknown as Record<string, unknown>).uniforms = uniforms
 
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, DRAMA)
+    Object.assign(shader.uniforms, uniforms, DRAMA, USO_UNIFORME)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + COMUN)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT)

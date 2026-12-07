@@ -191,6 +191,13 @@ const RASANTE =
     ? parseFloat(new URLSearchParams(location.search).get('rasante')!)
     : 0.32
 
+/** `?polvo=0&marcas=0` apaga el desgaste del doc 11 para comparar */
+const num = (clave: string, porDefecto: number) => {
+  if (typeof window === 'undefined') return porDefecto
+  const v = parseFloat(new URLSearchParams(location.search).get(clave) ?? '')
+  return Number.isFinite(v) ? v : porDefecto
+}
+
 function useMaterials() {
   const sets = usePBR()
   return useMemo(() => {
@@ -209,6 +216,8 @@ function useMaterials() {
       rugosidad: [0.36, 0.66],
       relieve: 0.35,
       desgaste: 0.35,
+      polvo: num('polvo', 0.75),
+      marcas: num('marcas', 1),
       envMapIntensity: 1.6,
     })
 
@@ -227,6 +236,8 @@ function useMaterials() {
       rugosidad: [0.46, 0.8],
       relieve: 0.4,
       desgaste: 0.5,
+      polvo: num('polvo', 0.75) * 0.5,
+      marcas: num('marcas', 1) * 1.3,
       envMapIntensity: 0.9,
       // es LA pieza del canto de un poligono de ancho, asi que se le da mas que al resto
       rasante: RASANTE,
