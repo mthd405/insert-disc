@@ -1,5 +1,45 @@
 # LOG de la sesión larga
 
+## Ronda 28 — pedidos sueltos de Santi (buscador, luz, carga, lluvia, leyenda, nombre)
+
+**En producción: https://insert-disc.app.** Prueba `?prueba=flujo&discos=1`: 45 de 45,
+cero fallos, cero errores de consola, peor cuadro 24 ms.
+
+- **El buscador busca mientras escribís.** Sale una búsqueda a los 120 ms de la primera
+  tecla; cuando contesta, si seguiste escribiendo sale enseguida la del texto de ese
+  momento. Una sola en camino: antes, las búsquedas intermedias hacían cola en el
+  servidor (MusicBrainz admite una por segundo) y la del texto final llegaba última. La
+  lista anterior queda en pantalla hasta que llega la nueva y ya no aparece "No albums
+  found" en el instante antes de preguntar. La función espera como mucho 1,2 s al Cover
+  Art Archive y manda `Server-Timing` (mb, caa) para ver qué tarda.
+- **La luz siempre anda.** Con una caja o un disco en la mano la cámara se aleja y la
+  tecla del apoyabrazos queda fuera de la pantalla, así que no había forma. Ahora hay un
+  botón con la lamparita al lado del sonido (ámbar cuando está prendida) y la tecla **L**,
+  desde cualquier lado. La tecla de la escena también sigue andando cuando se ve.
+- **La barra de carga corre suave.** Medida en insert-disc.app, la de antes iba a 12 px/s,
+  después de a un píxel con pausas, y cerraba con un salto de 30 px en 0,45 s. Ahora es
+  una sola curva de entrada y salida suaves del 1,5 al 95 % en 24 s y después un avance
+  mínimo hasta el 98,5 %; el final completa lo que falta en 0,7 a 1,2 s.
+- **La lluvia entra con un fundido apenas se entra.** Las tres grabaciones (casi 5 MB)
+  se pedían recién al entrar: ahora se bajan desde la pantalla de carga con prioridad
+  baja. Un clic o una tecla durante la carga ya no se pierde, y la lluvia sube de 0 a su
+  nivel en 4 s desde que suena la primera grabación (medido: 0,03 a los 0,3 s, 1 a los
+  5 s, las tres capas sonando).
+- **La leyenda de controles arranca plegada**: al abrir se ve solo CONTROLS SHOW. Si la
+  dejaste abierta, se acuerda.
+- **El proyecto se llama INSERT DISC**: la pestaña y los créditos. La pantalla de carga
+  sigue diciendo NO DISC, que parpadea y entra.
+
+### PENDIENTE
+
+- **`SUPABASE_SECRET_KEY` sigue sin estar en Vercel** (solo está `SUPABASE_URL`). Sin ella
+  SEND contesta "closed for now". Va en Settings → Environment Variables del proyecto
+  insert-disc, y después hace falta volver a subir.
+- Con la clave puesta: una sugerencia de prueba en insert-disc.app, verla en el ranking y
+  borrarla antes de anunciar.
+
+---
+
 ## Ronda 27 — doc 15 (sugerencias de discos)
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo). En local el botón
