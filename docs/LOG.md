@@ -1,5 +1,160 @@
 # LOG de la sesión larga
 
+## Ronda 23 — doc 11 (la referencia de Jav)
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
+
+Cada tira de `capturas/J*.jpg` es: cuadro de Jav (`capturas/05-referencia-jav.png`) |
+antes (el commit de antes del doc 11, `e66adbd`) | después, a la misma altura.
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 43 de 43 pasos, cero fallos, cero errores de consola, 82,9 s.
+Peor cuadro: 19,6 ms.** Con UN disco, como siempre.
+
+**GPU de todo el doc 11** (faroles nuevos, estelas en el asfalto, pase de aire, desgaste,
+grade), medida contra `e66adbd` en el mismo Chrome, alternando, con `?fps=0` para
+saturar: **+0,4 ms a 3,5 MP** (8,15 contra 8,57 ms de mediana) y **+0,55 ms a 7,8 MP**
+(14,67 contra 15,22). El tope era 2 ms.
+
+### ANTES DEL DOC 11: LO TRABADO Y LO OSCURO
+
+- **Lo trabado** (`e66adbd`). Doc 10 no puso la escena más pesada: medido contra el código
+  de antes, misma GPU. Lo que pasaba es que la pantalla es de 165 Hz (6 ms por cuadro) y
+  la escena necesita entre 6 y 9: la mayoría de los cuadros salían a 6 ms y algunos a 12,
+  y la cámara tropezaba. En pantallas de más de 100 Hz ahora se dibuja uno de cada dos
+  refrescos: 82,4 fps, todos los cuadros entre 12,0 y 12,3 ms, cero saltos (eran 139). En
+  60 Hz no cambia nada; `?fps=0` vuelve al ritmo anterior. El halo de la película pasó a
+  la mitad de muestras (-0,6 ms). La prueba del flujo encontró que las animaciones
+  saltaban al final con el ritmo nuevo; arreglado.
+- **Lo oscuro** (`085671d`, `capturas/R23-interior-oscuro-antes-despues.png`). La versión
+  sin pases que gustaba se veía bien porque el contraste de la película iba en lineal y
+  mandaba a negro todo lo que en pantalla quedaba por debajo de ~47/255: casi todo el
+  interior. Ahora va en espacio perceptual. Brillo medio del interior con todos los
+  pases: de 12,6 a 21,9 (la versión simple estaba en 27,5: un poco más oscuro, como se
+  pidió).
+
+### 1 — FUENTES QUE SE LEEN (`capturas/J1-fuentes.jpg`)
+
+Desde el asiento el parabrisas es una ranura: ve de unos 6° bajo el horizonte a apenas
+1° por encima, y el único bolsillo más alto (a la derecha del espejo) lo tapa el kiosco.
+Mapeado con rayos desde la cámara: una lámpara de calle a 6,4 m tendría que estar a más
+de 160 m para entrar. Donde SÍ entra una lámpara es en la esquina de adelante de la
+ventanilla del chofer, que ve la fachada de enfrente a unos 20 m hasta 2,3 m de alto. Ahí
+va un **farol de pared** de brazo corto, con su abanico en la fachada y su charco. Por el
+parabrisas, la calle sigue pasando la avenida con una **fila de faroles cada 12 m, de 44
+a 176 m**: lo que se ve de ellos es el charco, el cono en la neblina y el reflejo, que es
+como se leen los faroles desde un auto bajo. Todos salen de un solo lugar
+(`src/scene/faroles.ts`), que usan la ciudad y el pase de aire.
+
+### 2 — ESTELAS EN EL ASFALTO MOJADO (`capturas/J2-reflejos.jpg`)
+
+El reflejo de una lámpara a 6,4 m cae a 0,78/7,18 de su distancia, y la calle que se ve
+empieza a 11 m: solo las lámparas a más de 100 m dejan estela en cuadro, y en la textura
+del reflector (256 px) son menos de un píxel. Por eso las estelas se calculan en el
+shader del asfalto, una por farol: un lóbulo especular estirado hacia el auto, con
+temblor y tramos que se cortan. Encima, el reflejo borroso se lee con 8 muestras en
+vertical (se estira como en el asfalto real), tiembla de costado con el agua que corre,
+y los **charcos** dejaron de ser discos oscuros tapando el reflejo: son parte del piso,
+más espejo y con anillos de gotas. Se sacó el plano de la avenida transversal, que
+tapaba la parte de arriba de las estelas.
+
+### 3 — AIRE (`capturas/J3-aire.jpg`)
+
+Un pase propio (`src/shaders/AireEffect.ts`) que por cada píxel calcula, con la
+profundidad:
+- **el halo de cada farol en la neblina**, con la solución cerrada de "airlight" para
+  una luz puntual: la luz que el aire devuelve a lo largo del rayo hasta donde choca, así
+  que termina contra las paredes y el techo del auto. Dispersión hacia adelante
+  (Henyey-Greenstein) y casi nada arriba de la lámpara, para que se lea como farol y no
+  como bola;
+- **el velo frío de la distancia**, que respira con el viento;
+- **un polvo tenue en la cabina**, proporcional al metro de aire entre el ojo y el tablero.
+
+Va en su propio EffectPass: fusionado con el desenfoque no se veía. Solo faroles a menos
+de 90 m (los de la cola están por su estela). Costo: +0,4 ms a 3,5 MP.
+
+### 4 — TRES PLANOS DE VALOR, MEDIDOS (`capturas/J4-planos.jpg`)
+
+Valor medio (0–255), con máscaras de profundidad: cabina < 2,5 m, calle 2,5–25 m, lejos
+> 25 m.
+
+| | cabina | calle cercana | lejos |
+|---|---|---|---|
+| antes | 23,2 | 38,3 | 26,1 |
+| después | 24,7 | 51,7 | 62,8 |
+| Jav (regiones aprox.) | 19,6 | 28,1 | 60,3 |
+
+Antes lo lejos era más oscuro que lo cercano: no había planos. Ahora sube de cabina a
+lejos como en la referencia. El velo arranca a los 10 m, y los faroles de arriba del auto
+aportan menos aire, para no lavar la cabina.
+
+### 5 — DESGASTE SUTIL (`capturas/J5-desgaste.jpg`)
+
+En el shader del interior (`src/shaders/pbr.ts`): polvo en las caras que miran hacia
+arriba (tablero y puerta), en manchas, que también vuelve más mate; brillo de uso en el
+pomo y en el aro del volante donde van las manos (más oscuro y más liso); y rayitas
+finas en el plástico, del ancho de un píxel a cualquier distancia. `?polvo=` y
+`?marcas=` para ajustar.
+
+### 6 — GRADE (`capturas/J6-grade.jpg`)
+
+AgX y el sodio cálido ya estaban. Las sombras eran demasiado azules: (11, 10, 20) contra
+(19, 8, 7) de Jav. Pasan de frías a levemente frías (13, 11, 17) y los negros suben
+apenas. Las luces quedan donde estaban: (150, 116, 91) contra (155, 122, 102) de Jav.
+
+### 7 — VIDA
+
+Sin cambios de código: ya estaba. La cámara respira (4,5 mm vertical, 3,5 mm lateral,
+balanceo de 0,0035), y en 1 s con tráfico cambia más de 3 niveles el 30 % de los
+píxeles de la calle y el 43 % de la ventanilla (lluvia, estelas, autos), contra el 9 %
+del tablero.
+
+### WEBGPU: LA PRUEBA APARTE (`capturas/J7-webgpu.jpg`)
+
+Rama **`prueba/webgpu`** (commit `b569c63`, worktree en `../car_cd_night-webgpu`),
+página `webgpu.html`. **La escena principal no se tocó.** Es el mismo interior con su luz
+horneada, desde la pose de manejo, con una calle mínima y los faroles de `faroles.ts`
+como SpotLight con sombra. El aire es un volumen marchado con rayos (VolumeNodeMaterial,
+del ejemplo oficial `webgpu_volume_lighting`): a resolución reducida, desenfocado y sumado.
+Corre con backend WebGPU real en este Chrome.
+
+**Lo que da:** los conos de luz quedan **cortados por las sombras** (el techo, los
+parantes, las fachadas). Eso el pase de aire actual no lo puede hacer: su halo sabe
+dónde termina el rayo pero no qué tapa a la lámpara.
+
+**Lo que cuesta** (GPU a 3,5 MP, timestamps de WebGPU):
+
+| | GPU |
+|---|---|
+| prueba sin volumen ni sombras | 0,66 ms |
+| + sombras de 7 faroles (512²) | +0,46 |
+| + volumen a 1/4, 12 pasos | +0,46 |
+| + volumen a 1/2, 12 pasos | +1,57 |
+| + volumen a 1/2, 24 pasos | +2,88 |
+| pase de aire actual (WebGL, escena entera) | +0,40 |
+
+A 1/4 los bordes del techo y del parante quedan con un halo oscuro (el volumen de baja
+resolución se corre sobre la silueta). Para que se vea limpio hace falta 1/2: con las
+sombras son unos **2 ms**, el tope entero solo para esto.
+
+**Lo que costaría migrar:** todo lo que hace la escena hoy es GLSL de WebGL. Hay parches
+`onBeforeCompile` en 4 archivos (el interior triplanar con desgaste, el asfalto mojado,
+lo iridiscente), ShaderMaterial en 7 (ciudad, lluvia, máscaras de hover y lluvia,
+contorno), toda la cadena de postproceso (AO, bloom, desenfoque, película, lluvia en el
+vidrio, aire, contorno) está en la librería `postprocessing`, que es solo WebGL, y el
+asfalto usa MeshReflectorMaterial de drei, que tampoco anda en WebGPU. Habría que
+reescribir todo eso en TSL.
+
+**Conclusión: no vale la pena migrar ahora.** Por el parabrisas, que es casi todo el
+cuadro, el volumen apenas se distingue del pase actual: los conos se ven por la
+ventanilla y en el aire de arriba, que desde el asiento casi no entra. Para ganar eso
+habría que reescribir todos los shaders y gastar el presupuesto entero de GPU. Si los
+conos cortados por sombra hacen falta, se pueden hacer en WebGL: un marchado corto a
+1/4 de resolución que lea el mapa de sombra de uno o dos faroles cercanos (el de la
+ventanilla y el de enfrente), sin cambiar de renderer. La rama queda para volver a
+mirarla si three/drei/postprocessing maduran en WebGPU.
+
 ## Ronda 22 — doc 10
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo, abierta en Chrome).
