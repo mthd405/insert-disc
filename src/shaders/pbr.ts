@@ -417,6 +417,23 @@ export const DRAMA = {
   uPozoMin: { value: new THREE.Vector3(0.1, -0.1, 0.12) },
   uPozoMax: { value: new THREE.Vector3(0.8, 0.52, 0.66) },
   uPozo: { value: 1.0 },
+  /*
+    LA CALLE QUE ENTRA (doc 10, B3). Comparado contra R0-cycles-cabina.png, lo que
+    faltaba no era cantidad de luz sino DONDE llega: en Cycles el techo tiene forma, el
+    pilar y los cantos del tablero agarran un filo, y el tablero de la derecha se tine de
+    rojo con el cartel. Aca esos lugares quedaban en negro, porque el horneado se aplasto
+    con la curva de drama y el entorno es una sola foto sacada en el medio de la cabina.
+
+    Es una luz analitica, sin texturas ni muestras: la calle como una fuente ancha
+    delante del parabrisas, ambar a la izquierda (sodio) y roja a la derecha (el cartel),
+    que cae con la distancia al vidrio. Tres usos:
+      uRebote  la difusa sobre lo que mira al parabrisas
+      uTecho   el techo apenas tocado: la luz que sube del asfalto mojado
+      uCanto   el filo de lo que se ve de canto y mira hacia afuera
+  */
+  uRebote: { value: 1.2 },
+  uTecho: { value: 2.0 },
+  uCanto: { value: 1.2 },
 }
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   ;(window as unknown as Record<string, unknown>).__drama = DRAMA
@@ -433,6 +450,9 @@ uniform vec3 uPozoMin;
 uniform vec3 uPozoMax;
 uniform float uPozo;
 uniform float uPozoCentro;
+uniform float uRebote;
+uniform float uTecho;
+uniform float uCanto;
 `
 
 const FRAG_LUCES = /* glsl */ `
@@ -441,6 +461,12 @@ vec3 pozoP = vec3( abs( vTriPos.x - uPozoCentro ), vTriPos.yz );
 vec3 pozoD = smoothstep( uPozoMin, uPozoMin + 0.05, pozoP )
            * ( 1.0 - smoothstep( uPozoMax - 0.05, uPozoMax, pozoP ) );
 float pozo = pozoD.x * pozoD.y * pozoD.z * uPozo;
+// la calle que entra por el parabrisas: ver uRebote en DRAMA
+vec3 calleN = inverseTransformDirection( normal, viewMatrix );
+vec3 calleTinte = mix( vec3( 1.0, 0.5, 0.17 ), vec3( 1.0, 0.13, 0.1 ), smoothstep( -0.35, 0.55, vTriPos.x ) );
+float calleCerca = exp( -max( 0.0, vTriPos.z + 0.3 ) / 0.55 ) * ( 1.0 - pozo );
+float calleMira = saturate( dot( calleN, vec3( 0.0, 0.34, -0.94 ) ) );
+float calleTecho = saturate( -calleN.y ) * smoothstep( 0.8, 0.92, vTriPos.y ) * exp( -max( 0.0, vTriPos.z + 0.3 ) / 0.9 );
 float lmLum = 1.0;
 #ifdef USE_LIGHTMAP
   vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );
@@ -452,6 +478,7 @@ float lmLum = 1.0;
       * clamp( pow( lmLum / uLmPivote, uLmCurva - 1.0 ), uLmPiso, 1.0 ) * lightMapIntensity;
     irradiance += lightMapIrradiance * ( 1.0 - 0.75 * pozo );
   #endif
+  irradiance += calleTinte * ( calleMira * calleCerca * uRebote + calleTecho * uTecho );
   #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
     iblIrradiance += getIBLIrradiance( geometryNormal ) * uIblDifusa * ( 1.0 - pozo );
   #endif
@@ -462,6 +489,9 @@ float lmLum = 1.0;
   float luzLocal = smoothstep( 0.0, uLmPivote * 2.5, lmLum );
   radiance += iblRadiance * mix( uEspPiso, 1.0, saturate( max( luzLocal, rasante ) ) ) * ( 1.0 - 0.85 * pozo );
 #endif
+// el filo: lo que se ve de canto y mira hacia la calle agarra su color
+float calleRas = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 4.0 );
+radiance += calleTinte * calleRas * saturate( calleMira + 0.5 * saturate( calleN.y ) ) * calleCerca * uCanto;
 `
 
 /**
