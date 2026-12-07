@@ -96,6 +96,10 @@ function materialesDelDisco(album: Album) {
         metalness: 0.2,
         clearcoat: 0.85,
         clearcoatRoughness: 0.18,
+        // I4: en la cara impresa apenas: la laca agarra un poco de color en el reflejo
+        iridescence: 0.2,
+        iridescenceIOR: 1.45,
+        iridescenceThicknessRange: [260, 520],
       }),
       // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
       // F1: techo de brillo. Ver toparBrillo en shaders/pbr.ts
@@ -109,6 +113,16 @@ function materialesDelDisco(album: Album) {
         envMapIntensity: 1.7,
           clearcoat: 1,
           clearcoatRoughness: 0.05,
+          /*
+            DOC 12, I4: EL TORNASOLADO, LEVE. La "decision del cliente" de abajo era
+            de una ronda vieja; la referencia 07 lo pide de vuelta, controlado. Es
+            pelicula delgada (iridescence de three): solo tiñe el reflejo, asi que
+            aparece cuando la luz le pega y no pinta el disco de arcoiris. Y pasa por
+            el mismo techo de brillo que todo lo demas.
+          */
+          iridescence: 0.55,
+          iridescenceIOR: 1.45,
+          iridescenceThicknessRange: [240, 560],
         })),
       ),
     }
@@ -327,7 +341,12 @@ export function JewelCase({
       */
       normalMap: s.caseNormal,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      roughnessMap: tile(pbr.tex.desgaste_rough, 3),
+      /*
+        DOC 12, I3: el mapa de uso va UNA vez sobre la caja y no tres: repetido, las
+        mismas huellas y el mismo roce aparecian tres veces en la tapa, y eso es un
+        patron. Una vez, son las marcas de esta caja.
+      */
+      roughnessMap: tile(pbr.tex.desgaste_rough, 1),
     })
     if (quality === 'high') {
       /*
@@ -345,7 +364,9 @@ export function JewelCase({
         superficie. Eso es opacidad baja mas clearcoat, y encima cuesta una fraccion.
       */
       m.transparent = true
-      m.opacity = 0.26
+      // I2: de 0.26 a 0.17: el acrilico es transparente de verdad, el librito y el
+      // disco se leen a traves sin velo gris; lo que lo dibuja son cantos y reflejos
+      m.opacity = 0.17
       m.depthWrite = false
       /*
         De 2.8 a 1.4. Es el punto G2 del documento, que es una regla y no un gusto:
@@ -409,7 +430,8 @@ export function JewelCase({
       envMapIntensity: quality === 'high' ? 1.15 : 0.35,
       normalMap: tile(s.caseNormal, 2),
       normalScale: new THREE.Vector2(0.18, 0.18),
-      roughnessMap: tile(pbr.tex.desgaste_rough, 5),
+      // I3: dos y no cinco veces sobre la bandeja: a cinco se leia la repeticion
+      roughnessMap: tile(pbr.tex.desgaste_rough, 2),
     })))
     BANDEJA.set(clave, hecho)
     return hecho
@@ -495,6 +517,22 @@ export function JewelCase({
         <meshStandardMaterial color="#b9b2a4" roughness={0.94} metalness={0} />
       </mesh>
 
+      {/*
+        DOC 12, I5: LOS COSTADOS DE LA BANDEJA, MOLDEADOS HASTA LA PARED.
+
+        La base tiene a cada lado un lomo macizo de 6 mm y la bandeja terminaba antes,
+        asi que entre la bandeja y el lomo de papel quedaba un bloque de acrilico
+        transparente sin nada adentro: mirado de frente se leia como un hueco. En una
+        caja real la bandeja llega hasta las paredes (referencia 06), y es ahi donde se
+        moldean la bisagra y las lenguetas. Un riel del plastico de la bandeja, del
+        mismo alto, llena cada costado.
+      */}
+      {[-1, 1].map((s) => (
+        <mesh key={'riel' + s} position={[s * (W / 2 - SPINE / 2 - 0.0002), 0, -HALF + WALL + 0.0022]} material={trayMat}>
+          <boxGeometry args={[SPINE - 0.0016, H - 0.0072, 0.0044]} />
+        </mesh>
+      ))}
+
       {/* los dos lomos, que es lo que se lee cuando están paradas en la guantera */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * (W / 2 - 0.0005), 0, 0]} rotation={[0, (s * Math.PI) / 2, 0]}>
@@ -528,13 +566,18 @@ export function JewelCase({
             catorce por ciento a lo ancho se nota en cualquier cosa que tenga una cara
             o un circulo. El prisma de Dark Side dejaba de ser equilatero.
 
-            Asi que con arte de verdad el librito va cuadrado, del alto de la tapa, y
-            corrido hacia el lado de la apertura: contra la bisagra queda la franja de
-            plastico que en una caja real deja ver el lomo del librito. Con arte
-            dibujada se queda como estaba, porque ese canvas esta hecho a medida.
+            Asi que con arte de verdad el librito va cuadrado, del alto de la tapa. Con
+            arte dibujada se queda como estaba, porque ese canvas esta hecho a medida.
+
+            DOC 12, I5: Y CENTRADO, CONCENTRICO CON EL DISCO. Iba corrido hacia la
+            apertura, y la franja de 21 mm que dejaba contra la bisagra mostraba el
+            canto del disco, la muesca de la bandeja y el lomo macizo de acrilico: la
+            "franja vacia" de D1-caja-franja-vacia.png. En una caja de verdad el disco
+            es concentrico con el librito, asi que el librito lo tapa entero; aca el
+            disco esta centrado en la caja, y el librito va con el.
           */}
           <mesh
-            position={[libritoCuadrado ? (W - 0.004 - (H - 0.004)) / 2 : 0, 0, HALF - WALL - 0.0004]}
+            position={[0, 0, HALF - WALL - 0.0004]}
           >
             <planeGeometry
               args={libritoCuadrado ? [H - 0.004, H - 0.004] : [W - 0.004, H - 0.004]}
@@ -549,11 +592,7 @@ export function JewelCase({
             una moldura color crema alrededor del disco que no existe en ninguna caja.
           */}
           <mesh
-            position={[
-              libritoCuadrado ? (W - 0.004 - (H - 0.004)) / 2 : 0,
-              0,
-              HALF - WALL - 0.0006,
-            ]}
+            position={[0, 0, HALF - WALL - 0.0006]}
             rotation={[0, Math.PI, 0]}
           >
             <planeGeometry

@@ -70,6 +70,12 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         metalness: 0.2,
         clearcoat: 0.85,
         clearcoatRoughness: 0.18,
+        // doc 12, I4: el mismo tornasolado que el disco de la caja (ver JewelCase).
+        // Si difieren, ademas, no comparten programa de shader y agarrar el disco
+        // compilaba dos programas en el momento: 288 ms en la prueba del flujo.
+        iridescence: 0.2,
+        iridescenceIOR: 1.45,
+        iridescenceThicknessRange: [260, 520],
       }),
     [label],
   )
@@ -87,6 +93,9 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         envMapIntensity: 1.7,
         clearcoat: 1,
         clearcoatRoughness: 0.05,
+        iridescence: 0.55,
+        iridescenceIOR: 1.45,
+        iridescenceThicknessRange: [240, 560],
       }))),
     [scuff],
   )
