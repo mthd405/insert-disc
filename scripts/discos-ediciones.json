@@ -4793,5 +4793,83 @@
         }
       }
     ]
+  },
+  "axis-bold-as-love": {
+    "slug": "axis-bold-as-love",
+    "title": "Axis: Bold as Love",
+    "artist": "The Jimi Hendrix Experience",
+    "year": 1967,
+    "rg": "d0b1e21e-cef6-4575-8d92-1afea1894ca3",
+    "mbid": "b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365",
+    "label": "Experience Hendrix",
+    "releaseTitle": "Axis: Bold as Love",
+    "date": "2012-02-06",
+    "country": "XE",
+    "puntaje": 37,
+    "tipos": [
+      "Back",
+      "Spine",
+      "Booklet",
+      "Tray",
+      "Medium",
+      "Front"
+    ],
+    "bytesTapa": 2466033,
+    "images": [
+      {
+        "types": [
+          "Back",
+          "Spine"
+        ],
+        "front": false,
+        "back": true,
+        "id": "3996361187",
+        "image": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996361187.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996361187-500.jpg",
+          "small": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996361187-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Booklet",
+          "Tray"
+        ],
+        "front": false,
+        "back": false,
+        "id": "3996366967",
+        "image": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996366967.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996366967-500.jpg",
+          "small": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996366967-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Medium"
+        ],
+        "front": false,
+        "back": false,
+        "id": "3996374259",
+        "image": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996374259.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996374259-500.jpg",
+          "small": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996374259-250.jpg"
+        }
+      },
+      {
+        "types": [
+          "Front"
+        ],
+        "front": true,
+        "back": false,
+        "id": "3996348737",
+        "image": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996348737.jpg",
+        "thumbnails": {
+          "large": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996348737-500.jpg",
+          "small": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996348737-250.jpg"
+        }
+      }
+    ]
   }
 }

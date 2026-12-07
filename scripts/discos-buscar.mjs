@@ -117,6 +117,13 @@ const PRIMER_BATCH = [
     year: 1996,
     busca: 'Comfort y Música Para Volar',
   },
+  {
+    slug: 'axis-bold-as-love',
+    title: 'Axis: Bold as Love',
+    artist: 'The Jimi Hendrix Experience',
+    year: 1967,
+    rg: 'd0b1e21e-cef6-4575-8d92-1afea1894ca3',
+  },
 ]
 
 export const LISTA = path.join(AQUI, 'discos-lista.json')

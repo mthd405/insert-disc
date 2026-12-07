@@ -1879,5 +1879,123 @@
         "seconds": 249
       }
     ]
+  },
+  {
+    "slug": "axis-bold-as-love",
+    "title": "Axis: Bold as Love",
+    "artist": "The Jimi Hendrix Experience",
+    "year": 1967,
+    "label": "Experience Hendrix",
+    "mbid": "b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#fca044",
+      "#6b3f3b",
+      "#f1844e"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365",
+    "youtube": {
+      "playlistId": "OLAK5uy_lWur3SpNnxqZ_ad3ovCDjRSTCmjYYR6i8",
+      "channel": "Jimi Hendrix"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Exp",
+        "videoId": "7rOeELO4v20",
+        "duration": "1:56",
+        "seconds": 116
+      },
+      {
+        "n": 2,
+        "title": "Up From The Skies",
+        "videoId": "wagVqW_cD5c",
+        "duration": "2:58",
+        "seconds": 178
+      },
+      {
+        "n": 3,
+        "title": "Spanish Castle Magic",
+        "videoId": "jyrt5hgrshQ",
+        "duration": "3:04",
+        "seconds": 184
+      },
+      {
+        "n": 4,
+        "title": "Wait Until Tomorrow",
+        "videoId": "D73GE04-l5s",
+        "duration": "3:03",
+        "seconds": 183
+      },
+      {
+        "n": 5,
+        "title": "Ain't No Telling",
+        "videoId": "JBRO7W50PUo",
+        "duration": "1:49",
+        "seconds": 109
+      },
+      {
+        "n": 6,
+        "title": "Little Wing",
+        "videoId": "35luFxHO5E0",
+        "duration": "2:27",
+        "seconds": 147
+      },
+      {
+        "n": 7,
+        "title": "If 6 Was 9",
+        "videoId": "pt0AqikB98A",
+        "duration": "5:36",
+        "seconds": 336
+      },
+      {
+        "n": 8,
+        "title": "You Got Me Floatin'",
+        "videoId": "lOfv4k63vtQ",
+        "duration": "2:49",
+        "seconds": 169
+      },
+      {
+        "n": 9,
+        "title": "Castles Made of Sand",
+        "videoId": "ksZTYRqr444",
+        "duration": "2:49",
+        "seconds": 169
+      },
+      {
+        "n": 10,
+        "title": "She's So Fine",
+        "videoId": "830mKGB5juc",
+        "duration": "2:39",
+        "seconds": 159
+      },
+      {
+        "n": 11,
+        "title": "One Rainy Wish",
+        "videoId": "TU_ZFPp0Vus",
+        "duration": "3:42",
+        "seconds": 222
+      },
+      {
+        "n": 12,
+        "title": "Little Miss Lover",
+        "videoId": "faty99ema9w",
+        "duration": "2:22",
+        "seconds": 142
+      },
+      {
+        "n": 13,
+        "title": "Bold as Love",
+        "videoId": "ZYxfOxjswxc",
+        "duration": "4:12",
+        "seconds": 252
+      }
+    ]
   }
 ]

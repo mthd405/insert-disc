@@ -1354,5 +1354,91 @@
         "duration": "4:29"
       }
     ]
+  },
+  "axis-bold-as-love": {
+    "slug": "axis-bold-as-love",
+    "playlistId": "OLAK5uy_lWur3SpNnxqZ_ad3ovCDjRSTCmjYYR6i8",
+    "playlistTitle": "Axis: Bold As Love",
+    "channel": "Jimi Hendrix",
+    "tracks": [
+      {
+        "n": 1,
+        "videoId": "7rOeELO4v20",
+        "title": "Exp",
+        "duration": "1:56"
+      },
+      {
+        "n": 2,
+        "videoId": "wagVqW_cD5c",
+        "title": "Up From The Skies",
+        "duration": "2:58"
+      },
+      {
+        "n": 3,
+        "videoId": "jyrt5hgrshQ",
+        "title": "The Jimi Hendrix Experience - Spanish Castle Magic (Official Audio)",
+        "duration": "3:04"
+      },
+      {
+        "n": 4,
+        "videoId": "D73GE04-l5s",
+        "title": "Wait Until Tomorrow",
+        "duration": "3:03"
+      },
+      {
+        "n": 5,
+        "videoId": "JBRO7W50PUo",
+        "title": "Ain't No Telling",
+        "duration": "1:49"
+      },
+      {
+        "n": 6,
+        "videoId": "35luFxHO5E0",
+        "title": "The Jimi Hendrix Experience - Little Wing (Official Audio)",
+        "duration": "2:27"
+      },
+      {
+        "n": 7,
+        "videoId": "pt0AqikB98A",
+        "title": "The Jimi Hendrix Experience - If 6 Was 9 (Official Audio)",
+        "duration": "5:36"
+      },
+      {
+        "n": 8,
+        "videoId": "lOfv4k63vtQ",
+        "title": "You Got Me Floatin'",
+        "duration": "2:49"
+      },
+      {
+        "n": 9,
+        "videoId": "ksZTYRqr444",
+        "title": "The Jimi Hendrix Experience - Castles Made of Sand (Official Audio)",
+        "duration": "2:49"
+      },
+      {
+        "n": 10,
+        "videoId": "830mKGB5juc",
+        "title": "She's So Fine",
+        "duration": "2:39"
+      },
+      {
+        "n": 11,
+        "videoId": "TU_ZFPp0Vus",
+        "title": "The Jimi Hendrix Experience - One Rainy Wish (Official Audio)",
+        "duration": "3:42"
+      },
+      {
+        "n": 12,
+        "videoId": "faty99ema9w",
+        "title": "Little Miss Lover",
+        "duration": "2:22"
+      },
+      {
+        "n": 13,
+        "videoId": "ZYxfOxjswxc",
+        "title": "Bold as Love",
+        "duration": "4:12"
+      }
+    ]
   }
 }

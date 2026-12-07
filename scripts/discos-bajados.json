@@ -369,5 +369,27 @@
       }
     },
     "falta": []
+  },
+  "axis-bold-as-love": {
+    "mbid": "b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365",
+    "tiene": {
+      "front": {
+        "id": "3996348737",
+        "url": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996348737.jpg"
+      },
+      "back": {
+        "id": "3996361187",
+        "url": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996361187.jpg"
+      },
+      "disc": {
+        "id": "3996374259",
+        "url": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996374259.jpg"
+      },
+      "tray": {
+        "id": "3996366967",
+        "url": "http://coverartarchive.org/release/b0cebf5b-f12e-4dfd-aaeb-60c8d27b0365/3996366967.jpg"
+      }
+    },
+    "falta": []
   }
 }
