@@ -583,11 +583,10 @@ const LOGO = (() => {
   mthd_405, que lleva a la pagina de mthd. Abren en otra pestana, sin pasar quien los
   manda (noopener, noreferrer): la escena sigue sonando en esta.
 
-  MTHD_URL esta vacio hasta que Santi pase la direccion: mientras tanto el logo se ve
-  igual pero no es un link. No se inventa una direccion.
+  Si MTHD_URL quedara vacio, el logo se ve igual pero no es un link.
 */
 const X_URL = 'https://x.com/s4nt1_405'
-const MTHD_URL = ''
+const MTHD_URL = 'https://mthd405.xyz'
 
 function Firma() {
   const logo = (

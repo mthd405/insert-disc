@@ -65,13 +65,10 @@ prendido, con fracción de píxel, cuadro por cuadro:
   prisma de Pink Floyd para arriba y entra así.
 - **"by @s4nt1_405"** arriba a la derecha, al lado del logo de mthd, con el usuario en
   negrita. Lleva a https://x.com/s4nt1_405 en otra pestaña.
-- **El logo de mthd todavía no es un link**: falta la dirección de la página de mthd.
-  Está en `MTHD_URL` en `src/ui/Hud.tsx`; con la dirección ahí, el logo pasa a ser link
-  solo.
+- **El logo de mthd lleva a https://mthd405.xyz**, también en otra pestaña.
 
 ### PENDIENTE
 
-- La dirección de la página de mthd para el logo.
 - `docs/15-sugerencias.md` apareció en la carpeta durante la ronda; no se tocó.
 - `capturas/D3-acompanante-un-solo-color.png` sigue sin pedido (ver ronda 25).
 
