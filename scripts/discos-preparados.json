@@ -288,5 +288,22 @@
     "notas": [
       "back: proporcion 1.293, trae los dos lomos"
     ]
+  },
+  "demon-days": {
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#1a2127",
+      "#fffffe",
+      "#4d3442"
+    ],
+    "notas": [
+      "back: proporcion 1.279, trae los dos lomos"
+    ]
   }
 }

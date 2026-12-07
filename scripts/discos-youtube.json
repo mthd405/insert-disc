@@ -1256,5 +1256,103 @@
         "duration": "2:52"
       }
     ]
+  },
+  "demon-days": {
+    "slug": "demon-days",
+    "playlistId": "OLAK5uy_n6OIG6WH-BVE-xbdyDfjQeydPbN6l9tF4",
+    "playlistTitle": "Demon Days",
+    "channel": "Gorillaz",
+    "tracks": [
+      {
+        "n": 1,
+        "videoId": "QylI7_zJb_E",
+        "title": "Intro",
+        "duration": "1:08"
+      },
+      {
+        "n": 2,
+        "videoId": "k7wIluiBvZE",
+        "title": "Gorillaz - Last Living Souls - Demon Days",
+        "duration": "3:16"
+      },
+      {
+        "n": 3,
+        "videoId": "VCkFSe3voRc",
+        "title": "Gorillaz - Kids With Guns (Official Video)",
+        "duration": "3:47"
+      },
+      {
+        "n": 4,
+        "videoId": "tMt_YXr90AM",
+        "title": "Gorillaz - O Green World - Demon Days",
+        "duration": "4:35"
+      },
+      {
+        "n": 5,
+        "videoId": "cLnkQAeMbIM",
+        "title": "Gorillaz - Dirty Harry (Official Video)",
+        "duration": "4:55"
+      },
+      {
+        "n": 6,
+        "videoId": "HyHNuVaZJ-k",
+        "title": "Gorillaz - Feel Good Inc. (Official Video)",
+        "duration": "4:15"
+      },
+      {
+        "n": 7,
+        "videoId": "hji4gBuOvIQ",
+        "title": "Gorillaz - El Mañana (Official Video)",
+        "duration": "3:56"
+      },
+      {
+        "n": 8,
+        "videoId": "eevt2glBfMg",
+        "title": "Gorillaz - Every Planet We Reach - Demon Days",
+        "duration": "4:56"
+      },
+      {
+        "n": 9,
+        "videoId": "EGc9mgpvtxU",
+        "title": "Gorillaz - November Has Come - Demon Days",
+        "duration": "2:46"
+      },
+      {
+        "n": 10,
+        "videoId": "VHhND-BkWdk",
+        "title": "Gorillaz - All Alone - Demon Days",
+        "duration": "3:34"
+      },
+      {
+        "n": 11,
+        "videoId": "P91kQ8ADh5Q",
+        "title": "Gorillaz - White Light - Demon Days",
+        "duration": "2:14"
+      },
+      {
+        "n": 12,
+        "videoId": "uAOR6ib95kQ",
+        "title": "Gorillaz - DARE (Official Video)",
+        "duration": "4:50"
+      },
+      {
+        "n": 13,
+        "videoId": "LtQHIv2O8x0",
+        "title": "Gorillaz - Fire Coming Out - Demon Days",
+        "duration": "3:19"
+      },
+      {
+        "n": 14,
+        "videoId": "1L0bdrrJegA",
+        "title": "Gorillaz - Don't Get Lost In Heaven - Demon Days",
+        "duration": "2:12"
+      },
+      {
+        "n": 15,
+        "videoId": "LTJjQj6PkrY",
+        "title": "Gorillaz - Demon Days - Demon Days",
+        "duration": "4:29"
+      }
+    ]
   }
 }

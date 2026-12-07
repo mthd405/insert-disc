@@ -1268,6 +1268,138 @@
     ]
   },
   {
+    "slug": "demon-days",
+    "title": "Demon Days",
+    "artist": "Gorillaz",
+    "year": 2005,
+    "label": "Virgin",
+    "mbid": "82513761-6b34-4060-b4ad-dd42a75d199b",
+    "art": {
+      "front": "front.jpg",
+      "spine": "spine.jpg",
+      "back": "back.jpg",
+      "disc": "disc.jpg",
+      "tray": "tray.jpg"
+    },
+    "palette": [
+      "#1a2127",
+      "#fffffe",
+      "#4d3442"
+    ],
+    "artSource": "Cover Art Archive (coverartarchive.org), release 82513761-6b34-4060-b4ad-dd42a75d199b",
+    "youtube": {
+      "playlistId": "OLAK5uy_n6OIG6WH-BVE-xbdyDfjQeydPbN6l9tF4",
+      "channel": "Gorillaz"
+    },
+    "tracks": [
+      {
+        "n": 1,
+        "title": "Intro",
+        "videoId": "QylI7_zJb_E",
+        "duration": "1:08",
+        "seconds": 68
+      },
+      {
+        "n": 2,
+        "title": "Last Living Souls - Demon Days",
+        "videoId": "k7wIluiBvZE",
+        "duration": "3:16",
+        "seconds": 196
+      },
+      {
+        "n": 3,
+        "title": "Kids With Guns",
+        "videoId": "VCkFSe3voRc",
+        "duration": "3:47",
+        "seconds": 227
+      },
+      {
+        "n": 4,
+        "title": "O Green World - Demon Days",
+        "videoId": "tMt_YXr90AM",
+        "duration": "4:35",
+        "seconds": 275
+      },
+      {
+        "n": 5,
+        "title": "Dirty Harry",
+        "videoId": "cLnkQAeMbIM",
+        "duration": "4:55",
+        "seconds": 295
+      },
+      {
+        "n": 6,
+        "title": "Feel Good Inc.",
+        "videoId": "HyHNuVaZJ-k",
+        "duration": "4:15",
+        "seconds": 255
+      },
+      {
+        "n": 7,
+        "title": "El Mañana",
+        "videoId": "hji4gBuOvIQ",
+        "duration": "3:56",
+        "seconds": 236
+      },
+      {
+        "n": 8,
+        "title": "Every Planet We Reach - Demon Days",
+        "videoId": "eevt2glBfMg",
+        "duration": "4:56",
+        "seconds": 296
+      },
+      {
+        "n": 9,
+        "title": "November Has Come - Demon Days",
+        "videoId": "EGc9mgpvtxU",
+        "duration": "2:46",
+        "seconds": 166
+      },
+      {
+        "n": 10,
+        "title": "All Alone - Demon Days",
+        "videoId": "VHhND-BkWdk",
+        "duration": "3:34",
+        "seconds": 214
+      },
+      {
+        "n": 11,
+        "title": "White Light - Demon Days",
+        "videoId": "P91kQ8ADh5Q",
+        "duration": "2:14",
+        "seconds": 134
+      },
+      {
+        "n": 12,
+        "title": "DARE",
+        "videoId": "uAOR6ib95kQ",
+        "duration": "4:50",
+        "seconds": 290
+      },
+      {
+        "n": 13,
+        "title": "Fire Coming Out - Demon Days",
+        "videoId": "LtQHIv2O8x0",
+        "duration": "3:19",
+        "seconds": 199
+      },
+      {
+        "n": 14,
+        "title": "Don't Get Lost In Heaven - Demon Days",
+        "videoId": "1L0bdrrJegA",
+        "duration": "2:12",
+        "seconds": 132
+      },
+      {
+        "n": 15,
+        "title": "Demon Days - Demon Days",
+        "videoId": "LTJjQj6PkrY",
+        "duration": "4:29",
+        "seconds": 269
+      }
+    ]
+  },
+  {
     "slug": "where-the-light-is",
     "title": "Where the Light Is: Live in Los Angeles",
     "artist": "John Mayer",

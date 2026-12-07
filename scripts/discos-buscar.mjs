@@ -77,6 +77,8 @@ const PRIMER_BATCH = [
   { slug: 'dire-straits', title: 'Dire Straits', artist: 'Dire Straits', year: 1978 },
   { slug: 'led-zeppelin-iv', title: 'Led Zeppelin IV', artist: 'Led Zeppelin', year: 1971, busca: 'Led Zeppelin IV' },
   { slug: 'rumours', title: 'Rumours', artist: 'Fleetwood Mac', year: 1977 },
+  // por su release group: con el titulo solo tambien salen el single y los en vivo
+  { slug: 'demon-days', title: 'Demon Days', artist: 'Gorillaz', year: 2005, rg: 'f959a46a-a136-3134-9412-6572b23fad95' },
   {
     slug: 'where-the-light-is',
     title: 'Where the Light Is: Live in Los Angeles',

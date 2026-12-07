@@ -347,5 +347,27 @@
       }
     },
     "falta": []
+  },
+  "demon-days": {
+    "mbid": "82513761-6b34-4060-b4ad-dd42a75d199b",
+    "tiene": {
+      "front": {
+        "id": 29608306722,
+        "url": "https://coverartarchive.org/release/82513761-6b34-4060-b4ad-dd42a75d199b/29608306722.jpg"
+      },
+      "back": {
+        "id": 29608307400,
+        "url": "https://coverartarchive.org/release/82513761-6b34-4060-b4ad-dd42a75d199b/29608307400.jpg"
+      },
+      "disc": {
+        "id": 29608317458,
+        "url": "https://coverartarchive.org/release/82513761-6b34-4060-b4ad-dd42a75d199b/29608317458.jpg"
+      },
+      "tray": {
+        "id": 29608316845,
+        "url": "https://coverartarchive.org/release/82513761-6b34-4060-b4ad-dd42a75d199b/29608316845.jpg"
+      }
+    },
+    "falta": []
   }
 }
