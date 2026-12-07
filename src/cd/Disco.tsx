@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { antiAliasEspecular, toparBrillo } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { discLabel, scratches } from '../shaders/textures'
+import { textura } from '../data/arte'
 
 /**
  * El disco suelto, el que llevás en la mano hasta el equipo.
@@ -55,9 +56,18 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
   */
   useEffect(() => () => geo.dispose(), [geo])
 
+  /*
+    LA ESTAMPA DEL DISCO ES LA DE FABRICA, LA MISMA QUE EN LA CAJA. Santi: "que la
+    misma estampa del CD se meta asi con todo y salga igual". El disco suelto usaba
+    el sello DIBUJADO (titulo en letras y los colores de la paleta) aunque la edicion
+    trajera el escaneo, asi que al agarrarlo le aparecia un texto encima y cambiaba de
+    color. Ahora usa lo mismo que la caja (ver materialesDelDisco en JewelCase): el
+    escaneo del sello, y el dibujado solo si la edicion no lo tiene. El mismo disco en
+    la caja, en la mano, entrando a la ranura y asomando al expulsar.
+  */
   const label = useMemo(
-    () => discLabel(album.title, album.palette, !!album.burned),
-    [album.title, album.palette, album.burned],
+    () => textura(album.arte?.disc) ?? discLabel(album.title, album.palette, !!album.burned),
+    [album.arte?.disc, album.title, album.palette, album.burned],
   )
   const scuff = useMemo(() => scratches(album.id.charCodeAt(2) * 31), [album.id])
 
