@@ -79,10 +79,15 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     antes en la cadena: acá solo hay que tenir de rojo lo que el bloom ya esparcio.
   */
   float jitter = hash12(uv * 311.7) * 6.2831;
-  for (int i = 0; i < 16; i++) {
+  /*
+    Ocho muestras y no dieciseis (ronda 23): el halo es un tinte ancho y suave, con el
+    angulo sacudido por pixel; la mitad de las muestras deja un granulado que el grano
+    de pelicula de abajo tapa, y el pase cuesta la mitad (1,3 ms a 7,8 Mpx).
+  */
+  for (int i = 0; i < 8; i++) {
     float fi = float(i);
     float ang = jitter + fi * 2.39996;        // angulo aureo: espiral sin patron
-    float rad = sqrt((fi + 0.5) / 16.0) * uRadius;
+    float rad = sqrt((fi + 0.5) / 8.0) * uRadius;
     vec2 off = vec2(cos(ang), sin(ang)) * rad;
     off.x /= uAspect.x;
     vec3 sm = texture2D(inputBuffer, uv + off).rgb;

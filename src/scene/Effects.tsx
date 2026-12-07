@@ -338,8 +338,8 @@ export function Effects() {
           // media resolución: la oclusión es de baja frecuencia y a resolución
           // completa cuesta el doble para una diferencia que no se ve
           halfRes
-          aoSamples={16}
-          denoiseSamples={8}
+          aoSamples={num('aos', 16)}
+          denoiseSamples={num('aod', 8)}
           denoiseRadius={10}
           color="#06060a"
         />

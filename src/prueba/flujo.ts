@@ -501,8 +501,27 @@ export async function dobleClic(x: number, y: number) {
 /* ------------------------------------------------------------------ esperas */
 
 /** un cuadro de verdad */
+/*
+  Un cuadro DIBUJADO, no un refresco (ronda 23). Desde que la escena dibuja uno de cada
+  dos refrescos en pantallas rapidas (ver `Ritmo` en App.tsx), un requestAnimationFrame
+  puede pasar sin que la escena se mueva, y la prueba creia que la camara ya habia
+  llegado o que el punto al que apuntaba ya no se movia. Ahora espera a que aparezca un
+  dibujo nuevo en `__dibujos`, que lo anota el mismo Ritmo en cada cuadro.
+*/
 export function cuadro() {
-  return new Promise<void>((r) => requestAnimationFrame(() => r()))
+  const w = window as unknown as { __dibujos?: number[] }
+  const antes = w.__dibujos?.length ?? -1
+  const ultimo = w.__dibujos?.[antes - 1]
+  return new Promise<void>((r) => {
+    let vueltas = 0
+    const mirar = () => {
+      const d = w.__dibujos
+      // sin registro (o pestaña quieta) no se cuelga: a los 8 refrescos sigue igual
+      if (!d || d[d.length - 1] !== ultimo || ++vueltas > 8) r()
+      else requestAnimationFrame(mirar)
+    }
+    requestAnimationFrame(mirar)
+  })
 }
 
 export function dormir(ms: number) {
@@ -927,10 +946,13 @@ async function unDisco(pasos: Paso[], id: string, titulo: string) {
     return
   }
   // --- 2. un clic: te inclina y la abre (ronda 19, decision de Santi)
+  const hoverAntes = S().hover
   await clic(t.x, t.y)
+  const okTapa = await hasta(() => S().foco === 'console' && S().consoleOpen, 2500)
   anota(
     'un clic en la tapa: foco y abre',
-    await hasta(() => S().foco === 'console' && S().consoleOpen, 2500),
+    okTapa,
+    okTapa ? undefined : `clic en ${Math.round(t.x)},${Math.round(t.y)} hoverAntes=${hoverAntes} foco=${S().foco} open=${S().consoleOpen}`,
   )
   if (!S().consoleOpen) return
 

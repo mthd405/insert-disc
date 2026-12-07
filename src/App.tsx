@@ -1,4 +1,4 @@
-import { Canvas, events as eventosR3F } from '@react-three/fiber'
+import { Canvas, events as eventosR3F, useFrame, useThree } from '@react-three/fiber'
 import type { RootStore } from '@react-three/fiber'
 import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
@@ -153,6 +153,85 @@ function eventosVisibles(store: RootStore) {
   }
 }
 
+/*
+  ===========================================================================
+  RONDA 23: EL RITMO DE CUADROS. PAREJO ANTES QUE RAPIDO
+  ===========================================================================
+
+  "Se ve mucho mas trabado." Medido en una pantalla de 165 Hz: el cuadro tiene 6,06 ms
+  y la escena entera, con todos los pases y el presupuesto de 5 Mpx, pide entre 6 y
+  9 ms de GPU. No entra, pero por poco, y lo que sale es lo peor de los dos mundos:
+  la mayoria de los cuadros a 6 ms y uno de cada tantos a 12, sin patron. El ojo no
+  ve "120 cuadros por segundo", ve una camara que tropieza cada vez que se mueve.
+
+  Un ritmo parejo mas bajo se ve mas fluido que uno alto y desparejo. En pantallas de
+  mas de 100 Hz se dibuja UNO DE CADA DOS refrescos (82 cuadros en 165 Hz, 72 en 144,
+  60 en 120): cada cuadro dura exactamente lo mismo, y la GPU tiene el doble de margen
+  y deja de pelearse con el navegador. En 60 Hz no cambia nada.
+
+  La frecuencia se mide al arrancar (el percentil 20 de los intervalos de rAF, que es
+  el refresco aunque haya cuadros lentos mezclados) y `?fps=` la pisa: `?fps=0` dibuja
+  en cada refresco, como antes; `?fps=60` apunta a 60.
+*/
+function Ritmo() {
+  const advance = useThree((s) => s.advance)
+  const setFrameloop = useThree((s) => s.setFrameloop)
+  const clock = useThree((s) => s.clock)
+  // en desarrollo, cuando se dibujo cada cuadro: para medir el ritmo de verdad
+  useFrame(() => {
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __dibujos?: number[] }
+    const d = (w.__dibujos ??= [])
+    d.push(performance.now())
+    if (d.length > 4000) d.splice(0, 2000)
+  })
+  useEffect(() => {
+    const pedido = parseFloat(new URLSearchParams(location.search).get('fps') ?? '')
+    let raf = 0
+    let previo = 0
+    const muestras: number[] = []
+    let paso = 1
+    let cuenta = 0
+    /*
+      OJO CON LAS UNIDADES. Con frameloop 'never', R3F calcula el delta de cada
+      useFrame como "timestamp - clock.elapsedTime", y el reloj esta en SEGUNDOS. La
+      primera version le pasaba el tiempo de rAF en milisegundos y cada useFrame
+      recibia un delta de "12 segundos": los resortes y las animaciones llegaban al
+      final en un cuadro. Se pasa en segundos y con una base que empalma con el reloj
+      que venia corriendo, para que el primer delta sea de un cuadro y no un salto.
+    */
+    let base = 0
+    const dibujar = (t: number) => {
+      raf = requestAnimationFrame(dibujar)
+      if (++cuenta % paso === 0) advance(base + t / 1000)
+    }
+    const medir = (t: number) => {
+      if (previo) muestras.push(t - previo)
+      previo = t
+      if (muestras.length < 90) {
+        raf = requestAnimationFrame(medir)
+        return
+      }
+      muestras.sort((a, b) => a - b)
+      const hz = 1000 / muestras[Math.floor(muestras.length * 0.2)]
+      const meta = Number.isFinite(pedido) ? pedido : hz > 100 ? hz / 2 : hz
+      paso = meta > 0 ? Math.max(1, Math.round(hz / meta)) : 1
+      ;(window as unknown as Record<string, unknown>).__ritmo = { hz: Math.round(hz), paso }
+      if (paso > 1) {
+        base = clock.elapsedTime - t / 1000
+        setFrameloop('never')
+        raf = requestAnimationFrame(dibujar)
+      }
+    }
+    raf = requestAnimationFrame(medir)
+    return () => {
+      cancelAnimationFrame(raf)
+      setFrameloop('always')
+    }
+  }, [advance, setFrameloop, clock])
+  return null
+}
+
 export function App() {
   useAudio()
   const dpr = useDpr()
@@ -214,6 +293,7 @@ export function App() {
           gl.localClippingEnabled = true
         }}
       >
+        <Ritmo />
         <Suspense fallback={null}>
           <Scene />
         </Suspense>
