@@ -299,11 +299,102 @@ function useMaterials() {
       metalness: 1,
       envMapIntensity: 1.1,
     })
+    espejo.onBeforeCompile = parcheEspejo
+    espejo.customProgramCacheKey = () => 'espejo-retrovisor'
 
     const todos = { plastico, tela, alfombra, volante, puerta, cuero, espejo }
     for (const m of Object.values(todos)) m.envMapIntensity *= PESO_ENTORNO
     return todos
   }, [sets])
+}
+
+/*
+  DOC 10, B2: EL RETROVISOR NO SE LEIA.
+
+  Era una sola pieza de metal gris pulido, carcasa y vidrio juntos, reflejando el cubo
+  de entorno. Y el cubo, hacia ATRAS del auto, no tiene nada: la ciudad esta armada
+  para el parabrisas. Asi que el espejo devolvia negro y, contra el cartel del kiosco
+  que tiene detras, quedaba como una silueta oscura sin forma —la mitad de lo que hacia
+  que esa zona se leyera como "un colectivo"—.
+
+  Un retrovisor de noche son dos cosas, y se separan aca por la orientacion de la cara:
+
+  LA CARCASA es plastico negro, y lo que la dibuja es el filo: el canto de arriba y los
+  costados agarran la luz de la calle que entra por el parabrisas, que es calida (sodio,
+  neon). Eso es un rim por Fresnel, con mas peso arriba que abajo porque la luz viene
+  de arriba y de adelante.
+
+  EL VIDRIO, la cara que mira al conductor, con su bisel negro de cinco milimetros,
+  muestra lo que hay atras: el marco oscuro de la luneta y, adentro, la calle de atras
+  desenfocada —el resplandor de sodio abajo, un farol alto, un neon rojo y los faros de
+  un auto estacionado—. Sale de una funcion y no de una textura: son cuatro manchas
+  suaves, y la placa las calcula en 152 triangulos. La imagen se corre con la cabeza
+  (paralaje con la direccion de vista), que es lo que hace que un espejo sea un espejo y
+  no un cartel pegado.
+
+  Las medidas salen de la caja de la malla: x -0,139 a 0,092, y 0,734 a 0,806, y la cara
+  del vidrio mira al ojo del conductor, (-0,28, 0,01, 0,96).
+*/
+function parcheEspejo(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vEspPos;\nvarying vec3 vEspNor;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEspPos = position;\nvEspNor = normal;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+varying vec3 vEspPos;
+varying vec3 vEspNor;
+float espMancha(vec2 q, vec2 c, float r){ return exp(-dot(q - c, q - c) / (r * r)); }
+float espCaja(vec2 q, vec2 m, float r, float suave){
+  vec2 d = abs(q) - m + r;
+  float s = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+  return 1.0 - smoothstep(-suave, suave, s);
+}`,
+    )
+    .replace(
+      'vec4 diffuseColor = vec4( diffuse, opacity );',
+      `vec4 diffuseColor = vec4( diffuse, opacity );
+  vec3 espN = normalize( vEspNor );
+  float espCara = smoothstep( 0.84, 0.93, dot( espN, normalize( vec3( -0.28, 0.01, 0.96 ) ) ) );
+  // coordenadas sobre la cara, de -1 a 1
+  vec2 espST = vec2( ( vEspPos.x + 0.0235 ) / 0.1155, ( vEspPos.y - 0.77 ) / 0.036 );
+  // el bisel: el vidrio no llega al borde de la carcasa
+  float esVidrio = espCara * espCaja( espST * vec2( 1.0, 2.0 ), vec2( 0.9, 1.5 ), 0.35, 0.04 );
+  diffuseColor.rgb = mix( vec3( 0.018, 0.018, 0.02 ), diffuseColor.rgb, esVidrio );`,
+    )
+    .replace(
+      '#include <metalnessmap_fragment>',
+      '#include <metalnessmap_fragment>\n  metalnessFactor = mix( 0.0, metalnessFactor, esVidrio );',
+    )
+    .replace(
+      '#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\n  roughnessFactor = mix( 0.42, roughnessFactor, esVidrio );',
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+  {
+    vec3 V = normalize( vViewPosition );
+    float frente = clamp( dot( normal, V ), 0.0, 1.0 );
+    // el filo de la carcasa: Fresnel, mas arriba que abajo
+    vec3 nMundo = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+    float arriba = 0.35 + 0.65 * smoothstep( -0.3, 0.6, nMundo.y );
+    float filo = pow( 1.0 - frente, 3.0 ) * arriba * ( 1.0 - esVidrio );
+    totalEmissiveRadiance += filo * vec3( 1.0, 0.46, 0.16 ) * 0.7;
+
+    // la calle de atras, con paralaje: se corre con la direccion de la mirada
+    vec3 vMundo = normalize( ( vec4( V, 0.0 ) * viewMatrix ).xyz );
+    vec2 q = espST * vec2( 1.0, 0.32 ) + vMundo.xy * vec2( 1.6, 1.2 ) + vec2( 0.45, -0.01 );
+    float luneta = espCaja( q, vec2( 0.86, 0.26 ), 0.12, 0.06 );
+    vec3 calle = mix( vec3( 0.004, 0.005, 0.009 ), vec3( 0.04, 0.022, 0.012 ), smoothstep( 0.2, -0.26, q.y ) );
+    calle += vec3( 1.0, 0.5, 0.16 ) * 0.55 * espMancha( q, vec2( -0.42, 0.13 ), 0.09 );
+    calle += vec3( 1.0, 0.08, 0.06 ) * 0.32 * espMancha( q, vec2( 0.46, 0.02 ), 0.1 );
+    calle += vec3( 1.0, 0.86, 0.66 ) * 0.42 * ( espMancha( q, vec2( -0.08, -0.1 ), 0.045 ) + espMancha( q, vec2( 0.12, -0.1 ), 0.045 ) );
+    vec3 cabina = vec3( 0.003, 0.0028, 0.0028 );
+    totalEmissiveRadiance += esVidrio * mix( cabina, calle, luneta );
+  }`,
+    )
 }
 
 const MATERIAL_BY_ZONE: Record<
