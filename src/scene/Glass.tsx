@@ -69,33 +69,130 @@ const WINDSHIELD = {
 */
 const VENTANILLA = { x: 0.8, y: 0.775, z: 0.325, largo: 1.55, alto: 0.35 }
 
+/*
+  ===========================================================================
+  DOC 12, B: LOS VIDRIOS CORTAN EN EL PARANTE A
+  ===========================================================================
+
+  Los dos vidrios eran rectangulos, y un rectangulo no termina donde termina la
+  abertura. El borde izquierdo del parabrisas era una recta vertical que pasaba POR
+  DETRAS del parante y seguia: desde el asiento asomaba a la izquierda del parante,
+  adentro de la ventanilla, con su tinte y sus gotas. Eso era el corte en el medio del
+  vidrio lateral, y el cambio de tono que Santi marco en D0. La ventanilla, al reves,
+  terminaba antes de llegar al parante y dejaba una cuna sin vidrio.
+
+  Ahora cada vidrio es un poligono cuyo borde del lado del parante es la LINEA DEL
+  CENTRO DEL PARANTE, proyectada desde el ojo del conductor sobre el plano de ese
+  vidrio. Asi los dos bordes caen detras de la misma linea: el parabrisas va del
+  parante hacia la derecha, la ventanilla del parante hacia la izquierda, y ninguno
+  asoma del otro lado. El parante tiene 4 a 5 cm de ancho en pantalla, asi que hay
+  margen para los milimetros que la cabeza se mueve con el mouse y la respiracion.
+
+  Los puntos del parante salen de tirar rayos desde la pose de cabina contra el
+  modelo (cara izquierda y cara derecha a varias alturas; el centro es el promedio).
+  El lado del acompanante es el mismo parante espejado en x.
+*/
+const OJO = new THREE.Vector3(-0.363, 0.785, 0.787)
+const PARANTE: [number, number, number][] = [
+  // de arriba (donde se junta con el cabezal del techo) hacia abajo (el tablero)
+  [-0.599, 0.8195, -0.1355],
+  [-0.633, 0.7935, -0.2545],
+  [-0.6595, 0.76, -0.336],
+  [-0.6885, 0.721, -0.4255],
+  [-0.7315, 0.6745, -0.5375],
+  [-0.7555, 0.642, -0.5895],
+]
+
+/** la linea del parante de un lado (s = -1 conductor, +1 acompanante), en el mundo */
+const lineaParante = (s: number) => PARANTE.map(([x, y, z]) => new THREE.Vector3(s < 0 ? x : -x, y, z))
+
+/** el punto donde la recta ojo-P corta un plano (punto del plano, normal) */
+function proyectar(p: THREE.Vector3, en: THREE.Vector3, n: THREE.Vector3) {
+  const d = p.clone().sub(OJO)
+  const t = en.clone().sub(OJO).dot(n) / d.dot(n)
+  return OJO.clone().add(d.multiplyScalar(t))
+}
+
+/*
+  Una polilinea (u, v) ordenada por v, estirada o recortada para que vaya exactamente
+  de v = -h/2 a v = +h/2: los extremos se prolongan por el ultimo tramo, que es lo
+  que haria el parante si siguiera.
+*/
+function aLoAlto(pts: THREE.Vector2[], h: number) {
+  const o = [...pts].sort((a, b) => a.y - b.y)
+  const en = (a: THREE.Vector2, b: THREE.Vector2, v: number) =>
+    new THREE.Vector2(a.x + ((b.x - a.x) * (v - a.y)) / (b.y - a.y), v)
+  const abajo = en(o[0], o[1], -h / 2)
+  const arriba = en(o[o.length - 2], o[o.length - 1], h / 2)
+  return [abajo, ...o.filter((p) => p.y > -h / 2 && p.y < h / 2), arriba]
+}
+
+/**
+ * Un vidrio con forma: lados de arriba y abajo rectos y, de cada lado, o un borde
+ * recto en la coordenada u que se le pase o la linea del parante. UV en metros: ShapeGeometry pone de UV las
+ * mismas coordenadas de la forma, y la forma esta en metros centrada en el vidrio.
+ */
+function geometriaDeVidrio(izq: THREE.Vector2[] | number, der: THREE.Vector2[] | number, h: number) {
+  const lado = (b: THREE.Vector2[] | number) =>
+    typeof b === 'number' ? [new THREE.Vector2(b, -h / 2), new THREE.Vector2(b, h / 2)] : aLoAlto(b, h)
+  const L = lado(izq)
+  const R = lado(der)
+  // contorno: subiendo por la derecha y bajando por la izquierda
+  const forma = new THREE.Shape([...R, ...[...L].reverse()])
+  return new THREE.ShapeGeometry(forma)
+}
+
+/** el parabrisas, recortado en los dos parantes. Coordenadas del grupo del parabrisas */
+function formaParabrisas() {
+  const centro = new THREE.Vector3(...WINDSHIELD.pos)
+  const t = WINDSHIELD.tilt
+  const ejeV = new THREE.Vector3(0, Math.cos(t), Math.sin(t))
+  const normal = new THREE.Vector3(0, -Math.sin(t), Math.cos(t))
+  const borde = (s: number) =>
+    lineaParante(s).map((p) => {
+      const q = proyectar(p, centro, normal).sub(centro)
+      return new THREE.Vector2(q.x, q.dot(ejeV))
+    })
+  return geometriaDeVidrio(borde(-1), borde(1), WINDSHIELD.height)
+}
+
+/** una ventanilla (s = -1 conductor), recortada adelante en el parante */
+function formaVentanilla(s: number) {
+  const centro = new THREE.Vector3(s * VENTANILLA.x, VENTANILLA.y, VENTANILLA.z)
+  const normal = new THREE.Vector3(1, 0, 0)
+  // con rotacion y = s * 90 grados, el eje u local es +z del mundo del lado del
+  // conductor y -z del lado del acompanante
+  const frente = lineaParante(s).map((p) => {
+    const q = proyectar(p, centro, normal).sub(centro)
+    return new THREE.Vector2(s < 0 ? q.z : -q.z, q.y)
+  })
+  const atras = s < 0 ? VENTANILLA.largo / 2 : -VENTANILLA.largo / 2
+  return s < 0
+    ? geometriaDeVidrio(frente, atras, VENTANILLA.alto)
+    : geometriaDeVidrio(atras, frente, VENTANILLA.alto)
+}
+
+/**
+ * La serigrafia necesita UV de 0 a 1: se le copia la geometria con forma y se le
+ * pasan las UV de metros a fraccion de su caja. La banda de los lados queda en los
+ * extremos de la caja, que son los del parante prolongado: detras del parante.
+ */
+function uvDeSerigrafia(g: THREE.BufferGeometry) {
+  const c = g.clone()
+  c.computeBoundingBox()
+  const { min, max } = c.boundingBox!
+  const w = max.x - min.x
+  const h = max.y - min.y
+  const uv = c.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - min.x) / w, (uv.getY(i) - min.y) / h)
+  uv.needsUpdate = true
+  return { geo: c, w, h }
+}
+
 /** `?vidrio=1` pinta los vidrios de fucsia opaco, para verificar que calcen. */
 const DEBUG_VIDRIO =
   typeof window !== 'undefined' && new URLSearchParams(location.search).has('vidrio')
 
-/**
- * Un plano de vidrio con las UV YA EN METROS.
- *
- * El pase de mascara usa un solo material para todos los vidrios, asi que no puede
- * recibir el tamano de cada uno como uniform. La solucion es que el tamano viaje
- * adentro de la malla: se escalan las UV por el ancho y el alto reales y del otro
- * lado la coordenada de superficie sale en metros sin hacer nada.
- *
- * Y se centran en cero. Que la coordenada arranque en el medio del vidrio y no en
- * una esquina importa para los hilos que bajan: si arrancara en una esquina, al
- * cambiar el tamano del vidrio se correrian todos.
- */
-function useVidrio(w: number, h: number) {
-  return useMemo(() => {
-    const g = new THREE.PlaneGeometry(w, h)
-    const uv = g.attributes.uv
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, (uv.getX(i) - 0.5) * w, (uv.getY(i) - 0.5) * h)
-    }
-    uv.needsUpdate = true
-    return g
-  }, [w, h])
-}
 
 /**
  * EL PARABRISAS REFLEJA LA CABINA, NO LA CALLE.
@@ -275,7 +372,7 @@ function serigrafia(w: number, h: number, anchoBanda: number, anchoTrama: number
 
 function useSerigrafia(w: number, h: number, banda: number, trama: number) {
   return useMemo(
-    () => ({ mapa: serigrafia(w, h, banda, trama), geo: new THREE.PlaneGeometry(w, h) }),
+    () => ({ mapa: serigrafia(w, h, banda, trama) }),
     [w, h, banda, trama],
   )
 }
@@ -287,10 +384,11 @@ function useSerigrafia(w: number, h: number, banda: number, trama: number) {
  * parabrisas de 30 cm de alto es una franja; los mismos 2 cm sobre una ventanilla de
  * 19 cm se comen un quinto del vidrio y la ventanilla deja de ser una ventanilla.
  */
-function Serigrafia({ w, h, banda = 0.02, trama = 0.026 }: {
-  w: number; h: number; banda?: number; trama?: number
+function Serigrafia({ banda = 0.02, trama = 0.026, forma }: {
+  banda?: number; trama?: number; forma: THREE.BufferGeometry
 }) {
-  const { mapa, geo } = useSerigrafia(w, h, banda, trama)
+  const { geo, w, h } = useMemo(() => uvDeSerigrafia(forma), [forma])
+  const { mapa } = useSerigrafia(w, h, banda, trama)
   if (DEBUG_VIDRIO) return null
   return (
     <mesh geometry={geo} position={[0, 0, 0.004]} renderOrder={11}>
@@ -311,8 +409,11 @@ function Serigrafia({ w, h, banda = 0.02, trama = 0.026 }: {
 }
 
 export function Glass() {
-  const geoParabrisas = useVidrio(WINDSHIELD.width, WINDSHIELD.height)
-  const geoVentanilla = useVidrio(VENTANILLA.largo, VENTANILLA.alto)
+  const geoParabrisas = useMemo(formaParabrisas, [])
+  const geoVentanillas = useMemo<Record<number, THREE.BufferGeometry>>(
+    () => ({ [-1]: formaVentanilla(-1), [1]: formaVentanilla(1) }),
+    [],
+  )
   return (
     <group>
       {/* parabrisas */}
@@ -320,7 +421,7 @@ export function Glass() {
         <mesh ref={markAsGlass} geometry={geoParabrisas} renderOrder={10}>
           <GlassMaterial />
         </mesh>
-        <Serigrafia w={WINDSHIELD.width} h={WINDSHIELD.height} />
+        <Serigrafia forma={geoParabrisas} />
       </group>
 
       {/*
@@ -336,10 +437,10 @@ export function Glass() {
           position={[s * VENTANILLA.x, VENTANILLA.y, VENTANILLA.z]}
           rotation={[0, s * Math.PI * 0.5, 0]}
         >
-          <mesh ref={markAsGlass} geometry={geoVentanilla} renderOrder={10}>
+          <mesh ref={markAsGlass} geometry={geoVentanillas[s]} renderOrder={10}>
             <GlassMaterial opacity={0.065} debug={s < 0 ? '#00d5ff' : '#ffd400'} />
           </mesh>
-          <Serigrafia w={VENTANILLA.largo} h={VENTANILLA.alto} banda={0.012} trama={0.016} />
+          <Serigrafia banda={0.012} trama={0.016} forma={geoVentanillas[s]} />
         </group>
       ))}
 
