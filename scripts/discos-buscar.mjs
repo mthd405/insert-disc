@@ -47,12 +47,16 @@ const CACHE = process.env.DISCOS_CACHE || path.join(AQUI, '.cache')
 const UA = 'noche-de-lluvia-1994/1.0 ( proyecto personal sin fines comerciales )'
 
 /**
- * Los diecinueve, con el slug que pide el documento.
+ * Los diecinueve del primer batch, con el slug que pide el documento.
  *
  * `busca` existe para los casos en que el titulo de la tapa no es el titulo con el
  * que esta cargado el disco en MusicBrainz: ahi va el que encuentra la edicion.
+ *
+ * Doc 15, D: cuando el batch rota, la lista nueva la escribe `discos-rotar.mjs` en
+ * `scripts/discos-lista.json`, y si ese archivo existe manda el. Esta tabla queda como
+ * el batch 1, con sus notas.
  */
-export const DISCOS = [
+const PRIMER_BATCH = [
   { slug: 'the-dark-side-of-the-moon', title: 'The Dark Side of the Moon', artist: 'Pink Floyd', year: 1973 },
   { slug: 'in-rainbows', title: 'In Rainbows', artist: 'Radiohead', year: 2007 },
   { slug: 'oktubre', title: 'Oktubre', artist: 'Patricio Rey y sus Redonditos de Ricota', year: 1986 },
@@ -107,6 +111,9 @@ export const DISCOS = [
   },
   { slug: 'favourite-worst-nightmare', title: "Favourite Worst Nightmare", artist: 'Arctic Monkeys', year: 2007 },
 ]
+
+export const LISTA = path.join(AQUI, 'discos-lista.json')
+export const DISCOS = fs.existsSync(LISTA) ? JSON.parse(fs.readFileSync(LISTA, 'utf8')) : PRIMER_BATCH
 
 /** cuanto vale cada tipo de escaneo a la hora de elegir edicion */
 const VALOR = { Front: 8, Back: 5, Medium: 3, Tray: 2, Booklet: 1 }
@@ -217,10 +224,12 @@ async function traer(url, { espera = 1100 } = {}) {
 /** las ediciones candidatas, de la mas parecida a la menos */
 async function ediciones(disco) {
   const titulo = (disco.busca || disco.title).replace(/"/g, '')
-  const q = `release:"${titulo}" AND artist:"${disco.artist}"`
+  // si se sabe el release group (los del batch rotado lo traen de la sugerencia), las
+  // ediciones son exactamente las de ese disco, sin depender de como se escribe
+  const q = disco.rg ? `rgid:${disco.rg}` : `release:"${titulo}" AND artist:"${disco.artist}"`
   const url = `https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(q)}&fmt=json&limit=50`
   const j = await traer(url)
-  return (j.releases || []).filter((r) => r.score >= 80)
+  return (j.releases || []).filter((r) => disco.rg || r.score >= 80)
 }
 
 function puntuar(imagenes) {
