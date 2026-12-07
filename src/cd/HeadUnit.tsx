@@ -292,6 +292,10 @@ function Button({
   const setHover = useStore((s) => s.setHover)
   const g = useRef<THREE.Group>(null)
   const apretado = useRef(-9)
+  // si deja de estar activo con el puntero encima, el onPointerOut ya no va a llegar
+  useEffect(() => {
+    if (!activo) setHovered(false)
+  }, [activo])
   useFrame((state) => {
     if (!g.current) return
     /*

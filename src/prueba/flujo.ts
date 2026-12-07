@@ -3,7 +3,7 @@ import { RANURA } from '../cd/HeadUnit'
 import { INSPECT_ANCHOR } from '../scene/DriverCamera'
 import { ALBUMS } from '../data/albums'
 import { useStore } from '../state/store'
-import { hayContorno, lucesPrendidas } from '../scene/HoverMask'
+import { hayContorno, lucesPrendidas, quienTieneContorno } from '../scene/HoverMask'
 
 /**
  * LA PRUEBA DEL FLUJO COMPLETO.
@@ -1383,7 +1383,7 @@ async function casosDeError(pasos: Paso[]) {
   anota(
     'mouse rapido por ranura, botones y tapa',
     vistos > 8 && dobles === 0 && !hayContorno() && !S().hover,
-    `vistos=${vistos} dobles=${dobles} contorno=${hayContorno()} cartel=${S().hover}`,
+    `vistos=${vistos} dobles=${dobles} contorno=${hayContorno()} (${quienTieneContorno()}) cartel=${S().hover}`,
   )
 
   /*

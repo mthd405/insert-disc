@@ -50,14 +50,33 @@ interface Luz {
   obj: THREE.Object3D
   fuerza: number
   objetivo: number
+  /** el objeto tenia su propio onPointerOut cuando se lo marco (ver `sinSalida`) */
+  conSalida: boolean
 }
+
+/*
+  DOC 12: EL CONTORNO QUE SE QUEDABA PRENDIDO.
+
+  Varios objetos solo escuchan al puntero mientras estan activos: los botones, la
+  ranura y la perilla del equipo, solo con el equipo enfocado. Si la camara se va
+  mientras el puntero esta encima, React les saca los manejadores y el onPointerOut
+  que apagaba el contorno ya no existe: el ultimo boton quedaba marcado para siempre.
+  Aparecio al correr la camara 10 cm hacia adelante (doc 12, A): desde la pose nueva la
+  prueba del flujo termina sobre un boton y no sobre la tapa.
+
+  La regla va aca y no en cada boton: un objeto que tenia su onPointerOut cuando se lo
+  marco y lo perdio, se apaga solo. Los que se marcan en nombre de otro (la tapa desde
+  un disco, el disco asomado desde la ranura) no tienen manejador propio y no entran.
+*/
+type ConR3f = THREE.Object3D & { __r3f?: { handlers?: Record<string, unknown> } }
+const tieneSalida = (o: THREE.Object3D) => !!(o as ConR3f).__r3f?.handlers?.onPointerOut
 
 const luces: Luz[] = []
 
 /** Marca un objeto como señalado, o limpia. El anterior se apaga solo. */
 export function marcarSenalado(obj: THREE.Object3D | null) {
   for (const l of luces) l.objetivo = l.obj === obj ? 1 : 0
-  if (obj && !luces.some((l) => l.obj === obj)) luces.push({ obj, fuerza: 0, objetivo: 1 })
+  if (obj && !luces.some((l) => l.obj === obj)) luces.push({ obj, fuerza: 0, objetivo: 1, conSalida: tieneSalida(obj) })
 }
 
 /*
@@ -94,6 +113,12 @@ export function lucesPrendidas() {
 /** lo que se ve: algo prendido o algo que todavia no termino de apagarse */
 export function hayContorno() {
   return luces.length > 0 || latidos.length > 0
+}
+
+/** para el detalle de la prueba del flujo: que objetos tienen contorno ahora */
+export function quienTieneContorno() {
+  const nombre = (o: THREE.Object3D) => o.name || o.parent?.name || o.type
+  return [...luces.map((l) => nombre(l.obj)), ...latidos.map((l) => 'latido:' + nombre(l.obj))].join(',')
 }
 
 /*
@@ -148,6 +173,7 @@ export function dibujarMascara(
   // los fundidos: sube rapido y baja un poco mas lento, cada uno por su cuenta
   if (!congelado) {
     for (const l of luces) {
+      if (l.objetivo > 0 && l.conSalida && !tieneSalida(l.obj)) l.objetivo = 0
       const k = 1 - Math.pow(l.objetivo > l.fuerza ? 0.0005 : 0.004, Math.min(dt, 0.1))
       l.fuerza += (l.objetivo - l.fuerza) * k
     }
