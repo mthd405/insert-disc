@@ -1,5 +1,125 @@
 # LOG de la sesión larga
 
+## Ronda 27 — doc 15 (sugerencias de discos)
+
+**Para verla: http://localhost:5188** (servidor de desarrollo corriendo). En local el botón
+y el buscador andan enteros; SEND contesta "Suggestions are closed for now" porque la
+clave secreta de Supabase no está en esta máquina (ni tiene que estar).
+
+### LA PRUEBA
+
+**`?prueba=flujo&discos=1`: 45 de 45, cero fallos, cero errores de consola, peor cuadro
+17,8 ms.** Una primera corrida dio un fallo (el clic en la tapa del apoyabrazos) porque la
+ventana de Chrome había quedado de 1366 × 633: con la pantalla tan baja la tapa cae fuera
+del cuadro. A 1264 × 765, la de siempre, pasa entera.
+
+**El panel abierto no cuesta cuadros:** 165 cuadros por segundo abierto y cerrado, dt95 de
+6,1 ms en los dos casos. Es DOM encima del canvas, sin desenfoque (un `backdrop-filter`
+redibuja la escena otra vez). El reloj de la GPU de la escena varía entre 2 y 6 ms de
+mediana en las dos condiciones: es la escena, no el panel.
+
+### A — SUGGEST A DISC (`capturas/15A-panel-buscando.jpg`, `15A-panel-dos-elegidos.jpg`, `15A-confirmacion.jpg`)
+
+- **Un bloque más en la barra de abajo**, al lado de Controls: "SUGGEST" en el gris de
+  etiqueta y "A DISC" en el pleno, como "CONTROLS HIDE".
+- **El panel va encima de la escena**, que sigue viva atrás bajo un negro al 42 %. Arriba
+  "Next batch" y "Which discs should be in the car?"; después los tres lugares, el
+  buscador, los resultados y, al pie, el usuario de X (opcional) y SEND en el verde del
+  display. Todo en inglés, en la mono de la UI.
+- **Los lugares:** cada elegido con su tapa, título, artista y año y una cruz para sacarlo.
+  En la lista, el elegido dice ADDED; con tres elegidos el resto dice FULL. Tocar un
+  elegido en la lista también lo saca.
+- **Mientras está abierto, el teclado y la rueda son del panel.** Se escucha en la fase de
+  captura: Escape cierra el panel y no suelta el disco ni cierra el apoyabrazos, y
+  espacio, flechas, C, R, M o la rueda no llegan a la escena (probado: el estado no
+  cambió). Escribir, desplazar la lista y mandar con Enter siguen andando.
+- **Va fuera de la barra** (portal al body): la barra está a media opacidad cuando no se
+  usa y el panel la heredaba.
+- **La confirmación** es un bloque verde, "SENT · THANKS. SANTI READS EVERY ONE.", en la
+  misma barra al lado del botón, y se va sola a los 4 s. La primera versión salía abajo
+  al medio y pisaba la barra; la segunda, hacia arriba, pisaba la leyenda de controles.
+- **Errores, en el panel y en una línea:** ya mandaste hoy (429), MusicBrainz caído, un
+  disco que no existe, un usuario de X mal escrito (el campo se marca en ámbar y SEND no
+  se puede apretar), y "closed for now" si falta la configuración.
+
+### B — EL BUSCADOR (`capturas/15B-musicbrainz-no-contesta.jpg`)
+
+- **`api/buscar`, una función de Vercel.** Le pregunta a MusicBrainz por release groups de
+  tipo Album con User-Agent propio (`NODISC/1.0 ( https://insert-disc.app )`), un pedido
+  por segundo por instancia, y se fija con un HEAD al Cover Art Archive cuáles tienen tapa.
+  Los que tienen tapa van primero. Caché en memoria (6 h) y en la CDN de Vercel (un día):
+  la misma búsqueda no despierta la función.
+- **Lo que hubo que afinar, con búsquedas reales:**
+  - Con la búsqueda suelta, "ok computer" ponía OK Computer séptimo, detrás de "Computer,
+    Computer" de Zarlok. Ahora cada palabra tiene que estar en el disco o en el artista, y
+    la frase entera suma: OK Computer sale primero.
+  - "radiohead" traía homenajes y bootlegs, y Kid A ni entraba en los 25. MusicBrainz los
+    puntúa igual y un boost a "sin tipo secundario" no le hace efecto, así que se pregunta
+    primero por los de estudio y, si salen menos de 5, otra vez sin filtro. "radiohead" y
+    "charly garcia" dan ahora sus discografías; "john mayer where the light is" sigue
+    encontrando el en vivo.
+  - Encima, un orden propio: artista o título exactos, o "artista título", ganan.
+- **Mientras se escribe**, con 300 ms de retardo; solo cuenta la última búsqueda.
+- **MusicBrainz contesta 503 seguido** ("busy"): la función reintenta dos veces de a un
+  segundo y, si sigue, el panel lo dice en ámbar sin romper nada.
+- **Probado en Vercel:** se subió una vista previa (no producción) y `api/buscar` contesta
+  igual que en local.
+
+### C — EL GUARDADO
+
+- **Supabase, proyecto insert-disc** (sa-east-1, plan gratis), tabla `sugerencias`: id,
+  fecha, mbid del release group, título, artista, año, url de tapa, usuario de X, el id del
+  envío, el id anónimo del navegador y el hash de la IP. La IP no se guarda. Copia legible
+  en `supabase/sugerencias.sql`.
+- **Con la clave pública no se puede ni leer ni escribir:** RLS prendido y ninguna
+  política. Se entra solo por la función `sugerir` de la base, que solo puede llamar el rol
+  de servicio, y esa clave vive en las variables de entorno de Vercel, nunca en el
+  navegador.
+- **Antispam:** un envío por navegador y por IP cada 24 h, aplicado en la base con un
+  candado (dos envíos simultáneos no pasan los dos). `api/sugerir` le pide a MusicBrainz
+  título, artista y año de cada mbid: lo que se guarda es lo que dice MusicBrainz, no lo
+  que manda el navegador, y un mbid inventado no entra. **Turnstile no se puso**: el doc
+  lo pide "si hace falta", y con el límite por IP y la validación no hace falta todavía.
+- **Probado en la base:** mismo navegador rechazado, misma IP rechazada, otro navegador y
+  otra IP aceptado, lista vacía rechazada, y el ranking contando bien. **Esas sugerencias
+  de prueba ya están borradas.**
+- **La vista para Santi: `ranking`** en Supabase (Table Editor > ranking): cada disco,
+  cuántas veces lo sugirieron, quiénes (usuarios de X) y cuándo fue la última. Tampoco se
+  lee con la clave pública.
+
+### D — ROTAR EL BATCH
+
+`node scripts/discos-rotar.mjs <lista>` toma la lista que elige Santi: el ranking exportado
+como CSV desde Supabase (con las filas que no van borradas), un JSON o "Artista - Titulo"
+por línea. Resuelve cada disco contra MusicBrainz, escribe `scripts/discos-lista.json` y
+corre los cinco pasos de docs/06: ediciones, escaneos, preparar, YouTube y albums.json.
+`--prueba` muestra cómo queda la lista sin escribir ni bajar nada (probado con las tres
+formas); `--archivar` saca de `public/` las carpetas de los que salen. Los que no tienen
+tapa o YouTube oficial quedan afuera y se listan para "Discos pendientes", como pide
+docs/06 (sin YouTube Data API ni claves). Los 19 de hoy quedan como el batch 1, escritos en
+`discos-buscar.mjs`.
+
+### E — CRÉDITOS
+
+"Album search inspired by my9albums by nays", con el link, y "Data: MusicBrainz · Covers:
+Cover Art Archive". Quedó en el mismo commit que A (el paso que los separaba falló).
+
+### TAMBIÉN
+
+- El título de la pestaña es **NO DISC**.
+- `.vercelignore` sube `api/`; en desarrollo, Vite corre `api/` con un middleware propio
+  (sin la CLI de Vercel).
+
+### PENDIENTE
+
+- **La clave secreta de Supabase en Vercel** (la pone Santi; ver la respuesta de esta
+  ronda). Sin ella, SEND contesta "closed for now".
+- **Después: subir a producción y la prueba de punta a punta** en insert-disc.app: una
+  sugerencia de prueba, verla en el ranking y **borrarla antes de anunciar**.
+- **El plan gratis de Supabase pausa el proyecto tras 7 días sin actividad.** Con
+  sugerencias entrando no pasa; si pasa, se despierta desde el panel.
+- Turnstile, si algún día llega spam.
+
 ## Ronda 26 — doc 14 (pantalla de carga y radio)
 
 **Para verla: http://localhost:5188** (servidor de desarrollo corriendo).
