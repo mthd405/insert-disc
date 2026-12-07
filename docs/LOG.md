@@ -1,5 +1,30 @@
 # LOG de la sesión larga
 
+## Ronda 29 — dejar una caja no agarra otra, y la luz se ve
+
+Prueba `?prueba=flujo&discos=1`: 45 de 45, cero fallos, cero errores de consola, peor
+cuadro 21,4 ms (la primera corrida, con el Chrome recien abierto, dio 159 ms: sombreadores
+en frio).
+
+- **"Lo quiero dejar y queda agarrado otro."** Con una caja en la mano, un clic afuera la
+  guarda y la cámara vuelve al apoyabrazos. Si llegaba otro clic enseguida —un doble
+  clic, o el segundo de alguien que no vio reaccionar al primero— la fila ya estaba
+  pasando por debajo del cursor y ese clic sacaba la caja que cayera ahí. Reproducido
+  con el mouse de verdad: un segundo clic a los 200 y a los 500 ms sacaba Tercer Arco y
+  Favourite Worst Nightmare. Ahora la fila no deja agarrar durante 0,9 s después de
+  guardar (`GRACIA_FILA_MS` en `Console.tsx`); elegir otro disco a propósito lleva más
+  que eso. Con la misma prueba, cinco dobles clics afuera: los cinco guardan la caja y
+  ninguno saca otra.
+- **"Ese botón no lo ve nadie."** La lamparita de 15 px gris sobre gris pasa a ser un
+  bloque con nombre al lado del sonido: **LIGHT OFF / LIGHT ON** y la tecla **L**, en el
+  claro de los valores, y en ámbar cuando está prendida. Con el apoyabrazos abierto y a
+  oscuras, que es cuando los lomos no se leen, late en ámbar cuatro veces, hasta que la
+  luz se usa una vez en la visita (el precalentado de la carga la prende y la apaga
+  detrás del logo: eso no cuenta). La luz sigue andando desde el botón, la L y la tecla
+  del apoyabrazos con una caja o un disco en la mano.
+
+---
+
 ## Ronda 28 — pedidos sueltos de Santi (buscador, luz, carga, lluvia, leyenda, nombre)
 
 **En producción: https://insert-disc.app.** Prueba `?prueba=flujo&discos=1`: 45 de 45,
