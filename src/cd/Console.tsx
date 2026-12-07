@@ -645,7 +645,8 @@ function Interruptor() {
   const toggle = useStore((s) => s.toggleLuzConsola)
   const setHover = useStore((s) => s.setHover)
   const foco = useStore((s) => s.foco)
-  const discoEnMano = useStore((s) => s.discoEnMano)
+  const view = useStore((s) => s.view)
+  const consoleOpen = useStore((s) => s.consoleOpen)
   const tecla = useRef<THREE.Mesh>(null)
   const led = useRef<THREE.MeshBasicMaterial>(null)
   const ang = useRef(encendida ? BASCULA : -BASCULA)
@@ -653,8 +654,14 @@ function Interruptor() {
   /*
     Responde con el apoyabrazos enfocado, como todo lo chico (ver `Foco` en el store):
     desde la pose de cabina la tecla mide cuatro pixeles.
+
+    Y TAMBIEN CON ALGO EN LA MANO (pedido de Santi, despues del doc 15): "el boton de
+    luz siempre tiene que andar, por mas que tenga un disco en la mano". Antes se
+    apagaba mientras mirabas una caja o llevabas un disco, y justo ahi es cuando uno
+    quiere luz para leer. El plano de fondo de la vista de la caja deja pasar el clic
+    que cae sobre la tecla (ver InspectView). Y la L la prende y apaga desde donde sea.
   */
-  const activo = foco === 'console' && !discoEnMano
+  const activo = consoleOpen && (foco === 'console' || view === 'inspect')
   const grupo = useRef<THREE.Group>(null)
   // el reloj de la respiracion, y cuanto lleva abierta la tapa en esta apertura
   const resp = useRef(0)
@@ -716,7 +723,7 @@ function Interruptor() {
       */
       position={[PARED_X - 0.0004, K.top - 0.024, K.z1 - 0.045]}
       rotation={[0, -Math.PI / 2, 0]}
-      userData={{ prueba: 'interruptor' }}
+      userData={{ prueba: 'interruptor', interruptor: true }}
       onClick={
         activo
           ? (e) => {

@@ -802,7 +802,11 @@ export function InspectView() {
       {active && !llevandoDisco && (
         <mesh
           position={[INSPECT_ANCHOR.x, INSPECT_ANCHOR.y, INSPECT_ANCHOR.z - 0.6]}
-          onPointerDown={() => stopInspect()}
+          onPointerDown={(e) => {
+            // el clic que cae sobre la tecla de la luz es de la tecla: no guarda el disco
+            if (e.intersections.some((i) => esDelInterruptor(i.object))) return
+            stopInspect()
+          }}
         >
           <planeGeometry args={[4, 3]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -949,4 +953,10 @@ function InspectLight({ on }: { on: boolean }) {
       />
     </group>
   )
+}
+
+/** si el objeto es (o esta adentro de) la tecla de la luz del apoyabrazos */
+function esDelInterruptor(o: THREE.Object3D | null) {
+  for (; o; o = o.parent) if (o.userData.interruptor) return true
+  return false
 }

@@ -613,6 +613,13 @@ a.firma-marca:focus-visible {
   color: var(--ui-gris-val);
 }
 
+/* la luz prendida: en el ambar de la lamparita, como el LED de la tecla */
+.luz-btn[data-on="true"],
+.luz-btn[data-on="true"]:hover {
+  background: var(--ui-ambar-fondo);
+  color: var(--ui-ambar-val);
+}
+
 /*
   EL SLIDER PARTIDO (ver BarraDeAmbiente en ui/Hud.tsx).
 

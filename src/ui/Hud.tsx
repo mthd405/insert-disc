@@ -100,6 +100,11 @@ export function Hud() {
         case 'r':
           s.mirar(s.foco === 'radio' ? null : 'radio')
           break
+        // la luz del apoyabrazos, siempre: con un disco en la mano tambien
+        case 'l':
+          audio.clickPlastic(0.8)
+          s.toggleLuzConsola()
+          break
         case ' ':
           e.preventDefault()
           s.togglePlay()
@@ -194,6 +199,7 @@ export function Hud() {
           </div>
         )}
         <Mudo />
+        <Luz />
       </div>
 
       {/* DOC 12, E3: en la esquina donde estaba el sonido, la firma. */}
@@ -560,6 +566,43 @@ function Mudo() {
             <path d="M19 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="1.5" fill="none" />
           </>
         )}
+      </svg>
+    </button>
+  )
+}
+
+/**
+ * LA LUZ DEL APOYABRAZOS, AL LADO DEL SONIDO (pedido de Santi, despues del doc 15).
+ *
+ * "El boton de luz siempre tiene que andar, por mas que tenga un disco en la mano."
+ * La tecla de verdad esta en la pared del apoyabrazos y solo se alcanza con el
+ * apoyabrazos enfocado: con una caja o un disco en la mano la camara se aleja y la
+ * tecla queda fuera de la pantalla. Este boton hace lo mismo que la tecla (y que la
+ * L) desde cualquier lado, y la tecla en la escena bascula igual.
+ */
+function Luz() {
+  const on = useStore((s) => s.luzConsola)
+  const toggle = useStore((s) => s.toggleLuzConsola)
+  return (
+    <button
+      className="mudo luz-btn"
+      data-on={on}
+      onClick={() => {
+        audio.clickPlastic(0.8)
+        toggle()
+      }}
+      aria-label={on ? 'Turn the light off' : 'Turn the light on'}
+      aria-pressed={on}
+      title={on ? 'Light off  (L)' : 'Light on  (L)'}
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <path
+          d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.1V17h4v-1.4c0-.8.5-1.6 1.2-2.1a5.5 5.5 0 0 0-3.2-10z"
+          fill={on ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+        <path d="M10 19.5h4M10.7 21.5h2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     </button>
   )
