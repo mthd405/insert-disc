@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
+import { forwardRef, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { audio } from '../audio/AudioEngine'
 import { albumsIn, type Album } from '../data/albums'
@@ -771,13 +771,46 @@ function Interruptor() {
 function ConsoleLight({ on }: { on: boolean }) {
   const light = useRef<THREE.PointLight>(null)
   const calle = useRef<THREE.PointLight>(null)
+  const filo = useRef<THREE.Group>(null)
   const encendida = useStore((s) => s.luzConsola)
+  const brillo = useRef(0)
   useFrame((_, dt) => {
     // una lamparita de 12 V no es un LED: tarda un instante en llegar
     const k = 1 - Math.pow(0.004, dt)
+    /*
+      DOC 12, D: LA LUZ LA PRENDE Y LA APAGA SOLO LA TECLA.
+
+      Antes la intensidad era "tapa abierta Y tecla", asi que cerrar el apoyabrazos
+      la apagaba y al abrir volvia sola. Ahora la lamparita sigue a la tecla y nada
+      mas; lo que hace la tapa es TAPARLA. Abierta, alumbra el compartimento; cerrada,
+      queda prendida adentro y lo unico que sale es el filo de luz que se escapa por la
+      junta de la tapa (y un resto que lame el plastico de alrededor).
+
+      La misma pointLight hace las dos cosas, moviendose: con la tapa cerrada baja a
+      la junta delantera con una fraccion de la intensidad. Agregar otra luz para el
+      filo cambiaria la cantidad de luces de la escena, y eso obliga a three a
+      recompilar el shader de todos los materiales: un tiron largo al cerrar.
+    */
+    brillo.current += ((encendida ? 1 : 0) - brillo.current) * k
+    const a = THREE.MathUtils.smoothstep(aperturaTapa, 0, 0.3)
     if (light.current) {
-      const quiero = on && encendida ? 0.1 : 0
-      light.current.intensity += (quiero - light.current.intensity) * k
+      light.current.intensity = brillo.current * THREE.MathUtils.lerp(0.005, 0.1, a)
+      light.current.distance = THREE.MathUtils.lerp(0.14, 0.42, a)
+      light.current.position.set(
+        K.cx,
+        THREE.MathUtils.lerp(K.top + 0.006, K.top + 0.05, a),
+        THREE.MathUtils.lerp(TAPA.z0 - 0.012, (K.z0 + K.z1) / 2, a),
+      )
+    }
+    if (filo.current) {
+      // por la junta sale mas cuando la tapa esta apenas entreabierta; abierta del
+      // todo ya no hay junta
+      const junta = brillo.current * (1 - a) * (1 + 2.5 * Math.min(aperturaTapa, 0.08) / 0.08)
+      filo.current.visible = junta > 0.01
+      for (const m of filo.current.children as THREE.Mesh[]) {
+        const mat = m.material as THREE.MeshBasicMaterial
+        mat.opacity = junta * (m.userData.peso as number)
+      }
     }
     if (calle.current) {
       calle.current.intensity += ((on ? 0.03 : 0) - calle.current.intensity) * k
@@ -794,6 +827,7 @@ function ConsoleLight({ on }: { on: boolean }) {
         distance={0.42}
         decay={2}
       />
+      <FiloDeLaTapa ref={filo} />
       {/*
         Lo que entra de la calle, que esta siempre.
 
@@ -814,3 +848,61 @@ function ConsoleLight({ on }: { on: boolean }) {
     </group>
   )
 }
+
+/*
+  La junta de la tapa del apoyabrazos, medida sobre el modelo (bounding box de la
+  malla de la tapa). La bisagra esta atras (z1), del lado del asiento.
+*/
+const TAPA = { x0: -0.112, x1: 0.068, y: 0.378, z0: 0.121, z1: 0.333 }
+
+/**
+ * El filo de luz que se escapa por la junta con la tapa cerrada y la luz prendida.
+ *
+ * Dos cintas por lado, pegadas por fuera a los cantos de la tapa: una de un milimetro,
+ * la linea nitida de la junta, y otra de cuatro, mas tenue, que es la luz que lame el
+ * canto hacia arriba. Aditivas, asi solo suman donde estan. Adelante y a los costados;
+ * atras la bisagra sella.
+ */
+const FiloDeLaTapa = forwardRef<THREE.Group>(function FiloDeLaTapa(_, ref) {
+  const piezas = useMemo(() => {
+    const { x0, x1, y, z0, z1 } = TAPA
+    const fuera = 0.0007
+    const lados: { pos: [number, number, number]; rotY: number; largo: number }[] = [
+      { pos: [(x0 + x1) / 2, 0, z0 - fuera], rotY: 0, largo: x1 - x0 },
+      { pos: [x0 - fuera, 0, (z0 + z1) / 2], rotY: Math.PI / 2, largo: z1 - z0 - 0.01 },
+      { pos: [x1 + fuera, 0, (z0 + z1) / 2], rotY: -Math.PI / 2, largo: z1 - z0 - 0.01 },
+    ]
+    const cintas: { alto: number; peso: number }[] = [
+      { alto: 0.001, peso: 1 },
+      { alto: 0.004, peso: 0.22 },
+    ]
+    return lados.flatMap((l, i) =>
+      cintas.map((c, j) => ({
+        key: `${i}-${j}`,
+        pos: [l.pos[0], y + c.alto / 2 - 0.0002, l.pos[2]] as [number, number, number],
+        rotY: l.rotY,
+        largo: l.largo,
+        alto: c.alto,
+        peso: c.peso,
+      })),
+    )
+  }, [])
+  return (
+    <group ref={ref} visible={false}>
+      {piezas.map((p) => (
+        <mesh key={p.key} position={p.pos} rotation={[0, p.rotY, 0]} userData={{ peso: p.peso }} raycast={() => {}}>
+          <planeGeometry args={[p.largo, p.alto]} />
+          <meshBasicMaterial
+            color={new THREE.Color('#ffc890').multiplyScalar(2.2)}
+            transparent
+            opacity={0}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  )
+})
