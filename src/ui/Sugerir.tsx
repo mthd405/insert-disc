@@ -27,7 +27,8 @@ export interface Disco {
 }
 
 const MAX = 3
-const RETARDO = 300
+/** lo que se espera despues de una tecla antes de preguntar */
+const PRIMERA = 120
 const ID_KEY = 'nodisc-navegador'
 
 /** Un id al azar por navegador, para el limite de un envio cada 24 h. No identifica a nadie. */
@@ -141,41 +142,83 @@ function Panel({ cerrar, listo }: { cerrar: () => void; listo: () => void }) {
     }
   }, [])
 
-  /* buscar mientras se escribe: 300 ms despues de la ultima tecla, y solo la ultima busqueda cuenta */
-  useEffect(() => {
-    const texto = q.replace(/\s+/g, ' ').trim()
-    setErrorBusqueda(false)
-    if (texto.length < 2) {
-      setResultados([])
-      setBuscando(false)
-      return
-    }
+  /*
+    BUSCAR MIENTRAS SE ESCRIBE, DE VERDAD (pedido de Santi, despues del doc 15).
+
+    La primera version esperaba 300 ms quieta despues de la ultima tecla: escribiendo
+    a velocidad normal ("spinetta", una letra cada 140 ms) no salia nada hasta que
+    uno paraba, y en insert-disc.app la lista recien llegaba al segundo y medio. Se
+    sentia como tener que apretar Enter.
+
+    Ahora: UNA busqueda en camino a la vez. Sale apenas se escribe (120 ms, lo justo
+    para juntar dos teclas seguidas); cuando contesta, la lista se actualiza, y si
+    mientras tanto se siguio escribiendo sale enseguida la del texto de ese momento.
+    Asi "fi", "fito pa" y "fito paez giros" van mostrando discos mientras los dedos
+    siguen, y la lista anterior queda en pantalla hasta que llega la siguiente.
+
+    Se probo antes soltar una cada 600 ms sin esperar respuesta, y era peor: la
+    funcion le pregunta a MusicBrainz de a una por segundo, las intermedias hacian
+    cola y la del texto final llegaba ultima, a los cinco segundos.
+  */
+  const textoActual = useRef('')
+  const enCamino = useRef<AbortController | null>(null)
+  const lanzarRef = useRef<() => void>(() => {})
+
+  useEffect(() => () => enCamino.current?.abort(), [])
+
+  lanzarRef.current = () => {
+    const texto = textoActual.current
+    if (texto.length < 2 || enCamino.current) return
     const guardada = yaBuscado.get(texto.toLowerCase())
     if (guardada) {
       setResultados(guardada)
+      setErrorBusqueda(false)
       setBuscando(false)
       return
     }
     setBuscando(true)
     const c = new AbortController()
-    const t = setTimeout(async () => {
+    enCamino.current = c
+    void (async () => {
+      let lista: Disco[] | null = null
       try {
         const r = await fetch(`/api/buscar?q=${encodeURIComponent(texto)}`, { signal: c.signal })
         const j = (await r.json()) as { resultados?: Disco[] }
-        if (!r.ok || !j.resultados) throw new Error()
-        yaBuscado.set(texto.toLowerCase(), j.resultados)
-        setResultados(j.resultados)
+        if (r.ok && j.resultados) lista = j.resultados
       } catch {
         if (c.signal.aborted) return
+      }
+      enCamino.current = null
+      if (lista) yaBuscado.set(texto.toLowerCase(), lista)
+      const sigue = textoActual.current !== texto && textoActual.current.length >= 2
+      if (textoActual.current.length < 2) return
+      if (lista) {
+        setResultados(lista)
+        setErrorBusqueda(false)
+      } else if (!sigue) {
         setErrorBusqueda(true)
         setResultados([])
       }
+      // se siguio escribiendo: la del texto de ahora, ya
+      if (sigue) lanzarRef.current()
+      else setBuscando(false)
+    })()
+  }
+
+  useEffect(() => {
+    const texto = q.replace(/\s+/g, ' ').trim()
+    textoActual.current = texto
+    if (texto.length < 2) {
+      setResultados([])
+      setErrorBusqueda(false)
       setBuscando(false)
-    }, RETARDO)
-    return () => {
-      clearTimeout(t)
-      c.abort()
+      return
     }
+    // ya se esta buscando, aunque el pedido salga en un momento: sin esto, en esos
+    // 120 ms el panel decia "No albums found"
+    if (!yaBuscado.has(texto.toLowerCase())) setBuscando(true)
+    const t = setTimeout(() => lanzarRef.current(), PRIMERA)
+    return () => clearTimeout(t)
   }, [q])
 
   const elegido = (d: Disco) => elegidos.some((e) => e.mbid === d.mbid)

@@ -66,13 +66,20 @@ async function conTiempo(url: string, init: RequestInit, ms: number) {
   }
 }
 
-/** Si el release group tiene tapa: el CAA contesta 307 hacia la imagen, o 404. */
-async function tieneTapa(mbid: string) {
+/**
+ * Si el release group tiene tapa: el CAA contesta 307 hacia la imagen, o 404.
+ *
+ * Con 1,2 s de tope y no 3: el archivo a veces tarda, y la lista entera esperaba al
+ * mas lento. Si no contesta a tiempo es `null`, "no se sabe": la tapa se pide igual
+ * (si no existe, el panel pone el cuadrado vacio) y el disco va despues de los que
+ * seguro tienen.
+ */
+async function tieneTapa(mbid: string): Promise<boolean | null> {
   try {
-    const r = await conTiempo(`${CAA}/${mbid}/front-250`, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': UA } }, 3000)
+    const r = await conTiempo(`${CAA}/${mbid}/front-250`, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': UA } }, 1200)
     return r.status >= 300 && r.status < 400 ? true : r.ok
   } catch {
-    return false
+    return null
   }
 }
 
@@ -120,24 +127,36 @@ async function pedirGrupos(q: string, deEstudio: boolean, limite: number) {
   return ((await r.json()) as { 'release-groups'?: ReleaseGroup[] })['release-groups'] ?? []
 }
 
-async function buscar(q: string): Promise<Resultado[]> {
+/** cuanto tardo cada parte, para la cabecera Server-Timing (se ve en la pestaña Red) */
+interface Tiempos {
+  mb: number
+  caa: number
+}
+
+async function buscar(q: string, tiempos: Tiempos): Promise<Resultado[]> {
+  let t0 = performance.now()
   const grupos1 = await pedirGrupos(q, true, 20)
   // pocos de estudio: lo buscado es un en vivo o un compilado; se suman los demas
   const grupos = grupos1.length >= 5 ? grupos1 : [...grupos1, ...(await pedirGrupos(q, false, 20)).filter((g) => !grupos1.some((x) => x.id === g.id))]
+  tiempos.mb = performance.now() - t0
+  t0 = performance.now()
   const tapas = await Promise.all(grupos.map((g) => tieneTapa(g.id)))
+  tiempos.caa = performance.now() - t0
   const res: Resultado[] = grupos.map((g, i) => ({
     mbid: g.id,
     titulo: g.title,
     artista: (g['artist-credit'] ?? []).map((a) => a.name + (a.joinphrase ?? '')).join('').trim(),
     anio: g['first-release-date'] ? Number(g['first-release-date'].slice(0, 4)) || null : null,
-    tapa: tapas[i] ? `${CAA}/${g.id}/front-250` : null,
+    tapa: tapas[i] !== false ? `${CAA}/${g.id}/front-250` : null,
     secundario: (g['secondary-types'] ?? []).length > 0,
   }))
   // primero con tapa; despues lo que mas se parece a lo que se escribio; despues el orden
   // de MusicBrainz
+  // con tapa segura, con tapa que no se llego a confirmar, sin tapa
+  const conTapa = (i: number) => (tapas[i] === true ? 0 : tapas[i] === null ? 1 : 2)
   return res
-    .map((x, i) => ({ x, i, p: parecido(q, x) }))
-    .sort((a, b) => Number(!a.x.tapa) - Number(!b.x.tapa) || b.p - a.p || a.i - b.i)
+    .map((x, i) => ({ x, i, p: parecido(q, x), t: conTapa(i) }))
+    .sort((a, b) => a.t - b.t || b.p - a.p || a.i - b.i)
     .map((o) => o.x)
 }
 
@@ -162,12 +181,13 @@ function parecido(q: string, d: Resultado) {
   return p
 }
 
-const json = (cuerpo: unknown, status = 200, cachear = false) =>
+const json = (cuerpo: unknown, status = 200, cachear = false, timing = '') =>
   new Response(JSON.stringify(cuerpo), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': cachear ? 'public, s-maxage=86400, stale-while-revalidate=604800' : 'no-store',
+      ...(timing ? { 'Server-Timing': timing } : {}),
     },
   })
 
@@ -178,10 +198,11 @@ export async function GET(req: Request) {
   const guardada = cache.get(clave)
   if (guardada && Date.now() - guardada.t < VIDA) return json({ resultados: guardada.datos }, 200, true)
   try {
-    const datos = await buscar(q)
+    const tiempos: Tiempos = { mb: 0, caa: 0 }
+    const datos = await buscar(q, tiempos)
     cache.set(clave, { t: Date.now(), datos })
     if (cache.size > 500) cache.delete(cache.keys().next().value as string)
-    return json({ resultados: datos }, 200, true)
+    return json({ resultados: datos }, 200, true, `mb;dur=${tiempos.mb.toFixed(0)}, caa;dur=${tiempos.caa.toFixed(0)}`)
   } catch (e) {
     console.error('buscar', q, e)
     return json({ error: 'musicbrainz' }, 502)
