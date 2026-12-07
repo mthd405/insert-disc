@@ -8,10 +8,11 @@ import {
   Vignette,
 } from '@react-three/postprocessing'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ToneMappingMode } from 'postprocessing'
+import { EffectPass, ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CICLO } from './Glass'
+import { AireEffect } from '../shaders/AireEffect'
 import { ContornoEffect } from '../shaders/ContornoEffect'
 import { useHoverMask } from './HoverMask'
 import { FilmEffect } from '../shaders/FilmEffect'
@@ -61,6 +62,39 @@ function Film() {
     effect.setSize(size.width, size.height)
   }, [effect, size.width, size.height])
   return <primitive object={effect} dispose={null} />
+}
+
+/**
+ * El aire (doc 11, punto 3): el halo de cada farol en la neblina y el velo frio de la
+ * distancia. Ver `src/shaders/AireEffect.ts`. `?aireh=` mueve el halo, `?aired=` la
+ * densidad del velo y `?airec=` el polvo de la cabina.
+ */
+function Aire() {
+  const camera = useThree((s) => s.camera)
+  const effect = useMemo(
+    () => new AireEffect({ halo: num('aireh', 1), densidad: num('aired', 0.02), cabina: num('airec', 1) }),
+    [],
+  )
+  /*
+    En un pase PROPIO, y no suelto como los demas efectos.
+
+    Suelto, el compositor lo fundia en un mismo pase con el desenfoque, que viene
+    despues. Y el desenfoque arma su version borrosa de la imagen que ENTRA al pase
+    —sin aire— y en la calle, que es toda desenfoque, eso es lo unico que queda: el
+    aire desaparecia entero afuera. Encerrado en su EffectPass, el desenfoque recibe
+    la imagen ya con aire.
+  */
+  const pase = useMemo(() => new EffectPass(camera, effect), [camera, effect])
+  useEffect(() => () => pase.dispose(), [pase])
+  useEffect(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      ;(window as unknown as Record<string, unknown>).__aire = effect
+    }
+  }, [effect])
+  useFrame(() => {
+    effect.syncCamera(camera as THREE.PerspectiveCamera)
+  })
+  return <primitive object={pase} dispose={null} />
 }
 
 /**
@@ -344,6 +378,7 @@ export function Effects() {
           color="#06060a"
         />
       )}
+      {pase('aire') && <Aire />}
       {pase('dof') && (
         /*
           `focusRange` y NO `focalLength`, que es su nombre viejo y hace lo mismo.
