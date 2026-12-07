@@ -639,7 +639,7 @@ function Creditos() {
       {abierto && (
         <div className="creditos-panel">
           <p>
-            <b>Noche de lluvia — 1994</b>
+            <b>INSERT DISC</b>
             <br />
             An interactive scene. Buenos Aires, some Tuesday in the small hours.
           </p>
