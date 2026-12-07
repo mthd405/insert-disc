@@ -170,7 +170,7 @@ function RainGlass({ intensity, blur, scatter }: { intensity: number; blur: numb
   }, [effect, mask])
 
   /*
-    El azulejo de gotas, horneado en Blender (blender/gotas_tile.py).
+    El azulejo de gotas, calculado con scripts/gotas_tile.py (antes blender/gotas_tile.py).
 
     NoColorSpace: es una normal y un espesor, no un color; pasado por sRGB la
     pendiente de cada gota saldria torcida. Y con mipmaps y anisotropico, que aca no
@@ -248,6 +248,26 @@ const AT_VISOR = new THREE.Vector3(-0.33, 1.26, -0.43)
 const AT_STREET = new THREE.Vector3(-0.1, 0.60, -0.42)
 const AT_CONSOLE = new THREE.Vector3(-0.022, 0.39, 0.23)
 
+/*
+  DOC 12: EL DESENFOQUE EN LA CABINA TIENE QUE SER MUY SUTIL.
+
+  El pase que calcula cuanto se desenfoca cada pixel usa una rampa suave desde el
+  foco: a mitad de la banda ya da medio bokeh. Elevandola al cuadrado, lo que esta
+  cerca del foco (toda la cabina) casi no se toca y lo lejano llega igual al maximo.
+  Se parchea el shader una sola vez por efecto: el componente de React puede
+  rearmarlo, y entonces se vuelve a parchear.
+*/
+const parcheados = new WeakSet<object>()
+const RAMPA = 'float magnitude=smoothstep(0.0,focusRange,abs(signedDistance));'
+function cocAlCuadrado(efecto: object) {
+  if (parcheados.has(efecto)) return
+  parcheados.add(efecto)
+  const m = (efecto as { cocMaterial?: THREE.ShaderMaterial }).cocMaterial
+  if (!m || !m.fragmentShader.includes(RAMPA)) return
+  m.fragmentShader = m.fragmentShader.replace(RAMPA, RAMPA + 'magnitude*=magnitude;')
+  m.needsUpdate = true
+}
+
 export function Effects() {
   const view = useStore((s) => s.view)
   const openDrawer = useStore((s) => s.openDrawer)
@@ -277,8 +297,15 @@ export function Effects() {
       alcanza y sobra.
     */
     if (view === 'inspect') return { focal: 0.32, bokeh: 1.6 }
-    if (consoleOpen) return { focal: 0.05, bokeh: 2.4 }
-    if (openDrawer) return { focal: 0.06, bokeh: 2 }
+    /*
+      DOC 12, nota de Santi: "en el exterior esta bien hacer todo blureado pero en el
+      interior del auto tiene que ser muy sutil". Con 5 y 6 cm de banda, lo que rodea
+      la consola o la guantera abierta salia deshecho y la toma se leia a foto
+      desenfocada. La banda se abre a 30 cm: lo que esta a mano queda nitido y lo
+      unico que se va es lo lejano.
+    */
+    if (consoleOpen) return { focal: 0.3, bokeh: 2.4 }
+    if (openDrawer) return { focal: 0.3, bokeh: 2 }
     /*
       El foco va en el parabrisas y la banda tiene que ser lo bastante ancha como
       para que el tablero y el volante entren nitidos. En la referencia el interior
@@ -297,7 +324,18 @@ export function Effects() {
       exactamente el contraste de 01-referencia-nitidez.png: adentro nitido, afuera
       destruido.
     */
-    return { focal: num('focal', 0.8), bokeh: num('bokeh', 14) }
+    /*
+      DOC 12: DE 0,8 A 3,5, Y LA CURVA AL CUADRADO (ver mas abajo, cocAlCuadrado).
+
+      El circulo de confusion de postprocessing es smoothstep(0, banda, |d - foco|), y
+      es simetrico: con el foco en el tablero (1,15 m) y una banda de 0,8, el volante a
+      55 cm y la puerta a 35 ya estaban a 0,6 y 0,8 m del foco, o sea casi al maximo
+      del bokeh de 14 px. El interior cercano se veia blando y la imagen entera
+      parecia fuera de foco. Con 3,5 m de banda y la curva al cuadrado la puerta da
+      0,02 (un cuarto de pixel), un auto a cuatro metros 0,8 y la calle, a veinte, 1:
+      adentro nitido, afuera deshecho.
+    */
+    return { focal: num('focal', 3.5), bokeh: num('bokeh', 14) }
   }, [view, openDrawer, consoleOpen])
 
   /*
@@ -310,6 +348,7 @@ export function Effects() {
   */
   useFrame(() => {
     if (!dof.current) return
+    cocAlCuadrado(dof.current)
     if (view === 'inspect') dof.current.target = FOCUS_POINT
     else if (consoleOpen) dof.current.target = AT_CONSOLE
     else if (openDrawer === 'glovebox') dof.current.target = AT_GLOVEBOX
