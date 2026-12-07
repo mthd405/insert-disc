@@ -20,12 +20,21 @@ import * as THREE from 'three'
  * y justamente por eso convence.
  */
 
-/** Los testigos del tablero. Posiciones sobre la cara del instrumental ya medida. */
+/**
+ * Los testigos del tablero. Posiciones sobre la cara del instrumental ya medida.
+ *
+ * Doc 10, A3: iban a 4-5,5 de intensidad, muy por encima del umbral del bloom (0,8 de
+ * luminancia). Un punto de dos milimetros con ese valor florecia en una estrella
+ * deshilachada, quieta, que el grano de pelicula volvia ruidosa: se leia a destello de
+ * lente sobre una fuente que no tiene brillo para tenerlo. Ahora quedan por debajo del
+ * umbral —el rojo puro a 1,6 da 0,34 de luminancia— y son lo que son: puntitos rojos
+ * saturados, sin halo.
+ */
 const LEDS: { p: [number, number, number]; c: [number, number, number]; parpadeo?: number }[] = [
-  { p: [0.1, 0.458, -0.345], c: [5.5, 0.22, 0.12] },
-  { p: [0.128, 0.458, -0.345], c: [4.2, 0.9, 0.1] },
-  { p: [0.2, 0.47, -0.343], c: [5.0, 0.18, 0.1], parpadeo: 0.42 },
-  { p: [-0.5, 0.468, -0.398], c: [4.6, 0.2, 0.12] },
+  { p: [0.1, 0.458, -0.345], c: [1.6, 0.07, 0.04] },
+  { p: [0.128, 0.458, -0.345], c: [1.3, 0.3, 0.03] },
+  { p: [0.2, 0.47, -0.343], c: [1.5, 0.06, 0.03], parpadeo: 0.42 },
+  { p: [-0.5, 0.468, -0.398], c: [1.4, 0.07, 0.04] },
 ]
 
 export function DashDetails() {

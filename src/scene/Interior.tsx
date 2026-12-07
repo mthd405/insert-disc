@@ -344,6 +344,51 @@ function canalDelLightmap(geometria: THREE.BufferGeometry) {
   return geometria.attributes.uv1 ? 1 : 0
 }
 
+/*
+  DOC 10, A3: LA LINEA VIOLETA QUE CRUZABA LA PUERTA.
+
+  No era luz ni un reflejo: era UN triangulo del modelo. En zona_puertas, junto al
+  tirador de la puerta del conductor, hay una cara que une dos vertices del tirador con
+  un tercero que no usa ninguna otra cara, quince centimetros mas arriba y mas atras.
+  Queda a cuarenta centimetros del ojo y casi de canto, asi que en pantalla es una
+  astilla fina que cruza el panel en diagonal, desenfocada por la profundidad de campo,
+  con el color de lo que tenga atras. Con el rayo contra la escena aparecia siempre la
+  misma cara, la 3635, en todo el largo de la linea.
+
+  Se la anula al cargar —sus tres indices pasan a ser el mismo vertice, un triangulo
+  sin area que la placa descarta— en vez de tocar el glb: es una cara rota, no forma.
+  Se la busca por la POSICION del vertice suelto y no por el numero de cara, para que
+  una reexportacion que renumere no la deje viva ni anule otra.
+*/
+const ASTILLAS: Record<string, [number, number, number][]> = {
+  zona_puertas: [[-0.496, 0.749, 0.566]],
+}
+
+function sinAstillas(nombre: string, g: THREE.BufferGeometry) {
+  const sueltos = ASTILLAS[nombre]
+  if (!sueltos || !g.index || g.userData.sinAstillas) return
+  g.userData.sinAstillas = true
+  const idx = g.index
+  const pos = g.attributes.position
+  const usos = new Map<number, number>()
+  for (let i = 0; i < idx.count; i++) usos.set(idx.getX(i), (usos.get(idx.getX(i)) ?? 0) + 1)
+  for (let f = 0; f < idx.count; f += 3) {
+    for (let j = 0; j < 3; j++) {
+      const k = idx.getX(f + j)
+      if (usos.get(k) !== 1) continue
+      const cerca = sueltos.some(
+        (s) => Math.hypot(pos.getX(k) - s[0], pos.getY(k) - s[1], pos.getZ(k) - s[2]) < 0.003,
+      )
+      if (!cerca) continue
+      const a = idx.getX(f)
+      idx.setX(f + 1, a)
+      idx.setX(f + 2, a)
+      idx.needsUpdate = true
+      break
+    }
+  }
+}
+
 export function Interior() {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> }
   const mats = useMaterials()
@@ -373,6 +418,7 @@ export function Interior() {
             name !== 'consola_tapa',
         )
         .map(([name, n]) => {
+          sinAstillas(name, n.geometry)
           const base = mats[MATERIAL_BY_ZONE[name] ?? 'plastico']
           const horneada = (n.material as THREE.MeshStandardMaterial | undefined)?.map
           // el espejo no lleva luz horneada: lo que devuelve es reflejo, no difusa
