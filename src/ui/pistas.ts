@@ -40,7 +40,64 @@ if (w.__ultimoGesto === undefined) {
   window.addEventListener('keydown', marcar, { capture: true, passive: true })
 }
 
+/**
+ * Empezar a contar de nuevo. Lo llama la escena al arrancar (doc 13, C): el tiempo de
+ * carga no es "estar quieto", y contado desde la carga la pista salia en el mismo
+ * instante en que aparecia el auto, antes de que nadie pudiera mirar nada.
+ */
+export function contarDesdeAhora() {
+  w.__ultimoGesto = performance.now()
+}
+
 /** segundos desde el ultimo clic, rueda o tecla */
 export function segundosQuieto() {
   return (performance.now() - (w.__ultimoGesto ?? 0)) / 1000
 }
+
+/*
+  LO QUE LA PERSONA YA APRENDIO, EN ESTA CARGA (doc 13, C).
+
+  Cada pista se retira para siempre cuando se hace lo que pide: abrir el apoyabrazos,
+  tocar la tecla de la luz. Eso se anota aca y NO se guarda en el navegador: en cada
+  carga las pistas vuelven, y se ponen en cero ademas en el momento en que la escena
+  arranca (`started`), que es lo que de verdad faltaba.
+
+  La causa de que no se vieran nunca: el precalentado de shaders (scene/Precalentar)
+  abre el apoyabrazos detras del logo de carga para compilar sus materiales, y la
+  pista del apoyabrazos lo tomaba como "ya lo abrio". Se retiraba antes de que la
+  persona entrara al auto.
+
+  `?pistas=reset` las pone en cero y borra cualquier marca de pistas que hubiera
+  quedado en localStorage de versiones viejas. Hoy no se guarda ninguna: es por las
+  dudas, como pidio el documento.
+*/
+export interface Aprendido {
+  apoyabrazos: boolean
+  tecla: boolean
+}
+const wa = window as unknown as { __aprendido?: Aprendido }
+export const aprendido: Aprendido = wa.__aprendido ?? { apoyabrazos: false, tecla: false }
+wa.__aprendido = aprendido
+
+export function reiniciarPistas() {
+  aprendido.apoyabrazos = false
+  aprendido.tecla = false
+}
+
+if (new URLSearchParams(location.search).get('pistas') === 'reset') {
+  reiniciarPistas()
+  try {
+    for (const k of Object.keys(localStorage)) if (/pista/i.test(k)) localStorage.removeItem(k)
+  } catch {
+    /* sin acceso a localStorage: no hay nada que borrar */
+  }
+}
+
+/**
+ * Lo que se esta mostrando ahora de la pista de la tecla (el brillo del LED mientras
+ * respira, 0 si no hay pista). La del apoyabrazos se lee de `pista.alfa`. Lo mira la
+ * prueba automatica (doc 13, C4).
+ */
+const ws = window as unknown as { __senalPistas?: { tecla: number } }
+export const senalPistas = ws.__senalPistas ?? { tecla: 0 }
+ws.__senalPistas = senalPistas

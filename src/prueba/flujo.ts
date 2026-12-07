@@ -4,6 +4,7 @@ import { INSPECT_ANCHOR } from '../scene/DriverCamera'
 import { ALBUMS } from '../data/albums'
 import { useStore } from '../state/store'
 import { hayContorno, lucesPrendidas, quienTieneContorno } from '../scene/HoverMask'
+import { contarDesdeAhora, pista, reiniciarPistas, senalPistas } from '../ui/pistas'
 
 /**
  * LA PRUEBA DEL FLUJO COMPLETO.
@@ -1595,6 +1596,49 @@ async function esperarLaEscena() {
   await dormir(600)
 }
 
+/*
+  LAS PISTAS APARECEN (doc 13, C).
+
+  Va PRIMERO, antes de que la prueba toque nada: cualquier clic o rueda simulada cuenta
+  como un gesto y reinicia el contador de inactividad. Sin tocar nada, a los 6 s tiene
+  que salir el cartel del apoyabrazos; con la consola abierta y la luz apagada, el LED
+  de la tecla tiene que respirar. Las dos estuvieron rotas sin que nada lo dijera
+  (ver LOG, ronda 25): por eso se miden.
+*/
+async function pistas(pasos: Paso[]) {
+  const anota = (p: string, ok: boolean, d?: string) => anotar(pasos, 'pistas', p, ok, d)
+  S().mirar(null)
+  if (S().consoleOpen) S().toggleConsole()
+  reiniciarPistas()
+  contarDesdeAhora()
+  // lo que el metro junto antes es el precalentado y la carga, no la escena
+  await cuadro()
+  metro.reset()
+  const c = contadores()
+  progAntes = c.prog
+  texAntes = c.tex
+  const t0 = performance.now()
+  const okA = await hasta(() => pista.alfa > 0.5 && /armrest/i.test(pista.texto), 9000, 50)
+  anota(
+    'sin tocar nada, sale "Open the armrest"',
+    okA,
+    okA ? `a los ${((performance.now() - t0) / 1000).toFixed(1)} s` : `alfa=${pista.alfa} hover=${S().hover} view=${S().view}`,
+  )
+  S().mirar('console')
+  if (!S().consoleOpen) S().toggleConsole()
+  const t1 = performance.now()
+  const okT = await hasta(() => senalPistas.tecla > 0.3, 6000, 50)
+  anota(
+    'con la consola abierta, respira la tecla de la luz',
+    okT,
+    okT ? `a los ${((performance.now() - t1) / 1000).toFixed(1)} s` : `led=${senalPistas.tecla} luz=${S().luzConsola}`,
+  )
+  S().toggleConsole()
+  S().mirar(null)
+  reiniciarPistas()
+  await dormir(400)
+}
+
 export async function correr(): Promise<Reporte> {
   if (corriendo) throw new Error('ya esta corriendo')
   await esperarLaEscena()
@@ -1607,6 +1651,7 @@ export async function correr(): Promise<Reporte> {
   const pasos: Paso[] = []
 
   try {
+    await pistas(pasos)
     const lista = ALBUMS.slice(0, CUANTOS_DISCOS)
     for (const a of lista) {
       await unDisco(pasos, a.id, `${a.artist} — ${a.title}`)

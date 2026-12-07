@@ -6,7 +6,14 @@ import { albumsIn, type Album } from '../data/albums'
 import { useConsoleParts } from '../scene/Interior'
 import { useStore } from '../state/store'
 import { latir, marcarSenalado } from '../scene/HoverMask'
-import { pista, segundosQuieto } from '../ui/pistas'
+import {
+  aprendido,
+  contarDesdeAhora,
+  pista,
+  reiniciarPistas,
+  segundosQuieto,
+  senalPistas,
+} from '../ui/pistas'
 import { JewelCase } from './JewelCase'
 import { gestoUsado, sentidoZoom, usarGesto } from '../ui/rueda'
 
@@ -526,10 +533,10 @@ ${album.artist} — ${album.title}`)
   del cursor diciendo "Open the armrest". Se repite cada tanto hasta la primera vez
   que se abre, y desde ahi nunca mas: ya lo sabe.
 
-  `yaSeAbrio` es de modulo y no se guarda: en una visita nueva la pista vuelve, que
-  es lo que corresponde para alguien que entra por primera vez.
+  Lo aprendido va en `aprendido` (ui/pistas.ts), que no se guarda: en una visita
+  nueva la pista vuelve, que es lo que corresponde para alguien que entra por primera
+  vez. Y solo cuenta una apertura con la escena arrancada: ver doc 13, C, en pistas.ts.
 */
-let yaSeAbrio = false
 const PRIMERA = 6 // s quieto antes de la primera pista
 const CADA = 16 // s entre una pista y la siguiente
 const DURA = 3.2 // s que se ve el cartel
@@ -548,13 +555,20 @@ function PistaDelApoyabrazos() {
   const t = useRef(0)
   const inicio = useRef(-1)
   const ultima = useRef(-Infinity)
+  const arranco = useRef(false)
 
   useFrame((_, dt) => {
     t.current += Math.min(dt, 0.1)
     const s = useStore.getState()
-    if (s.consoleOpen) yaSeAbrio = true
+    // al entrar a la escena, de cero: lo que paso antes fue el precalentado, no la persona
+    if (s.started && !arranco.current) {
+      reiniciarPistas()
+      contarDesdeAhora()
+    }
+    arranco.current = s.started
+    if (s.started && s.consoleOpen) aprendido.apoyabrazos = true
     const puede =
-      !yaSeAbrio && s.started && s.view === 'cabin' && !s.discoEnMano && s.foco !== 'console' && !s.hover
+      !aprendido.apoyabrazos && s.started && s.view === 'cabin' && !s.discoEnMano && s.foco !== 'console' && !s.hover
 
     // la pista en curso: se apaga sola, o de golpe si deja de corresponder
     if (inicio.current >= 0) {
@@ -576,12 +590,18 @@ function PistaDelApoyabrazos() {
     if (!puede) return
     const quieto = segundosQuieto()
     if (quieto < PRIMERA || t.current - ultima.current < CADA) return
-    // solo si la tapa cae dentro del cuadro: senalar algo que no se ve no ayuda
     proy.copy(centroTapa).project(camera)
-    if (proy.z > 1 || Math.abs(proy.x) > 0.9 || proy.y < -0.97 || proy.y > 0.9) return
+    /*
+      Solo si la tapa esta en el cuadro o APENAS abajo. Doc 13, C: con la camara 10 cm
+      mas adelante (doc 12, A), en una pantalla 16:9 el borde de la tapa cae en
+      y = -1,06 a -1,09, a un dedo debajo del cuadro, y esta condicion pedia -0,97: la
+      pista no salia nunca. Ahora, si esta apenas abajo, el cartel se apoya en el
+      borde de abajo (el Hud ya lo topa ahi) y lleva una flecha: mira para abajo.
+    */
+    if (proy.z > 1 || Math.abs(proy.x) > 0.9 || proy.y < -1.35 || proy.y > 0.9) return
     inicio.current = t.current
     ultima.current = t.current
-    pista.texto = 'Open the armrest'
+    pista.texto = proy.y < -0.95 ? 'Open the armrest ↓' : 'Open the armrest'
     latir(tapaMesh, 1.8, 0.75)
   })
 
@@ -617,9 +637,8 @@ const BASCULA = 0.16
 /*
   DOC 10, D2: con el apoyabrazos abierto y la luz apagada, el LED respira y el contorno
   de la tecla late una vez, para que se encuentre a oscuras. La primera vez que se usa
-  la tecla, se acaba: ya sabe donde esta. De modulo, como `yaSeAbrio`.
+  la tecla, se acaba: ya sabe donde esta. Va en `aprendido`, como la del apoyabrazos.
 */
-let luzUsada = false
 
 function Interruptor() {
   const encendida = useStore((s) => s.luzConsola)
@@ -659,7 +678,7 @@ function Interruptor() {
     if (tecla.current) tecla.current.rotation.y = ang.current
     // D2: ¿hay que mostrar donde esta?
     const s = useStore.getState()
-    const avisa = !luzUsada && !encendida && activo && s.consoleOpen && aperturaTapa > 0.9
+    const avisa = !aprendido.tecla && s.started && !encendida && activo && s.consoleOpen && aperturaTapa > 0.9
     if (avisa) {
       resp.current += Math.min(dt, 0.1)
       abiertaHace.current += Math.min(dt, 0.1)
@@ -683,6 +702,8 @@ function Interruptor() {
           ? 0.1 + 0.45 * (0.5 - 0.5 * Math.cos((2 * Math.PI * resp.current) / 2.6))
           : 0.1
       led.current.opacity += (o - led.current.opacity) * k
+      // para la prueba automatica (doc 13, C4): cuanto se esta mostrando la pista
+      senalPistas.tecla = avisa ? led.current.opacity : 0
     }
   })
 
@@ -701,7 +722,7 @@ function Interruptor() {
           ? (e) => {
               e.stopPropagation()
               audio.clickPlastic(0.8)
-              luzUsada = true
+              aprendido.tecla = true
               toggle()
               setHover(useStore.getState().luzConsola ? 'Turn the light off' : 'Turn the light on')
             }
