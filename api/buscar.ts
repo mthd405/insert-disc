@@ -81,8 +81,19 @@ async function tieneTapa(mbid: string) {
  * el del artista ("ok computer" no trae cualquier disco con "computer"), la ultima
  * tambien como prefijo para que sirva mientras se escribe ("radioh"), y la frase
  * entera suma puntos: "ok computer" pone primero a OK Computer.
+ *
+ * `deEstudio` deja afuera los compilados, los en vivo, los remixes, los demos y las
+ * entrevistas. Hace falta porque MusicBrainz puntua igual a Kid A que a cuarenta
+ * bootlegs de Radiohead, y con "radiohead" los discos de verdad quedaban abajo de
+ * todo o ni entraban en los 25. Un boost a "sin tipo secundario" no le hace efecto,
+ * asi que se pregunta primero por los de estudio y, si son pocos (un disco en vivo,
+ * un compilado), otra vez sin filtro.
  */
-function pregunta(q: string) {
+const NO_ESTUDIO = ['compilation', 'live', 'remix', 'demo', 'interview', '"dj-mix"', '"mixtape/street"']
+  .map((t) => `-secondarytype:${t}`)
+  .join(' ')
+
+function pregunta(q: string, deEstudio: boolean) {
   const palabras = q.split(' ').filter(Boolean).slice(0, 8)
   const partes = palabras.map((p, i) => {
     const w = escapar(p)
@@ -90,7 +101,7 @@ function pregunta(q: string) {
     return `+(releasegroup:${w} artist:${w}${prefijo})`
   })
   const frase = escapar(q).replace(/\\"/g, '')
-  return `+primarytype:album ${partes.join(' ')} releasegroup:"${frase}"^3 artist:"${frase}"^4`
+  return `+primarytype:album ${partes.join(' ')} releasegroup:"${frase}"^3 artist:"${frase}"^4${deEstudio ? ` ${NO_ESTUDIO}` : ''}`
 }
 
 async function preguntar(url: string) {
@@ -103,11 +114,16 @@ async function preguntar(url: string) {
   }
 }
 
-async function buscar(q: string): Promise<Resultado[]> {
-  const r = await preguntar(`${MB}/release-group?query=${encodeURIComponent(pregunta(q))}&limit=25&fmt=json`)
+async function pedirGrupos(q: string, deEstudio: boolean, limite: number) {
+  const r = await preguntar(`${MB}/release-group?query=${encodeURIComponent(pregunta(q, deEstudio))}&limit=${limite}&fmt=json`)
   if (!r.ok) throw new Error(`musicbrainz ${r.status}`)
-  const datos = (await r.json()) as { 'release-groups'?: ReleaseGroup[] }
-  const grupos = datos['release-groups'] ?? []
+  return ((await r.json()) as { 'release-groups'?: ReleaseGroup[] })['release-groups'] ?? []
+}
+
+async function buscar(q: string): Promise<Resultado[]> {
+  const grupos1 = await pedirGrupos(q, true, 20)
+  // pocos de estudio: lo buscado es un en vivo o un compilado; se suman los demas
+  const grupos = grupos1.length >= 5 ? grupos1 : [...grupos1, ...(await pedirGrupos(q, false, 20)).filter((g) => !grupos1.some((x) => x.id === g.id))]
   const tapas = await Promise.all(grupos.map((g) => tieneTapa(g.id)))
   const res: Resultado[] = grupos.map((g, i) => ({
     mbid: g.id,
