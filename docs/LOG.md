@@ -103,14 +103,41 @@ qué se va el tiempo):
   brillo que todo): 0,55 en la cara de datos y 0,2 en la impresa. Va igual en el disco
   suelto. Si no, agarrar el disco compilaba dos programas: 288 ms.
 
+### G — LLUVIA GRABADA (commit 5a34f36)
+
+Cinco grabaciones CC0 de Freesound, anotadas en CREDITS.md. Bajadas con tu OK, las
+vistas previas en MP3 HQ. Recortadas, ecualizadas y niveladas con
+`scripts/lluvia_audio.py`, en `.ogg` (Vorbis q3) con `.mp3` de respaldo.
+
+- **Techo** (richwise 522901, el tramo de 3:15 a 5:21, el más parejo de los diez
+  minutos): sin agudos, con un poco de graves. Es la base.
+- **Vidrio** (nick121087 342461, entera): sin graves; quedan las gotas.
+- **Calle** (eaglechopper 238019, de 6:30 a 8:36, sin bocinas ni golpes sueltos): pasabajos
+  de 2,5 kHz, porque se oye a través de los vidrios cerrados.
+- Los tres fondos duran 126 s y se repiten cada 120 con 6 s de **fundido cruzado** de
+  igual potencia. Cada visita empieza en otro punto. Van por elementos de audio y no
+  decodificados (serían 46 MB de memoria por capa). Bajan **después de entrar**: los
+  pide el motor a los 13,5 s, cuando la escena ya está lista. Son 4,8 MB en ogg.
+- **Cada auto que pasa** tiene su grabación (Garuda1982 613963 o TSP-Talk 846301, en
+  mono), con el pico en el momento en que pasa al lado. Cada cuadro se recalcula cuánto le
+  falta para pasar y la grabación se apura o se frena un poco para llegar justo. Si el auto
+  para en el semáforo, se apaga y vuelve a arrancar cuando sigue. El paneo sigue al auto
+  en coordenadas de la cámara. Los de la avenida suenan también: cruzan el parabrisas de
+  un lado al otro, lejos y bajito.
+  - **Sincronía medida** en 75 s, sobre 25 pasadas: el pico llega con menos de 0,3 s de
+    diferencia en todas. Sin el seguimiento, los que frenaban llegaban a 18 s.
+- **Nivel:** a la salida del bus da -35 dB con la barra en 30 %, lo mismo que la
+  sintetizada. Todo va al bus de la lluvia: la barra mueve las cinco capas, y la bajada
+  con la música (que vuelve al pausar) es la de siempre.
+- De paso: con `?auto=1` en desarrollo el motor quedaba con el contexto cerrado y mudo
+  (React monta dos veces). `dispose` ahora deja que se vuelva a armar.
+- **Prueba del flujo** después de G: 43 de 43, peor cuadro 21,8 ms.
+- **Falta escucharla.** Lo de arriba está medido, no escuchado. Los tramos se eligieron
+  por el volumen. Si en la calle aparece una voz o una bocina, se cambia el `desde` en
+  `scripts/lluvia_audio.py` y se vuelve a correr.
+
 ### PENDIENTE
 
-- **G, sonido de lluvia real:** falta bajar las grabaciones (pide tu OK). Ya están
-  elegidas, todas CC0 de Freesound:
-  - techo: richwise 522901;
-  - vidrio: nick121087 342461;
-  - calle: eaglechopper 238019;
-  - autos que pasan: Garuda1982 613963 y TSP-Talk 846301.
 - **KTX2:** hace falta `toktx` (KTX-Software), que no está instalado. WebP ya bajó la
   descarga. KTX2 bajaría memoria de placa y tiempo de subida.
 - **I:** la refracción en los cantos gruesos no está; el acrílico es transparencia más
