@@ -596,7 +596,8 @@ function Luz() {
     barra: LIGHT y el estado, OFF o ON, y la tecla que lo hace, L.
 
     Y LLAMA LA ATENCION JUSTO CUANDO SIRVE: con el apoyabrazos abierto y la luz
-    apagada, que es cuando los lomos no se leen, late en ambar unas veces. La primera
+    apagada, que es cuando los lomos no se leen, late en ambar (desde el momento en
+    que se abre, y hasta que se use: ver `luz-pista` en styles.css). La primera
     vez que la luz cambia (desde aca, la L o la tecla del apoyabrazos) deja de latir
     para toda la visita: ya sabes donde esta.
   */

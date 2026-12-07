@@ -479,8 +479,16 @@ function Slot({
         Girada 90 grados sobre Z: el ancho de 142 mm de la caja pasa a ser su altura
         y el lomo, que vive en el canto, queda mirando al techo. Mas el desfase de
         esta caja en particular, que la saca de la fila perfecta.
+
+        Lo que la inclina HACIA LAS VECINAS (los dos primeros giros) es casi nada, y no
+        por descuido (pedido de Santi: "salen como chocandose"). Las cajas miden 10 mm
+        y van cada 10,4: entre una y otra hay 0,4 mm. Con dos grados de inclinacion, el
+        borde de una caja de 142 mm se corre 2 a 4 mm y se mete en la de al lado; medido,
+        16 de los 18 pares se cruzaban. Con estos topes cada caja se corre como mucho
+        0,16 mm y ningun par se toca. El desorden lo siguen dando la altura, el corrimiento
+        de lado y el giro sobre su propio plano (el tercero), que no las acerca.
       */
-      rotation={[d.gira * 0.6, d.gira, Math.PI / 2 + d.gira * 0.4]}
+      rotation={[d.gira * 0.03, d.gira * 0.04, Math.PI / 2 + d.gira * 0.4]}
       onPointerOver={(e) => {
         e.stopPropagation()
         if (!abierta) {
