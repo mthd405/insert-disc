@@ -399,6 +399,24 @@ export const DRAMA = {
   uEspPiso: { value: 0.3 },
   uLmPiso: { value: 0.3 },
   uBorde: { value: 1.0 },
+  /*
+    EL HUECO DE LOS PIES (doc 10, A1). Las dos "manchas claras y blandas abajo" de la
+    captura C1 eran dos repisas chicas mirando para arriba a la altura de las
+    rodillas: el borde de arriba del panel de la puerta (x -0,57) y el costado del
+    tunel debajo del tablero (x -0,20), las dos a 45 cm del ojo y fuera de foco.
+    Medido: la de la derecha es casi toda luz del entorno (75 -> 33 sin el), la de la
+    izquierda horneado mas entorno. El entorno es una sola foto sacada en el medio de
+    la cabina, asi que a todo lo que mira para arriba le da la luz del techo y del
+    parabrisas, aunque este metido debajo del tablero. Ahi abajo no llega: adentro de
+    esta caja el entorno se apaga y el horneado baja. La caja es simetrica respecto
+    del eje del tunel, que no es x 0 sino -0,045 (las repisas estan en -0,20 y en
+    +0,11): el hueco del acompañante tiene la misma repisa, y la consola y la palanca,
+    que si reciben luz, quedan afuera.
+  */
+  uPozoCentro: { value: -0.045 },
+  uPozoMin: { value: new THREE.Vector3(0.1, -0.1, 0.12) },
+  uPozoMax: { value: new THREE.Vector3(0.8, 0.52, 0.66) },
+  uPozo: { value: 1.0 },
 }
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   ;(window as unknown as Record<string, unknown>).__drama = DRAMA
@@ -411,9 +429,18 @@ uniform float uLmPivote;
 uniform float uEspPiso;
 uniform float uLmPiso;
 uniform float uBorde;
+uniform vec3 uPozoMin;
+uniform vec3 uPozoMax;
+uniform float uPozo;
+uniform float uPozoCentro;
 `
 
 const FRAG_LUCES = /* glsl */ `
+// el hueco de los pies, con cinco centimetros de transicion en cada borde
+vec3 pozoP = vec3( abs( vTriPos.x - uPozoCentro ), vTriPos.yz );
+vec3 pozoD = smoothstep( uPozoMin, uPozoMin + 0.05, pozoP )
+           * ( 1.0 - smoothstep( uPozoMax - 0.05, uPozoMax, pozoP ) );
+float pozo = pozoD.x * pozoD.y * pozoD.z * uPozo;
 float lmLum = 1.0;
 #ifdef USE_LIGHTMAP
   vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );
@@ -423,17 +450,17 @@ float lmLum = 1.0;
   #ifdef USE_LIGHTMAP
     vec3 lightMapIrradiance = lightMapTexel.rgb
       * clamp( pow( lmLum / uLmPivote, uLmCurva - 1.0 ), uLmPiso, 1.0 ) * lightMapIntensity;
-    irradiance += lightMapIrradiance;
+    irradiance += lightMapIrradiance * ( 1.0 - 0.75 * pozo );
   #endif
   #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
-    iblIrradiance += getIBLIrradiance( geometryNormal ) * uIblDifusa;
+    iblIrradiance += getIBLIrradiance( geometryNormal ) * uIblDifusa * ( 1.0 - pozo );
   #endif
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
   float rasante = pow( 1.0 - saturate( dot( normal, geometryViewDir ) ), 3.0 ) * uBorde;
   float luzLocal = smoothstep( 0.0, uLmPivote * 2.5, lmLum );
-  radiance += iblRadiance * mix( uEspPiso, 1.0, saturate( max( luzLocal, rasante ) ) );
+  radiance += iblRadiance * mix( uEspPiso, 1.0, saturate( max( luzLocal, rasante ) ) ) * ( 1.0 - 0.85 * pozo );
 #endif
 `
 
