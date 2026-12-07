@@ -614,6 +614,13 @@ const PARED_X = K.cx - 0.075 - 0.009
 const TECLA = { w: 0.019, h: 0.0105 }
 const BASCULA = 0.16
 
+/*
+  DOC 10, D2: con el apoyabrazos abierto y la luz apagada, el LED respira y el contorno
+  de la tecla late una vez, para que se encuentre a oscuras. La primera vez que se usa
+  la tecla, se acaba: ya sabe donde esta. De modulo, como `yaSeAbrio`.
+*/
+let luzUsada = false
+
 function Interruptor() {
   const encendida = useStore((s) => s.luzConsola)
   const toggle = useStore((s) => s.toggleLuzConsola)
@@ -629,6 +636,11 @@ function Interruptor() {
     desde la pose de cabina la tecla mide cuatro pixeles.
   */
   const activo = foco === 'console' && !discoEnMano
+  const grupo = useRef<THREE.Group>(null)
+  // el reloj de la respiracion, y cuanto lleva abierta la tapa en esta apertura
+  const resp = useRef(0)
+  const abiertaHace = useRef(0)
+  const latio = useRef(false)
 
   useFrame((_, dt) => {
     /*
@@ -645,16 +657,38 @@ function Interruptor() {
       resto -= h
     }
     if (tecla.current) tecla.current.rotation.y = ang.current
+    // D2: ¿hay que mostrar donde esta?
+    const s = useStore.getState()
+    const avisa = !luzUsada && !encendida && activo && s.consoleOpen && aperturaTapa > 0.9
+    if (avisa) {
+      resp.current += Math.min(dt, 0.1)
+      abiertaHace.current += Math.min(dt, 0.1)
+      // una vez por apertura, cuando la tapa ya se asento y la camara llego
+      if (!latio.current && abiertaHace.current > 0.8) {
+        latio.current = true
+        latir(grupo.current, 1.8, 0.7)
+      }
+    } else {
+      resp.current = 0
+      abiertaHace.current = 0
+      if (!s.consoleOpen) latio.current = false
+    }
     if (led.current) {
       // el LED llega en un instante pero no de golpe: es un LED detras de un difusor
       const k = 1 - Math.pow(0.0005, dt)
-      const o = encendida ? 1 : 0.1
+      // apagada y sin usar, respira: de rescoldo a medio brillo en 2,6 s
+      const o = encendida
+        ? 1
+        : avisa
+          ? 0.1 + 0.45 * (0.5 - 0.5 * Math.cos((2 * Math.PI * resp.current) / 2.6))
+          : 0.1
       led.current.opacity += (o - led.current.opacity) * k
     }
   })
 
   return (
     <group
+      ref={grupo}
       /*
         Sobre la cara exterior de la pared, 2,2 cm por debajo del borde y 4 cm antes
         de la bisagra. Girado para que su frente (+Z local) mire al conductor (-X).
@@ -667,6 +701,7 @@ function Interruptor() {
           ? (e) => {
               e.stopPropagation()
               audio.clickPlastic(0.8)
+              luzUsada = true
               toggle()
               setHover(useStore.getState().luzConsola ? 'Turn the light off' : 'Turn the light on')
             }
