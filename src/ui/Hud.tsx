@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
 import { ALBUMS, HAY_DISCOS_REALES } from '../data/albums'
 import { audio } from '../audio/AudioEngine'
@@ -21,7 +21,6 @@ function fmt(s: number) {
 export function Hud() {
   const started = useStore((s) => s.started)
   const view = useStore((s) => s.view)
-  const foco = useStore((s) => s.foco)
   // deja bajado el script del reproductor antes de que haga falta
   usePrecargaYouTube()
 
@@ -173,12 +172,17 @@ export function Hud() {
         del equipo, que es donde se miran en un auto de verdad; aca solo queda lo que
         el display no puede decir, que es el nombre del disco.
       */}
+      {/*
+        Doc 10, E3: un bloque del mismo sistema que la barra de abajo. Etiqueta en el
+        tono medio, valor en el color pleno, fondo del mismo color oscurecido. Verde
+        porque es el verde del display del equipo: el disco es lo que dice la radio.
+      */}
       {loadedAlbum && (
-        <div className="now">
-          <span className="now-dot" data-on={playing} />
-          <div className="now-meta">
+        <div className="now" data-on={playing}>
+          <span className="ui-et">{playing ? 'Playing' : 'Paused'}</span>
+          <span className="ui-val now-meta">
             {loadedAlbum.artist} — {loadedAlbum.title}
-          </div>
+          </span>
         </div>
       )}
 
@@ -215,32 +219,22 @@ export function Hud() {
       )}
 
       <Mudo />
-      <BarraDeAmbiente />
 
       {/*
-        La pista de abajo cambia cuando estas mirando algo de cerca.
-
-        Hace falta: el foco es un estado del que hay que poder salir, y si la unica
-        salida es una tecla, la tecla tiene que estar escrita en algun lado. El resto
-        de los atajos se pueden descubrir solos (todo se puede hacer con el mouse);
-        salir del foco con el mouse se puede —haciendo clic en otra cosa— pero no es
-        obvio, asi que Escape se nombra.
+        Doc 10, E1: los creditos y la lluvia en UNA barra, abajo a la izquierda. Antes
+        eran dos cosas sueltas en dos esquinas, cada una con su estilo.
       */}
-      {view === 'cabin' && (
-        <div className="tip">
-          {foco ? (
-            <>
-              <b>esc</b> or scroll down to step back · <b>space</b> play
-            </>
-          ) : (
-            <>
-              move the mouse to look around · <b>C</b> discs · <b>space</b> play
-            </>
-          )}
-        </div>
-      )}
+      <div className="barra">
+        <Creditos />
+        <BarraDeAmbiente />
+      </div>
 
-      <Creditos />
+      {/*
+        Doc 10, E2: la leyenda de controles reemplaza al renglon de atajos de teclado.
+        Con iconos de mouse y de panel tactil, porque asi se usa la escena: todo se
+        puede hacer con el puntero, y el teclado era una pista para el que ya sabia.
+      */}
+      <Leyenda />
     </div>
   )
 }
@@ -267,9 +261,10 @@ export function Hud() {
  * por segundo para mover un div es pagar carísimo por nada.
  */
 /**
- * La barra de sonido ambiente. Punto G2.
+ * La barra de sonido ambiente. Punto G2 (y doc 10, E1: ahora comparte la barra de
+ * abajo con los creditos, que no son un control de la escena sino su firma).
  *
- * Abajo del todo, centrada, y SOLO esto. Es la tentación obvia de una barra de abajo:
+ * Abajo del todo, y SOLO esto. Es la tentación obvia de una barra de abajo:
  * una vez que existe, le caben el volumen de la música, el play, el disco que suena,
  * la hora. Y cada cosa que se le agrega la convierte un poco más en un reproductor con
  * una escena de fondo, que es justo lo contrario de lo que esto es. La música se maneja
@@ -289,24 +284,167 @@ function BarraDeAmbiente() {
   const rainVolume = useStore((s) => s.rainVolume)
   const setRainVolume = useStore((s) => s.setRainVolume)
   const mute = useStore((s) => s.mute)
+  const pct = Math.round(rainVolume * 100)
 
+  /*
+    DOC 10, E1: EL SLIDER PARTIDO (ver docs/capturas/04-referencia-ui.png).
+
+    Dos tramos y un tirador fino blanco entre los dos: a la izquierda la lluvia, en
+    ambar de sodio, y a la derecha lo que queda, en gris. Cada tramo lleva su etiqueta
+    y su porcentaje adentro, y los dos suman cien: no es un volumen abstracto, es
+    cuanto de lo que se oye es lluvia.
+
+    Abajo sigue habiendo un `input type="range"` de verdad, invisible y del tamaño de
+    la barra entera: el teclado, el lector de pantalla y el arrastre los resuelve el
+    navegador. Su pulgar mide lo mismo que el hueco del tirador (12 px), asi que el
+    valor que da el navegador y el lugar donde se dibuja el tirador coinciden.
+  */
   return (
-    <div className="ambiente" data-mudo={mute}>
-      <span className="ambiente-nombre">rain</span>
+    <div className="lluvia" data-mudo={mute} style={{ ['--v' as string]: rainVolume }}>
+      <div className="lluvia-tramo lluvia-si">
+        <span>
+          <span className="ui-et">Rain</span> <span className="ui-val">{pct}%</span>
+        </span>
+      </div>
+      <div className="lluvia-tirador" />
+      <div className="lluvia-tramo lluvia-no">
+        <span>
+          <span className="ui-val">{100 - pct}%</span> <span className="ui-et">Quiet</span>
+        </span>
+      </div>
       <input
-        className="ambiente-slider"
+        className="lluvia-input"
         type="range"
         min={0}
         max={1}
         step={0.01}
         value={rainVolume}
         aria-label="Rain volume"
+        aria-valuetext={`${pct}%`}
         onChange={(e) => setRainVolume(parseFloat(e.target.value))}
       />
-      {/*
-        El número no está. Un porcentaje invita a buscar el valor correcto, y acá no
-        hay valor correcto: hay el que te deja quedarte. La barra ya dice cuánto.
-      */}
+    </div>
+  )
+}
+
+/*
+  DOC 10, E2: LA LEYENDA DE CONTROLES.
+
+  Fija al costado derecho, discreta, y se puede ocultar (y queda oculta en la proxima
+  visita). Cada gesto con dos iconos, el del mouse y el del panel tactil, dibujados
+  aca en SVG de linea: un icono de fuente traeria una familia entera por ocho glifos.
+*/
+const LEYENDA_KEY = 'noche-leyenda-oculta'
+
+const raton = (extra: ReactNode) => (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <rect x="4.5" y="1.5" width="7" height="11.5" rx="3.5" />
+    <path d="M8 1.5V6" />
+    {extra}
+  </svg>
+)
+const panel = (extra: ReactNode) => (
+  <svg viewBox="0 0 18 16" width="18" height="16" aria-hidden="true">
+    <rect x="1.5" y="2.5" width="15" height="11" rx="1.5" />
+    {extra}
+  </svg>
+)
+const botonIzq = <path d="M8 1.6A3.4 3.4 0 0 0 4.6 5V6H8Z" className="lleno" />
+
+const GESTOS: { mouse: ReactNode; tactil: ReactNode; gesto: string; hace: string }[] = [
+  {
+    mouse: raton(
+      <>
+        {botonIzq}
+        <path d="M2.6 6.2 1.2 7.6l1.4 1.4M13.4 6.2l1.4 1.4-1.4 1.4" />
+      </>,
+    ),
+    tactil: panel(
+      <>
+        <circle cx="6.5" cy="8" r="1.3" className="lleno" />
+        <path d="M8.8 8h4.4m-1.4-1.4L13.2 8l-1.4 1.4" />
+      </>,
+    ),
+    gesto: 'Drag',
+    hace: 'to rotate',
+  },
+  {
+    mouse: raton(
+      <>
+        {botonIzq}
+        <path d="M1.5 2.2l1.4 1.1M1 5h1.7" />
+      </>,
+    ),
+    tactil: panel(
+      <>
+        <circle cx="9" cy="8" r="1.3" className="lleno" />
+        <circle cx="9" cy="8" r="3.2" />
+      </>,
+    ),
+    gesto: 'Double click',
+    hace: 'to open',
+  },
+  {
+    mouse: raton(botonIzq),
+    tactil: panel(<circle cx="9" cy="8" r="1.3" className="lleno" />),
+    gesto: 'Click',
+    hace: 'to take',
+  },
+  {
+    mouse: raton(
+      <>
+        <rect x="7.35" y="3" width="1.3" height="2.6" rx="0.65" className="lleno" />
+        <path d="M6.4 8.6 8 10.2l1.6-1.6" />
+      </>,
+    ),
+    tactil: panel(
+      <>
+        <circle cx="7" cy="5.6" r="1.1" className="lleno" />
+        <circle cx="11" cy="5.6" r="1.1" className="lleno" />
+        <path d="M7 7.6v3.4m-1.1-1.1L7 11l1.1-1.1M11 7.6v3.4m-1.1-1.1L11 11l1.1-1.1" />
+      </>,
+    ),
+    gesto: 'Scroll down',
+    hace: 'to go back',
+  },
+]
+
+function Leyenda() {
+  const [oculta, setOculta] = useState(() => {
+    try {
+      return localStorage.getItem(LEYENDA_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const cambiar = () => {
+    setOculta((v) => {
+      try {
+        localStorage.setItem(LEYENDA_KEY, v ? '0' : '1')
+      } catch {
+        /* sin almacenamiento: se oculta igual, solo que no se recuerda */
+      }
+      return !v
+    })
+  }
+  return (
+    <div className="leyenda" data-oculta={oculta}>
+      {!oculta && (
+        <ul className="leyenda-lista" aria-label="Controls">
+          {GESTOS.map((g) => (
+            <li key={g.gesto}>
+              <span className="leyenda-iconos">
+                {g.mouse}
+                {g.tactil}
+              </span>
+              <span className="ui-val">{g.gesto}</span> <span className="ui-et">{g.hace}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button className="ui-bloque leyenda-btn" onClick={cambiar} aria-expanded={!oculta}>
+        <span className="ui-et">Controls</span> <span className="ui-val">{oculta ? 'Show' : 'Hide'}</span>
+      </button>
     </div>
   )
 }
@@ -342,7 +480,7 @@ function CartelDelCursor() {
   const lineas = (hover ?? '').split('\n')
   return (
     <div ref={ref} className="cursor-label" data-show={!!hover}>
-      <span className="cursor-label-act">[{lineas[0]}]</span>
+      <span className="cursor-label-act">{lineas[0]}</span>
       {lineas[1] && <span className="cursor-label-sub">{lineas[1]}</span>}
     </div>
   )
@@ -364,8 +502,8 @@ function CartelDePista() {
         // centrado sobre el punto y por encima: la tapa asoma abajo, el cartel le apunta
         d.style.transform = `translate3d(${pista.x}px, ${Math.min(pista.y, innerHeight - 6)}px, 0) translate(-50%, calc(-100% - 12px))`
         d.style.opacity = String(pista.alfa)
-        if (texto.current && texto.current.textContent !== `[${pista.texto}]`) {
-          texto.current.textContent = `[${pista.texto}]`
+        if (texto.current && texto.current.textContent !== pista.texto) {
+          texto.current.textContent = pista.texto
         }
       }
       raf = requestAnimationFrame(paso)
@@ -426,8 +564,13 @@ function Creditos() {
   const [abierto, setAbierto] = useState(false)
   return (
     <div className="creditos">
-      <button className="creditos-link" onClick={() => setAbierto((v) => !v)}>
-        credits
+      <button
+        className="ui-bloque creditos-link"
+        data-abierto={abierto}
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+      >
+        Credits
       </button>
       {abierto && (
         <div className="creditos-panel">

@@ -4,6 +4,22 @@
   --sodio: #ff9a45;
   --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "SF Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+  /*
+    Doc 10, E: el sistema de la interfaz (docs/capturas/04-referencia-ui.png). Cada
+    color tiene tres tonos: el FONDO es el color oscurecido, la ETIQUETA el tono medio
+    y el VALOR el color pleno. Nada mas: sin sombras, sin degradados, sin bordes.
+  */
+  --ui-gris-fondo: #232325;
+  --ui-gris-et: #85837f;
+  --ui-gris-val: #ecebe7;
+  --ui-ambar-fondo: #3a1d0b;
+  --ui-ambar-et: #b8622a;
+  --ui-ambar-val: #ff9a45;
+  --ui-verde-fondo: #0d241a;
+  --ui-verde-et: #3f9a6c;
+  --ui-verde-val: #6effb0;
+  --ui-alto: 26px;
+  --ui-radio: 3px;
 }
 
 * {
@@ -127,38 +143,82 @@ canvas {
   pointer-events: auto;
 }
 
+/*
+  Lo comun a todos los bloques (doc 10, E): mono en mayusculas, rectangulo con las
+  esquinas apenas redondeadas, fondo plano. La etiqueta en el tono medio y el valor
+  en el pleno; cada bloque elige su color con las variables de :root.
+*/
+.ui-bloque,
+.now,
+.lluvia,
+.leyenda-lista,
+.cursor-label,
+button.mudo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 0;
+  border-radius: var(--ui-radio);
+}
+
+.ui-bloque {
+  height: var(--ui-alto);
+  padding: 0 10px;
+  background: var(--ui-gris-fondo);
+  color: var(--ui-gris-et);
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.ui-bloque:hover,
+.ui-bloque:focus-visible,
+.ui-bloque[data-abierto="true"] {
+  color: var(--ui-gris-val);
+}
+
+.ui-bloque:focus-visible {
+  outline: 1px solid var(--ui-gris-et);
+  outline-offset: 2px;
+}
+
+.ui-et {
+  color: var(--ui-gris-et);
+}
+
+.ui-val {
+  color: var(--ui-gris-val);
+}
+
+/* el disco puesto: arriba a la izquierda, en el verde del display */
 .now {
   position: absolute;
-  top: 1.4rem;
-  left: 1.6rem;
+  top: 1.1rem;
+  left: 1.2rem;
+  height: var(--ui-alto);
   display: flex;
-  gap: 0.5rem;
+  gap: 0.7em;
   align-items: center;
+  padding: 0 10px;
+  background: var(--ui-verde-fondo);
+  max-width: min(46vw, 560px);
 }
 
-.now-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(110, 255, 176, 0.25);
-  transition: background 0.4s, box-shadow 0.4s;
+.now .ui-et {
+  color: var(--ui-verde-et);
+  flex: none;
 }
 
-.now-dot[data-on="true"] {
-  background: #6effb0;
-  box-shadow: 0 0 10px rgba(110, 255, 176, 0.75);
+.now .ui-val {
+  color: var(--ui-verde-val);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.now-track {
-  font-size: 0.82rem;
-  letter-spacing: 0.02em;
-}
-
-.now-meta {
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.05em;
-  color: rgba(232, 228, 220, 0.38);
+/* en pausa el valor baja al tono medio: sigue puesto, pero no suena */
+.now[data-on="false"] .ui-val {
+  color: var(--ui-verde-et);
 }
 
 /* La ficha del disco vive en 2.2rem, asi que la pista sube: sin esto las dos se
@@ -183,12 +243,11 @@ canvas {
   margin: 14px 0 0 18px;
   display: flex;
   flex-direction: column;
-  gap: 0.18rem;
-  padding: 0.32rem 0.46rem;
-  background: rgba(8, 8, 10, 0.74);
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  border-radius: 2px;
-  backdrop-filter: blur(3px);
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--ui-alto);
+  padding: 5px 9px;
+  background: var(--ui-gris-fondo);
   opacity: 0;
   transition: opacity 0.14s ease;
   white-space: nowrap;
@@ -198,39 +257,28 @@ canvas {
   opacity: 1;
 }
 
-/* la pista (doc 10, D1): la opacidad la pone el Hud cuadro a cuadro, sin transicion */
-.pista-label {
-  transition: none;
-  margin: 0;
-}
-
 .cursor-label-act {
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.07em;
-  color: rgba(238, 235, 229, 0.95);
+  color: var(--ui-gris-val);
 }
 
-/* que disco es, cuando el cartel lo dice: mas chico y mas apagado que la accion */
+/* que disco es, cuando el cartel lo dice: el tono medio, como una etiqueta */
 .cursor-label-sub {
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.04em;
-  color: rgba(238, 235, 229, 0.46);
+  font-size: 10px;
+  color: var(--ui-gris-et);
 }
 
 /*
-  El cartel de ayuda sube. El documento (G2) dice que abajo va la barra de ambiente y
-  SOLO eso; con los dos a la misma altura, en una ventana angosta se pisan.
+  La pista (doc 10, D1): el mismo bloque, en ambar, porque no responde a lo que
+  señalas sino que te señala algo. La opacidad la pone el Hud cuadro a cuadro.
 */
-.tip {
-  position: absolute;
-  bottom: 2.9rem;
-  right: 2rem;
-  font-family: var(--mono);
-  font-size: 0.63rem;
-  letter-spacing: 0.07em;
-  color: rgba(232, 228, 220, 0.22);
+.pista-label {
+  transition: none;
+  margin: 0;
+  background: var(--ui-ambar-fondo);
+}
+
+.pista-label .cursor-label-act {
+  color: var(--ui-ambar-val);
 }
 
 /* ------------------------------------------------------- disco en la mano */
@@ -263,58 +311,79 @@ canvas {
 }
 
 .tray-title strong {
-  font-size: 0.95rem;
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-gris-val);
 }
 
 .tray-title span {
   font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.05em;
-  color: rgba(232, 228, 220, 0.42);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-gris-et);
 }
 
 /* ------------------------------------------------------------------ créditos */
 /* El modelo del interior es CC BY 4.0: la atribución es condición de uso, no
    cortesía. Discreto para no competir con la escena, pero sin esconderlo. */
 .creditos {
-  position: fixed;
-  left: 18px;
-  bottom: 14px;
-  z-index: 20;
-}
-.creditos-link {
-  background: none;
-  border: none;
-  padding: 2px 0;
-  color: rgba(226, 216, 196, 0.3);
-  font: inherit;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: color 0.25s;
-}
-.creditos-link:hover {
-  color: rgba(226, 216, 196, 0.72);
+  position: relative;
+  display: flex;
 }
 .creditos-panel {
   position: absolute;
   left: 0;
-  bottom: 26px;
-  width: 310px;
+  bottom: calc(var(--ui-alto) + 6px);
+  width: 330px;
   padding: 14px 16px;
-  background: rgba(8, 9, 11, 0.9);
-  border: 1px solid rgba(226, 216, 196, 0.12);
-  color: rgba(226, 216, 196, 0.62);
-  font-size: 11px;
-  line-height: 1.55;
-  backdrop-filter: blur(6px);
+  background: var(--ui-gris-fondo);
+  border-radius: var(--ui-radio);
+  color: var(--ui-gris-et);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 .creditos-panel p { margin: 0 0 9px; }
 .creditos-panel p:last-child { margin-bottom: 0; }
-.creditos-panel a { color: rgba(226, 216, 196, 0.85); }
+.creditos-panel b { color: var(--ui-gris-val); font-weight: 500; }
+.creditos-panel a { color: var(--ui-gris-val); }
+
+/*
+  LA BARRA DE ABAJO (doc 10, E1): los creditos y la lluvia, juntos, abajo a la
+  izquierda. Se apaga a medias cuando no la usas y vuelve entera al pasarle el mouse.
+*/
+.barra {
+  position: fixed;
+  left: 18px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  gap: 6px;
+  /*
+    Vive adentro de .hud, que tiene pointer-events: none para que el mouse pase a la
+    escena, y eso se hereda: sin esta linea se veia pero el mouse la atravesaba.
+  */
+  pointer-events: auto;
+  opacity: 0.62;
+  transition: opacity 0.2s ease;
+}
+
+.barra:hover,
+.barra:focus-within,
+.barra:has([data-abierto="true"]) {
+  opacity: 1;
+}
+
+/* la lista de discos se desplaza: barra fina, en los mismos grises, sin la del sistema */
+.creditos-panel,
+.creditos-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-gris-et) transparent;
+}
 
 /*
   La carga. Ver src/ui/Cargando.tsx: el logo se LLENA, no gira.
@@ -447,132 +516,170 @@ canvas {
   position: absolute;
   top: 1.1rem;
   right: 1.2rem;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: var(--ui-alto);
+  height: var(--ui-alto);
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  background: rgba(8, 8, 10, 0.5);
-  color: rgba(232, 228, 220, 0.55);
+  background: var(--ui-gris-fondo);
+  color: var(--ui-gris-et);
   cursor: pointer;
   pointer-events: all;
-  transition: color 0.18s, border-color 0.18s, background 0.18s;
+  transition: color 0.18s;
 }
 
-.mudo:hover {
-  color: rgba(242, 238, 230, 0.95);
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(8, 8, 10, 0.72);
+.mudo:hover,
+.mudo:focus-visible {
+  color: var(--ui-gris-val);
 }
 
 /*
-  La barra de sonido ambiente. Ver `BarraDeAmbiente` en src/ui/Hud.tsx.
+  EL SLIDER PARTIDO (ver BarraDeAmbiente en ui/Hud.tsx).
 
-  Mismo lenguaje que el cartel del cursor: mono chiquito, fondo oscuro translucido con
-  desenfoque y un borde de un pixel. Son las dos unicas cosas de la pantalla que no son
-  el auto, asi que tienen que sonar a la misma voz.
-
-  Abajo, centrada y chica. Centrada y no en una esquina porque no es un control
-  escondido: es lo unico que la interfaz ofrece, y esconderlo seria pedirle al que entra
-  que lo busque justo en el momento en que le molesta el ruido. Chica porque tampoco es
-  el tema.
+  El tramo de la lluvia mide `--v` del ancho util y el otro se queda con el resto. El
+  texto va adentro de un span y el tramo recorta: con la lluvia en cero el tramo mide
+  cero de verdad, sin un relleno que lo deje en 18 px.
 */
-.ambiente {
-  position: fixed;
-  left: 50%;
-  bottom: 1.05rem;
-  transform: translateX(-50%);
-  z-index: 40;
+.lluvia {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.3rem 0.6rem;
-  background: rgba(8, 8, 10, 0.74);
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  border-radius: 2px;
-  backdrop-filter: blur(3px);
-  /*
-    Vive adentro de .hud, que tiene pointer-events: none para que el mouse pase a la
-    escena, y eso se hereda: sin esta linea la barra se veia pero el mouse la
-    atravesaba y no se podia arrastrar. Solo los botones lo recuperaban.
-  */
+  width: 250px;
+  height: var(--ui-alto);
+}
+
+.lluvia-tramo {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: var(--ui-radio);
+}
+
+.lluvia-tramo > span {
+  padding: 0 9px;
+}
+
+.lluvia-si {
+  width: calc((100% - 12px) * var(--v));
+  background: var(--ui-ambar-fondo);
+}
+
+.lluvia-si .ui-et { color: var(--ui-ambar-et); }
+.lluvia-si .ui-val { color: var(--ui-ambar-val); }
+
+.lluvia-no {
+  flex: 1;
+  justify-content: flex-end;
+  background: var(--ui-gris-fondo);
+}
+
+.lluvia-tirador {
+  flex: none;
+  width: 2px;
+  height: 80%;
+  margin: 0 5px;
+  border-radius: 1px;
+  background: #fff;
+}
+
+/* con el sonido cortado la lluvia se queda en gris: el valor esta, pero no suena */
+.lluvia[data-mudo="true"] .lluvia-si { background: var(--ui-gris-fondo); }
+.lluvia[data-mudo="true"] .lluvia-si .ui-et,
+.lluvia[data-mudo="true"] .lluvia-si .ui-val { color: var(--ui-gris-et); }
+
+.lluvia-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+
+/* el pulgar mide lo mismo que el hueco del tirador: el valor cae donde se dibuja */
+.lluvia-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: var(--ui-alto);
+}
+
+.lluvia-input::-moz-range-thumb {
+  width: 12px;
+  height: var(--ui-alto);
+  border: 0;
+}
+
+.lluvia:focus-within {
+  outline: 1px solid var(--ui-gris-et);
+  outline-offset: 2px;
+  border-radius: var(--ui-radio);
+}
+
+/*
+  LA LEYENDA DE CONTROLES (doc 10, E2): al costado derecho, a media altura, lejos de
+  la barra de abajo y del apoyabrazos, que es donde aparece la pista. Discreta hasta
+  que le pasas el mouse.
+*/
+.leyenda {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
   pointer-events: auto;
-  /* se apaga sola cuando no la usas, como todo lo demas de la interfaz */
-  opacity: 0.34;
+  opacity: 0.62;
   transition: opacity 0.2s ease;
 }
 
-.ambiente:hover,
-.ambiente:focus-within {
+.leyenda:hover,
+.leyenda:focus-within {
   opacity: 1;
 }
 
-/* con el sonido cortado, el control dice que no hace nada */
-.ambiente[data-mudo="true"] {
-  opacity: 0.18;
+.leyenda-lista {
+  list-style: none;
+  margin: 0;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--ui-gris-fondo);
 }
 
-.ambiente-nombre {
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.13em;
-  text-transform: lowercase;
-  color: rgba(238, 235, 229, 0.62);
+.leyenda-lista li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  white-space: nowrap;
 }
 
-/*
-  El control.
-
-  `appearance: none` y se dibuja a mano, porque el control del sistema trae su propio
-  color de marca —azul en Windows, azul en Chrome— y un acento azul brillante en una
-  cabina a oscuras es lo mas parecido a una notificacion de otro programa.
-
-  La via es una LINEA de un pixel y no una barra: el resto de esta interfaz esta hecho
-  de lineas de un pixel y de texto mono, y una barra gruesa con relleno la delata como
-  pegada de otro lado. El pulgar es un rectangulo de 2 x 10, que es el cursor de texto
-  de la misma familia.
-*/
-.ambiente-slider {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 92px;
-  height: 12px;
-  background: transparent;
-  cursor: pointer;
+.leyenda-iconos {
+  display: flex;
+  gap: 4px;
+  margin-right: 0.2em;
+  color: var(--ui-gris-val);
 }
 
-.ambiente-slider::-webkit-slider-runnable-track {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.22);
+.leyenda-iconos svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.ambiente-slider::-moz-range-track {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.ambiente-slider::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 2px;
-  height: 10px;
-  margin-top: -4.5px;
-  border: 0;
-  border-radius: 0;
-  background: rgba(240, 237, 230, 0.92);
-}
-
-.ambiente-slider::-moz-range-thumb {
-  width: 2px;
-  height: 10px;
-  border: 0;
-  border-radius: 0;
-  background: rgba(240, 237, 230, 0.92);
-}
-
-.ambiente-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 2px rgba(240, 237, 230, 0.35);
+.leyenda-iconos svg .lleno {
+  fill: currentColor;
+  stroke: none;
 }
 
 /* --------------------------------------------------- el reproductor de YouTube */
@@ -723,9 +830,9 @@ canvas {
   margin: 0 0 0.9rem;
   padding: 0;
   list-style: none;
-  font-size: 0.68rem;
+  font-size: 10.5px;
   line-height: 1.5;
-  color: rgba(232, 228, 220, 0.6);
+  color: var(--ui-gris-et);
   max-height: 12rem;
   overflow-y: auto;
 }
