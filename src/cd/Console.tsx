@@ -1,11 +1,12 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { audio } from '../audio/AudioEngine'
 import { albumsIn, type Album } from '../data/albums'
 import { useConsoleParts } from '../scene/Interior'
 import { useStore } from '../state/store'
-import { marcarSenalado } from '../scene/HoverMask'
+import { latir, marcarSenalado } from '../scene/HoverMask'
+import { pista, segundosQuieto } from '../ui/pistas'
 import { JewelCase } from './JewelCase'
 import { gestoUsado, sentidoZoom, usarGesto } from '../ui/rueda'
 
@@ -364,6 +365,7 @@ export function Console() {
 
       <ConsoleLight on={open} />
       <Interruptor />
+      <PistaDelApoyabrazos />
     </group>
   )
 }
@@ -511,6 +513,79 @@ ${album.artist} — ${album.title}`)
       <JewelCase album={album} quality="low" showDisc={album.id !== enRanura && !vacia} />
     </group>
   )
+}
+
+/*
+  ===========================================================================
+  DOC 10, D1: LA PISTA DEL APOYABRAZOS
+  ===========================================================================
+
+  Los discos estan adentro del apoyabrazos y nada lo dice. Si pasan unos segundos sin
+  que la persona haga nada (un clic, la rueda, una tecla: mover el mouse no cuenta),
+  el contorno rayado de la tapa late UNA vez, suave, y al lado aparece el mismo cartel
+  del cursor diciendo "Open the armrest". Se repite cada tanto hasta la primera vez
+  que se abre, y desde ahi nunca mas: ya lo sabe.
+
+  `yaSeAbrio` es de modulo y no se guarda: en una visita nueva la pista vuelve, que
+  es lo que corresponde para alguien que entra por primera vez.
+*/
+let yaSeAbrio = false
+const PRIMERA = 6 // s quieto antes de la primera pista
+const CADA = 16 // s entre una pista y la siguiente
+const DURA = 3.2 // s que se ve el cartel
+/*
+  El borde delantero de la tapa, no su centro: desde la pose de cabina el apoyabrazos
+  queda abajo a la derecha y solo asoma ese borde; el centro cae fuera del cuadro. El
+  cartel va ARRIBA de este punto (ver .pista-label), apuntandole.
+*/
+const centroTapa = new THREE.Vector3(K.cx + 0.02, K.top + 0.018, K.z0)
+const proy = new THREE.Vector3()
+
+function PistaDelApoyabrazos() {
+  const camera = useThree((s) => s.camera)
+  const gl = useThree((s) => s.gl)
+  // cuando arranco la pista en curso (s de reloj propio), o -1 si no hay
+  const t = useRef(0)
+  const inicio = useRef(-1)
+  const ultima = useRef(-Infinity)
+
+  useFrame((_, dt) => {
+    t.current += Math.min(dt, 0.1)
+    const s = useStore.getState()
+    if (s.consoleOpen) yaSeAbrio = true
+    const puede =
+      !yaSeAbrio && s.started && s.view === 'cabin' && !s.discoEnMano && s.foco !== 'console' && !s.hover
+
+    // la pista en curso: se apaga sola, o de golpe si deja de corresponder
+    if (inicio.current >= 0) {
+      const x = t.current - inicio.current
+      if (!puede || x > DURA) {
+        inicio.current = -1
+        pista.alfa = 0
+        return
+      }
+      // la tapa en pantalla, en pixeles CSS de la ventana
+      proy.copy(centroTapa).project(camera)
+      const r = gl.domElement.getBoundingClientRect()
+      pista.x = r.left + (proy.x * 0.5 + 0.5) * r.width
+      pista.y = r.top + (-proy.y * 0.5 + 0.5) * r.height
+      pista.alfa = Math.min(1, x / 0.3) * (1 - THREE.MathUtils.smoothstep(x, DURA - 0.6, DURA))
+      return
+    }
+
+    if (!puede) return
+    const quieto = segundosQuieto()
+    if (quieto < PRIMERA || t.current - ultima.current < CADA) return
+    // solo si la tapa cae dentro del cuadro: senalar algo que no se ve no ayuda
+    proy.copy(centroTapa).project(camera)
+    if (proy.z > 1 || Math.abs(proy.x) > 0.9 || proy.y < -0.97 || proy.y > 0.9) return
+    inicio.current = t.current
+    ultima.current = t.current
+    pista.texto = 'Open the armrest'
+    latir(tapaMesh, 1.8, 0.75)
+  })
+
+  return null
 }
 
 function baseY() {

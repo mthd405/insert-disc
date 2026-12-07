@@ -198,6 +198,12 @@ canvas {
   opacity: 1;
 }
 
+/* la pista (doc 10, D1): la opacidad la pone el Hud cuadro a cuadro, sin transicion */
+.pista-label {
+  transition: none;
+  margin: 0;
+}
+
 .cursor-label-act {
   font-family: var(--mono);
   font-size: 0.66rem;

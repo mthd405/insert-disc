@@ -60,6 +60,27 @@ export function marcarSenalado(obj: THREE.Object3D | null) {
   if (obj && !luces.some((l) => l.obj === obj)) luces.push({ obj, fuerza: 0, objetivo: 1 })
 }
 
+/*
+  LATIDOS (doc 10, D1 y D2): el contorno de un objeto que nadie esta señalando sube y
+  baja UNA vez, suave, para decir "esto se toca". Van aparte de `luces` porque no son
+  hover: marcarSenalado apaga todo lo que no es el objeto señalado, y un latido no
+  tiene que cortarse porque el puntero pase por otra cosa. En la mascara se combinan
+  con MAX, igual que las luces: si el objeto ademas esta señalado, gana el mas fuerte.
+*/
+interface Latido {
+  obj: THREE.Object3D
+  t: number
+  dur: number
+  pico: number
+}
+const latidos: Latido[] = []
+
+/** El contorno de `obj` late una vez: sube hasta `pico` y vuelve a cero en `dur` s. */
+export function latir(obj: THREE.Object3D | null, dur = 1.8, pico = 0.75) {
+  if (!obj || latidos.some((l) => l.obj === obj)) return
+  latidos.push({ obj, t: 0, dur, pico })
+}
+
 /** ¿hay algo señalado (o apagándose)? */
 export function haySenalado() {
   return luces.some((l) => l.objetivo > 0)
@@ -72,7 +93,7 @@ export function lucesPrendidas() {
 
 /** lo que se ve: algo prendido o algo que todavia no termino de apagarse */
 export function hayContorno() {
-  return luces.length > 0
+  return luces.length > 0 || latidos.length > 0
 }
 
 /*
@@ -135,6 +156,11 @@ export function dibujarMascara(
       // apagado del todo, o desmontado de la escena: se va de la lista
       if ((l.objetivo === 0 && l.fuerza < 0.004) || !l.obj.parent) luces.splice(i, 1)
     }
+    for (let i = latidos.length - 1; i >= 0; i--) {
+      const l = latidos[i]
+      l.t += Math.min(dt, 0.1)
+      if (l.t >= l.dur || !l.obj.parent) latidos.splice(i, 1)
+    }
   }
 
   const prevRT = gl.getRenderTarget()
@@ -148,9 +174,15 @@ export function dibujarMascara(
   gl.clear(true, true, true)
   gl.autoClear = false
 
-  if (luces.length) {
+  // los latidos se dibujan como luces mas: una campana de seno, sube y baja
+  const dibujar: { obj: THREE.Object3D; fuerza: number }[] = luces.slice()
+  for (const l of latidos) {
+    const x = Math.min(1, l.t / l.dur)
+    dibujar.push({ obj: l.obj, fuerza: l.pico * Math.pow(Math.sin(Math.PI * x), 2) })
+  }
+  if (dibujar.length) {
     camera.updateMatrixWorld()
-    for (const l of luces) {
+    for (const l of dibujar) {
       if (l.fuerza < 0.004 || !seVe(l.obj)) continue
       /*
         Se dibuja EL OBJETO, no la escena con una capa: renderer.render acepta

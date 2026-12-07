@@ -3,6 +3,7 @@ import { useInspectAlbum, useLoadedAlbum, useStore } from '../state/store'
 import { ALBUMS, HAY_DISCOS_REALES } from '../data/albums'
 import { audio } from '../audio/AudioEngine'
 import { NowPlaying, usePrecargaYouTube } from './NowPlaying'
+import { pista } from './pistas'
 import { gestoUsado, sentidoZoom, usarGesto } from './rueda'
 
 /**
@@ -185,6 +186,7 @@ export function Hud() {
       <NowPlaying />
 
       <CartelDelCursor />
+      <CartelDePista />
 
       {/*
         El disco en la mano no tiene botones.
@@ -342,6 +344,38 @@ function CartelDelCursor() {
     <div ref={ref} className="cursor-label" data-show={!!hover}>
       <span className="cursor-label-act">[{lineas[0]}]</span>
       {lineas[1] && <span className="cursor-label-sub">{lineas[1]}</span>}
+    </div>
+  )
+}
+
+/**
+ * El cartel de la pista (doc 10, D1). Mismo dibujo que el del cursor, pero anclado a
+ * donde la escena dice que esta el objeto (ver ui/pistas.ts). Se lee y se mueve a mano
+ * en cada cuadro, sin estado de React.
+ */
+function CartelDePista() {
+  const ref = useRef<HTMLDivElement>(null)
+  const texto = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let raf = 0
+    const paso = () => {
+      const d = ref.current
+      if (d) {
+        // centrado sobre el punto y por encima: la tapa asoma abajo, el cartel le apunta
+        d.style.transform = `translate3d(${pista.x}px, ${Math.min(pista.y, innerHeight - 6)}px, 0) translate(-50%, calc(-100% - 12px))`
+        d.style.opacity = String(pista.alfa)
+        if (texto.current && texto.current.textContent !== `[${pista.texto}]`) {
+          texto.current.textContent = `[${pista.texto}]`
+        }
+      }
+      raf = requestAnimationFrame(paso)
+    }
+    raf = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return (
+    <div ref={ref} className="cursor-label pista-label" aria-hidden="true">
+      <span ref={texto} className="cursor-label-act" />
     </div>
   )
 }
