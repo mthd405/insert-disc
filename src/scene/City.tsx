@@ -1,10 +1,10 @@
 import { MeshReflectorMaterial } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { buildingFacade, neonSign } from '../shaders/textures'
 import { luzDe, type Luz } from './semaforo'
-import { FILA, FILA_ALTO, FILA_BRAZO, FILA_POSTE_X, NIEBLA, PARED, type FarolDePared as FarolDeParedT } from './faroles'
+import { FAROLES, FILA, FILA_ALTO, FILA_BRAZO, FILA_POSTE_X, NIEBLA, PARED, type FarolDePared as FarolDeParedT } from './faroles'
 
 /**
  * La ciudad del otro lado del vidrio.
@@ -113,7 +113,210 @@ function NightSky() {
   )
 }
 
+/*
+  ===========================================================================
+  DOC 11, PUNTO 2: EL PISO MOJADO
+  ===========================================================================
+
+  Lo que mas vende la lluvia en la referencia es que cada luz deja en el agua una
+  estela larga y temblorosa. El reflejo ya estaba (MeshReflectorMaterial renderiza la
+  escena espejada); lo que no tenia era forma: una mancha redonda y quieta. Se le
+  cambian tres cosas adentro del shader del material, sin tocar su render:
+
+    - la ESTELA: el reflejo borroso se lee con ocho muestras en vertical de pantalla
+      en lugar de una, asi que cada farol se estira en una raya hacia el auto. Es lo
+      que hace el asfalto real: la rugosidad estira el brillo en la direccion de la
+      mirada, no hacia los costados;
+    - el TEMBLOR: la lectura se corre de costado con una onda que depende de la
+      distancia y del tiempo, y encima las gotas que caen dejan anillos chicos. La
+      estela nunca esta quieta;
+    - los CHARCOS, que eran discos de metal oscuro TAPANDO el reflejo, pasan a ser
+      parte del mismo piso: adentro de cada charco el reflejo es nitido (casi
+      espejo) y lleva los anillos de las gotas mas marcados.
+
+  Costo: ocho lecturas de una textura de 256 en los pixeles de asfalto, que son
+  pocos (es una franja del parabrisas).
+*/
+const CHARCOS: [number, number, number, number][] = [
+  // x, z, semieje x, semieje z (en metros)
+  [-2.0, -4.5, 2.6, 1.3],
+  [-4.6, -13.0, 3.4, 1.6],
+  [-1.4, -21.0, 2.2, 1.1],
+  [0.2, -8.0, 1.6, 0.9],
+  [-5.8, -30.0, 3.0, 1.4],
+  // pasando la avenida, debajo de la fila
+  [-4.4, -47.0, 2.4, 3.6],
+  [-3.6, -62.0, 2.0, 4.2],
+]
+
+const asfaltoUniformes = /* glsl */ `
+uniform float uTiempo;
+uniform vec4 uCharcos[${CHARCOS.length}];
+uniform vec3 uLamparas[${FAROLES.length}];
+uniform vec3 uSodioAgua;
+varying vec2 vMundo;
+
+/*
+  LA ESTELA DE CADA FAROL, CALCULADA.
+
+  El reflejo de verdad (la textura del MeshReflectorMaterial) no alcanza para los
+  faroles lejanos: a 256 de alto una lampara a 140 m mide medio pixel y no se dibuja.
+  Y son justo esos, los de mas de cien metros, los unicos cuyo reflejo cae en la
+  franja de calle que se ve. Asi que la estela de cada farol se calcula aca como lo
+  que es: el brillo especular de una luz puntual sobre un piso rugoso, con la
+  rugosidad estirada en la direccion de la mirada (finita de costado, larga hacia el
+  auto). Usa la misma normal que tiembla con las gotas, asi que se quiebra con ellas.
+*/
+vec3 estelas(vec3 P, vec3 N) {
+  vec3 V = normalize(cameraPosition - P);
+  vec3 B = normalize(vec3(V.x, 0.0, V.z));
+  vec3 T = vec3(-B.z, 0.0, B.x);
+  float suma = 0.0;
+  for (int i = 0; i < ${FAROLES.length}; i++) {
+    vec3 Ld = uLamparas[i] - P;
+    float dL = length(Ld);
+    vec3 H = normalize(Ld / dL + V);
+    float hn = max(dot(H, N), 1e-3);
+    float ht = dot(H, T) / hn;
+    float hb = dot(H, B) / hn;
+    // de costado angosta, a lo largo larga
+    suma += exp(-(ht * ht / 0.00006 + hb * hb / 0.006)) * exp(-dL * 0.012);
+  }
+  return suma * uSodioAgua;
+}
+
+/* anillos de gotas: una gota por celda y por capa, que nace en un lugar al azar y
+   se abre. Devuelve la pendiente del agua (hacia donde se inclina la luz). */
+vec2 ondas(vec2 p, float t) {
+  vec2 g = vec2(0.0);
+  for (int k = 0; k < 3; k++) {
+    vec2 q = p * 2.2 + float(k) * 3.7;
+    vec2 celda = floor(q);
+    vec2 f = fract(q) - 0.5;
+    float h = fract(sin(dot(celda, vec2(127.1, 311.7)) + float(k) * 17.0) * 43758.5453);
+    vec2 centro = (vec2(fract(h * 23.17), fract(h * 61.3)) - 0.5) * 0.6;
+    float fase = fract(t * 0.8 + h);
+    vec2 d = f - centro;
+    float r = length(d) + 1e-4;
+    float radio = fase * 0.42;
+    float banda = exp(-pow((r - radio) * 22.0, 2.0));
+    g += d / r * sin((r - radio) * 70.0) * banda * (1.0 - fase);
+  }
+  return g;
+}
+
+float enCharco(vec2 m) {
+  float c = 0.0;
+  for (int i = 0; i < ${CHARCOS.length}; i++) {
+    vec4 e = uCharcos[i];
+    vec2 d = (m - e.xy) / e.zw;
+    // borde irregular: el agua sigue los pozos del asfalto, no un compas
+    float ang = atan(d.y, d.x);
+    float r = length(d) + 0.12 * sin(ang * 3.0 + e.x) + 0.06 * sin(ang * 7.0 + e.y);
+    c = max(c, 1.0 - smoothstep(0.7, 1.0, r));
+  }
+  return c;
+}
+`
+
+const asfaltoAntes = /* glsl */ `
+      float charco = enCharco(vMundo);
+      vec2 gota = ondas(vMundo, uTiempo);
+      // el temblor del agua que corre por el asfalto: de costado
+      float temblor = sin(vMundo.y * 3.1 + uTiempo * 2.3 + sin(vMundo.x * 1.7 + uTiempo) * 1.2)
+                    + 0.5 * sin(vMundo.y * 7.7 - uTiempo * 3.9 + vMundo.x * 0.9);
+      vec2 corre = vec2(temblor * 0.0022 * (1.0 - charco), 0.0) + gota * mix(0.0025, 0.009, charco);
+      new_vUv.xy += corre * new_vUv.w;
+      vec4 base = texture2DProj(tDiffuse, new_vUv);
+`
+
+const asfaltoEstela = /* glsl */ `
+      vec4 blur = vec4(0.0);
+      {
+        vec2 c = new_vUv.xy / new_vUv.w;
+        float largo = 0.11 * (1.0 - 0.8 * charco);
+        float suma = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float f = float(i) / 7.0;
+          float peso = 1.0 - 0.75 * abs(f - 0.3);
+          // cada muestra tiembla un poco distinto: la estela se quiebra como en el agua
+          vec2 o = vec2(sin(f * 9.0 + uTiempo * 5.0 + c.y * 60.0) * 0.003 * f, (f - 0.3) * largo);
+          blur += texture2D(tDiffuseBlur, c + o) * peso;
+          suma += peso;
+        }
+        blur /= suma;
+      }
+`
+
+const asfaltoFinal = /* glsl */ `diffuseColor.rgb = diffuseColor.rgb * ((1.0 - min(1.0, mirror)) + newMerge.rgb * mixStrength * (1.0 + 0.5 * charco));
+      // el agua quieta brilla parejo, y la luz de la ciudad se inclina con los anillos
+      roughnessFactor = mix(roughnessFactor, 0.06, charco);
+      normal = normalize(normal + (viewMatrix * vec4(gota.x, 0.0, gota.y, 0.0)).xyz * (0.25 + 0.6 * charco));
+      {
+        // el agua que corre inclina la superficie de costado, y mas fino a lo largo:
+        // la estela se corre y se quiebra en tramos que vienen hacia el auto
+        float quiebre = sin(vMundo.y * 23.0 + uTiempo * 7.0 + vMundo.x * 3.0) * 0.006
+                      + sin(vMundo.y * 41.0 - uTiempo * 9.0) * 0.004;
+        float lado = (temblor * 0.009 + quiebre) * (1.0 - charco);
+        vec3 nAgua = normalize(vec3(gota.x * (0.25 + 0.6 * charco) + lado, 1.0, gota.y * (0.25 + 0.6 * charco)));
+        float tramos = 0.65 + 0.35 * sin(vMundo.y * 9.0 - uTiempo * 5.0 + sin(vMundo.y * 2.3) * 2.0);
+        totalEmissiveRadiance += estelas(vec3(vMundo.x, -0.01, vMundo.y), nAgua) * mix(tramos, 1.0, charco);
+      }`
+
+type ConCompilado = THREE.Material & {
+  onBeforeCompile: (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => void
+}
+
 function Asphalt() {
+  const mat = useRef<ConCompilado>(null)
+  const uni = useMemo(
+    () => ({
+      uTiempo: { value: 0 },
+      uCharcos: { value: CHARCOS.map(([x, z, a, b]) => new THREE.Vector4(x, z, a, b)) },
+      uLamparas: { value: FAROLES.map(({ lampara }) => new THREE.Vector3(...lampara)) },
+      uSodioAgua: { value: color3([num('estela', 1.8), num('estela', 1.8) * 0.43, num('estela', 1.8) * 0.11], 1) },
+    }),
+    [],
+  )
+  useLayoutEffect(() => {
+    const m = mat.current
+    if (!m) return
+    // el original se guarda una sola vez: en modo estricto el efecto corre dos veces y
+    // envolver el envoltorio metia todo el parche dos veces en el shader
+    const guardado = m as ConCompilado & { __original?: ConCompilado['onBeforeCompile'] }
+    guardado.__original ??= m.onBeforeCompile.bind(m)
+    const original = guardado.__original
+    m.onBeforeCompile = (shader, r) => {
+      original(shader, r)
+      Object.assign(shader.uniforms, uni)
+      shader.vertexShader = shader.vertexShader
+        .replace('varying vec4 my_vUv;', 'varying vec4 my_vUv;\nvarying vec2 vMundo;')
+        .replace(
+          'my_vUv = textureMatrix * vec4( position, 1.0 );',
+          'my_vUv = textureMatrix * vec4( position, 1.0 );\n        vMundo = (modelMatrix * vec4(position, 1.0)).xz;',
+        )
+      const partes: [string, string][] = [
+        ['vec4 base = texture2DProj(tDiffuse, new_vUv);', asfaltoAntes],
+        ['vec4 blur = texture2DProj(tDiffuseBlur, new_vUv);', asfaltoEstela],
+        [
+          'blurFactor = min(1.0, mixBlur * reflectorRoughnessFactor);',
+          'blurFactor = min(1.0, mixBlur * reflectorRoughnessFactor) * (1.0 - 0.8 * charco);',
+        ],
+        ['diffuseColor.rgb = diffuseColor.rgb * ((1.0 - min(1.0, mirror)) + newMerge.rgb * mixStrength);', asfaltoFinal],
+      ]
+      let f = asfaltoUniformes + shader.fragmentShader
+      for (const [de, a] of partes) {
+        if (import.meta.env.DEV && !f.includes(de)) console.warn('asfalto: el parche no encontro', de)
+        f = f.replace(de, a)
+      }
+      shader.fragmentShader = f
+    }
+    m.customProgramCacheKey = () => 'asfalto-mojado-doc11'
+    m.needsUpdate = true
+  }, [uni])
+  useFrame((state) => {
+    uni.uTiempo.value = state.clock.elapsedTime
+  })
   return (
     // 200 m y no 120: la calle sigue pasando la avenida, hasta la fila de faroles (doc 11)
     <mesh position={[-2.4, -0.01, -10]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -128,13 +331,17 @@ function Asphalt() {
         El reflejo del asfalto renderiza la escena entera otra vez. A 512 costaba casi
         un tercio del frame para algo que despues pasa por el desenfoque de la lente,
         por la bruma del parabrisas y por el grano: a 256 no se distingue.
+
+        mixBlur sube de 0,85 a 1,6: con la rugosidad de 0,42 eso deja la estela (el
+        reflejo borroso, estirado) en dos tercios de la mezcla y no en un tercio.
       */}
       <MeshReflectorMaterial
+        ref={mat as never}
         resolution={256}
-        mixBlur={0.85}
-        mixStrength={10}
+        mixBlur={1.6}
+        mixStrength={num("fuerzaref", 10)}
         blur={[300, 90]}
-        depthScale={0.9}
+        depthScale={num("profref", 0.9)}
         minDepthThreshold={0.25}
         maxDepthThreshold={1.2}
         color="#090a0d"
@@ -143,42 +350,6 @@ function Asphalt() {
         mirror={0.62}
       />
     </mesh>
-  )
-}
-
-/** Charcos: el agua no cubre parejo, se junta donde el asfalto está hundido. */
-function Puddles() {
-  const spots = useMemo(
-    () =>
-      [
-        [-2.0, -4.5, 2.6, 1.3],
-        [-4.6, -13.0, 3.4, 1.6],
-        [-1.4, -21.0, 2.2, 1.1],
-        [0.2, -8.0, 1.6, 0.9],
-        [-5.8, -30.0, 3.0, 1.4],
-      ] as const,
-    [],
-  )
-  return (
-    <group>
-      {spots.map(([x, z, w, h], i) => (
-        <mesh
-          key={i}
-          position={[x, 0.004, z]}
-          rotation={[-Math.PI / 2, 0, i * 0.7]}
-          scale={[w, h, 1]}
-        >
-          <circleGeometry args={[1, 24]} />
-          <meshStandardMaterial
-            color="#0b0d12"
-            roughness={0.04}
-            metalness={0.95}
-            transparent
-            opacity={0.75}
-          />
-        </mesh>
-      ))}
-    </group>
   )
 }
 
@@ -809,10 +980,10 @@ function Lamparas() {
 function CrossAvenue() {
   return (
     <group position={[0, 0, -28]}>
-      <mesh position={[-4, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[120, 14]} />
-        <meshStandardMaterial color="#07080b" roughness={0.45} metalness={0.5} />
-      </mesh>
+      {/*
+        La calzada de la avenida era un plano aparte encima del asfalto, sin reflejo:
+        cortaba en seco cada estela (doc 11, punto 2). El piso mojado es uno solo.
+      */}
       {/* el semaforo de nuestra calle, que cambia con el mismo reloj que los autos */}
       <group position={[1.6, 0, 7]}>
         <mesh position={[0, 2.4, 0]}>
@@ -867,7 +1038,6 @@ export function City() {
     <group>
       <NightSky />
       <Asphalt />
-      <Puddles />
       <Sidewalk />
       <CrossAvenue />
 

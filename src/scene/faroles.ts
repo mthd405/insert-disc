@@ -28,11 +28,16 @@ export interface Farol {
   cabeza aparece cuando uno levanta la vista o mira por la ventanilla.
 
   Asi que la fila va pasando la avenida, por la vereda de la izquierda, cada 12 m, de
-  44 a 104 m: una hilera de charcos, conos y reflejos que se achica hacia el punto de
+  44 a 176 m: una hilera de charcos, conos y reflejos que se achica hacia el punto de
   fuga, que es la forma que el ojo lee como "faroles de una calle" aunque cada uno
   este desenfocado. Es la de la referencia de Jav, vista desde mas abajo.
+
+  Por que tan larga (punto 2): el reflejo de una lampara a 6,4 m cae en el asfalto a
+  0,78/7,18 de su distancia, y la franja de calle que se ve por el parabrisas empieza
+  a 11 m. Solo las lamparas a mas de cien metros dejan su estela adentro del cuadro;
+  las de 104 a 176 la dejan entre 11 y 19 m, en el medio de la calle.
 */
-export const FILA: number[] = [-44, -56, -68, -80, -92, -104]
+export const FILA: number[] = Array.from({ length: 12 }, (_, i) => -44 - 12 * i)
 /** donde esta el poste (cordon de la izquierda) y cuanto sale el brazo hacia la calle */
 export const FILA_POSTE_X = -7.45
 export const FILA_BRAZO = 2.3
