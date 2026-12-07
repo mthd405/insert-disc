@@ -534,30 +534,28 @@ button.mudo {
   LAS TRES FRASES DE LA CARGA, abajo de la radio (ver FRASES en Cargando.tsx).
 
   Van en posicion absoluta debajo de la radio y no en la grilla: la radio sigue en el
-  centro exacto de la pantalla, como estaba. Cada frase entra con su demora (en el
-  estilo de cada una) y se queda: opacidad y `transform`, compositor puro, no se
-  traban con el hilo principal ocupado.
+  centro exacto de la pantalla, como estaba. Pegadas a la radio y juntas (Santi: "un
+  poquitito mas arriba, mas pegadas a la radio, no con tanto espaciado"). Cada frase
+  entra con su demora (en el estilo de cada una) y se queda: opacidad y `transform`,
+  compositor puro, no se traban con el hilo principal ocupado. Se van con el fundido
+  de toda la carga.
 */
 .frases {
   position: absolute;
   left: 50%;
-  top: calc(100% + clamp(18px, 2.4vw, 30px));
+  top: calc(100% + clamp(6px, 0.8vw, 10px));
   transform: translateX(-50%);
   margin: 0;
   display: flex;
-  gap: 1.1em;
+  gap: 0.6em;
   white-space: nowrap;
   font-family: var(--mono);
   font-size: 12px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   text-transform: lowercase;
   color: #a9a7a2;
 }
-/*
-  La demora de cada una llega como variable (`--demora`, desde Cargando.tsx) y no como
-  `animation-delay` en linea: en linea le ganaba tambien al respiro de la puerta, que
-  pasaba 3,6 s invisible antes de empezar a respirar.
-*/
+/* la demora de cada una llega como variable (`--demora`, desde Cargando.tsx) */
 .frase {
   opacity: 0;
   animation: frase-entra 1.1s cubic-bezier(0.3, 0, 0.2, 1) var(--demora, 0s) both;
@@ -569,74 +567,6 @@ button.mudo {
 }
 .cargando[data-quieto="true"] .frase {
   animation: none;
-  opacity: 1;
-}
-
-/* la ultima es un boton: sin nada de boton hasta que es la puerta */
-.frase-puerta {
-  appearance: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-  cursor: default;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 4px;
-  transition: color 0.4s, text-decoration-color 0.4s;
-}
-/*
-  LISTA PARA ENTRAR: la frase se aclara, se subraya y respira, y el cursor la marca.
-  El respiro arranca en 1, que es donde dejo la entrada: no hay salto.
-*/
-.cargando:is([data-fase="espera"], [data-fase="fundido"]) .frase-puerta {
-  color: var(--ui-gris-val);
-  text-decoration-color: rgba(236, 235, 231, 0.35);
-  cursor: pointer;
-  animation: frase-llama 2.6s ease-in-out infinite;
-}
-/*
-  Al entrar, la misma animacion queda quieta donde esta: si volviera a `frase-entra`
-  el navegador la reiniciaria desde cero y la palabra se apagaria de golpe, en vez de
-  irse con el fundido de toda la pantalla.
-*/
-.cargando[data-fase="fundido"] .frase-puerta {
-  animation-play-state: paused;
-}
-.cargando[data-fase="espera"] .frase-puerta:hover,
-.cargando[data-fase="espera"] .frase-puerta:focus-visible {
-  text-decoration-color: rgba(236, 235, 231, 0.85);
-  animation-play-state: paused;
-  outline: none;
-}
-@keyframes frase-llama {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
-.cargando[data-quieto="true"]:is([data-fase="espera"], [data-fase="fundido"]) .frase-puerta {
-  animation: none;
-}
-
-/* "click to enter", pegado al cursor mientras esta sobre la puerta */
-.entrar-cartel {
-  position: fixed;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--ui-gris-val);
-  background: var(--ui-gris-fondo);
-  border-radius: var(--ui-radio);
-  padding: 4px 7px 3px;
-  opacity: 0;
-  transition: opacity 0.18s;
-  white-space: nowrap;
-}
-.cargando[data-fase="espera"]:has(.frase-puerta:hover) .entrar-cartel {
   opacity: 1;
 }
 

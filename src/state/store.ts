@@ -47,10 +47,10 @@ interface State {
   /** la escena está lista: terminó la carga y el precalentado */
   started: boolean
   /**
-   * La persona ENTRÓ: hizo clic en "enjoy the rain." de la pantalla de carga. Recién
-   * ahí se crea el audio y empieza la lluvia, porque ese clic es el gesto que el
-   * navegador exige para dejar sonar algo. Nada suena antes. Con `?auto=1`, entra solo
-   * y sin sonido. Ver Cargando.tsx.
+   * La persona ENTRÓ: terminó el cierre de la carga y empezó el fundido a la escena.
+   * Recién ahí se crea el audio; la lluvia suena con el primer gesto (lo exige el
+   * navegador). Nada suena durante la carga. Con `?auto=1`, entra de una. Ver
+   * Cargando.tsx.
    */
   adentro: boolean
   entrar: () => void

@@ -1594,21 +1594,19 @@ async function esperarLaEscena() {
   const limite = performance.now() + 60000
   while (!S().started && performance.now() < limite) await dormir(200)
   if (!S().started) throw new Error('la escena no termino de cargar en 60 s')
-  // la carga ya no se va sola: espera el clic en "enjoy the rain.", que es el primer
-  // paso de la prueba (ver `entrada`)
+  // la carga se va sola despues del cierre: eso lo mide el primer paso (`entrada`)
 }
 
 /*
-  LA ENTRADA: LAS TRES FRASES, LA PUERTA Y LA LLUVIA.
+  LA ENTRADA: LAS TRES FRASES Y LA LLUVIA.
 
-  La pantalla de carga dice que hacer ("grab a cd. press play. enjoy the rain.") y la
-  ultima frase es la puerta: hasta el clic no se entra y NADA suena (el navegador no
-  deja sonar sin un gesto, y la lluvia no tiene que arrancar sola). Se mide:
+  La pantalla de carga dice que hacer ("grab a cd. press play. enjoy the rain."), pegado
+  abajo de la radio, y cuando termina se entra sola a la escena (Santi saco la puerta
+  del clic). Se mide:
 
-    - que esten las tres frases, en orden y visibles;
-    - que antes del clic no exista siquiera el audio;
-    - que la ultima quede como invitacion cuando termina la carga;
-    - que el clic entre a la escena (la carga se va);
+    - que esten las tres frases, en orden y visibles mientras hay carga;
+    - que durante la carga no exista siquiera el audio;
+    - que la carga se vaya sola y se entre;
     - que la lluvia arranque, y desde el silencio: con el fundido a medio camino al
       principio y entera a los 2 s.
 
@@ -1622,39 +1620,27 @@ async function entrada(pasos: Paso[]) {
       t: (e.textContent ?? '').trim(),
       o: Number(getComputedStyle(e).opacity),
     }))
-  const todas = () => {
-    const f = frases()
-    return f.length === 3 && f.every((x) => x.o > 0.95)
-  }
-  await hasta(todas, 10000, 100)
+  const enCarga = () => !!document.querySelector('.cargando')
+  // la carga puede irse antes de que la ultima termine de aparecer: se mira mientras esta
+  await hasta(() => !enCarga() || frases().every((x) => x.o > 0.95), 10000, 50)
   const f = frases()
   anota(
     'las tres frases, en orden',
-    f.map((x) => x.t).join(' ') === 'grab a cd. press play. enjoy the rain.' && todas(),
-    f.map((x) => `"${x.t}" ${x.o.toFixed(2)}`).join(' · ') || 'no estan',
+    f.length === 3 && f.map((x) => x.t).join(' ') === 'grab a cd. press play. enjoy the rain.',
+    f.map((x) => `"${x.t}" ${x.o.toFixed(2)}`).join(' · ') || 'la carga ya se habia ido',
   )
 
   const antes = audio.estadoLluvia()
-  anota('nada suena antes del clic', antes.contexto === 'sin-contexto' && !antes.sonando, JSON.stringify(antes))
-
-  const enEspera = await hasta(() => !!document.querySelector('.cargando[data-fase="espera"]'), 10000, 50)
-  const puerta = document.querySelector<HTMLButtonElement>('.cargando .frase-puerta')
   anota(
-    'enjoy the rain. queda como puerta',
-    enEspera && !!puerta && !puerta.disabled && getComputedStyle(puerta).cursor === 'pointer',
-    puerta ? `fase=${document.querySelector('.cargando')?.getAttribute('data-fase')} cursor=${getComputedStyle(puerta).cursor}` : 'no hay boton',
+    'nada suena durante la carga',
+    S().adentro || (antes.contexto === 'sin-contexto' && !antes.sonando),
+    JSON.stringify(antes),
   )
-  if (!puerta) return
 
-  const r = puerta.getBoundingClientRect()
-  const ev = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }
-  puerta.dispatchEvent(new PointerEvent('pointerdown', { ...ev, pointerType: 'mouse', isPrimary: true }))
-  puerta.dispatchEvent(new PointerEvent('pointerup', { ...ev, pointerType: 'mouse', isPrimary: true }))
-  puerta.click()
   anota(
-    'el clic entra a la escena',
-    (await hasta(() => !document.querySelector('.cargando'), 3500, 50)) && S().adentro,
-    document.querySelector('.cargando') ? 'la carga sigue ahi' : undefined,
+    'la carga se va sola y se entra',
+    (await hasta(() => !enCarga(), 8000, 50)) && S().adentro,
+    enCarga() ? `la carga sigue ahi, fase=${document.querySelector('.cargando')?.getAttribute('data-fase')}` : undefined,
   )
 
   const arranco = await hasta(() => audio.estadoLluvia().sonando, 6000, 20)

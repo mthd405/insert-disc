@@ -1,6 +1,6 @@
 import { useProgress } from '@react-three/drei'
 import { useEffect, useRef, useState } from 'react'
-import { audio, precargarLluvia } from '../audio/AudioEngine'
+import { precargarLluvia } from '../audio/AudioEngine'
 import { abortarPrecalentado } from '../scene/Precalentar'
 import { useStore } from '../state/store'
 import { contarDesdeAhora } from './pistas'
@@ -245,15 +245,17 @@ function MarcoDelDisplay() {
   traba aunque el hilo principal este compilando sombreadores (ver el comentario de
   arriba: nada de lo que se mueve en la carga lo mueve JavaScript).
 
-  La ultima es tambien la puerta: cuando termina la carga queda como invitacion, y su
-  clic es el gesto que el navegador exige para dejar sonar algo. La lluvia arranca con
-  ese clic y nunca antes.
+  Son parte de la carga y nada mas: cuando termina, se van con la radio y se entra solo
+  a la escena. (Hubo una version en la que "enjoy the rain." quedaba como puerta y habia
+  que hacer clic para entrar; Santi la saco: "que cuando termine de cargar entre de una
+  a la escena".) El audio sigue como siempre: nace al entrar y suena con el primer
+  gesto de la persona, porque sin gesto el navegador no deja.
 */
 const FRASES = ['grab a cd.', 'press play.', 'enjoy the rain.'] as const
 /** cuando aparece cada una, en segundos desde que se monta la carga */
 const FRASE_DEMORA = [0.6, 2.1, 3.6]
 
-type Fase = 'carga' | 'fin' | 'espera' | 'fundido'
+type Fase = 'carga' | 'fin' | 'fundido'
 
 export function Cargando() {
   const started = useStore((s) => s.started)
@@ -362,15 +364,12 @@ export function Cargando() {
         }, 1600 + corrido),
       )
     }
-    /*
-      Terminado el cierre NO se entra solo: queda esperando el clic en "enjoy the
-      rain." (fase `espera`). Solo con `?auto=1`, que ya entra, funde directo.
-    */
+    // terminado el cierre se entra solo: se marca que se entro y funde a la escena
     timers.push(
-      window.setTimeout(
-        () => setFase(useStore.getState().adentro ? 'fundido' : 'espera'),
-        quieto ? 600 : 2000 + corrido,
-      ),
+      window.setTimeout(() => {
+        useStore.getState().entrar()
+        setFase('fundido')
+      }, quieto ? 600 : 2000 + corrido),
     )
     return () => {
       timers.forEach(clearTimeout)
@@ -405,32 +404,6 @@ export function Cargando() {
     return () => clearTimeout(t)
   }, [fase])
 
-  /*
-    LA PUERTA. El clic (o Enter) en "enjoy the rain." hace las tres cosas en el mismo
-    gesto: crea y despierta el audio (adentro del gesto, que es lo que el navegador
-    pide), marca que se entro, y arranca el fundido de las palabras y la radio a la
-    escena. La lluvia entra sola con su fundido de 2 s (ver `entrarLluvia`).
-  */
-  const boton = useRef<HTMLButtonElement>(null)
-  const entrar = () => {
-    if (fase !== 'espera') return
-    audio.init()
-    audio.despertar()
-    useStore.getState().entrar()
-    setFase('fundido')
-  }
-  // lista para entrar: el foco va a la puerta, asi Enter tambien entra
-  useEffect(() => {
-    if (fase === 'espera') boton.current?.focus({ preventScroll: true })
-  }, [fase])
-
-  // el cartel "click to enter" que sigue al cursor sobre la invitacion
-  const cartel = useRef<HTMLSpanElement>(null)
-  const moverCartel = (e: React.PointerEvent) => {
-    const c = cartel.current
-    if (c) c.style.transform = `translate3d(${e.clientX + 14}px, ${e.clientY + 16}px, 0)`
-  }
-
   if (!montado) return null
 
   const quietoEstilo = quieto && !started
@@ -462,33 +435,13 @@ export function Cargando() {
         </div>
         <MarcoDelDisplay />
         <p className="frases">
-          {FRASES.map((f, i) =>
-            i < FRASES.length - 1 ? (
-              <span key={f} className="frase" style={{ "--demora": `${FRASE_DEMORA[i]}s` } as React.CSSProperties}>
-                {f}
-              </span>
-            ) : (
-              <button
-                key={f}
-                ref={boton}
-                type="button"
-                className="frase frase-puerta"
-                style={{ "--demora": `${FRASE_DEMORA[i]}s` } as React.CSSProperties}
-                disabled={fase !== 'espera'}
-                aria-label="Enjoy the rain: click to enter"
-                onClick={entrar}
-                onPointerEnter={moverCartel}
-                onPointerMove={moverCartel}
-              >
-                {f}
-              </button>
-            ),
-          )}
+          {FRASES.map((f, i) => (
+            <span key={f} className="frase" style={{ "--demora": `${FRASE_DEMORA[i]}s` } as React.CSSProperties}>
+              {f}
+            </span>
+          ))}
         </p>
       </div>
-      <span ref={cartel} className="entrar-cartel" aria-hidden>
-        click to enter
-      </span>
     </div>
   )
 }
