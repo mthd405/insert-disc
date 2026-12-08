@@ -227,6 +227,23 @@ function Radio() {
   )
 }
 
+/*
+  EL LOGO SE PRENDE (pedido de Santi: "cuando termine de cargar y parpadea todo, que se
+  prenda tambien el SVG de method, que se prenda como de blanco"). El sol de la perilla
+  esta gris oscuro mientras carga; en el parpadeo final del display se prende en blanco,
+  titilando con el, y queda prendido mientras la radio funde. Va en su propio `<svg>`
+  por lo mismo que las leyendas: la opacidad de un `<svg>` entero la compone el
+  navegador en otro hilo. El halo es un filtro fijo: se dibuja una vez y lo que se anima
+  es solo la opacidad.
+*/
+function LogoPrendido() {
+  return (
+    <svg className="radio-logo" viewBox="0 0 1362 432" aria-hidden>
+      <path d={PERILLA_LOGO} fill="#f4f4f1" />
+    </svg>
+  )
+}
+
 /** El marco del display, por encima de las capas HTML: deja el canto limpio. */
 function MarcoDelDisplay() {
   return (
@@ -341,11 +358,15 @@ export function Cargando() {
         0,0 s  el display termina de prenderse (en 0,7 a 1,2 s; lo que pase de 0,45 s
                corre todo lo demas)
         0,5 s  NO DISC titila dos veces, como una radio a la que no le pusiste disco
-        1,6 s  el display entero hace el parpadeo de un equipo que se prende
-        2,0 s  la radio y el negro funden a la escena (1,1 s), sin moverse: Santi
-               probó que la radio se viniera encima y pidió solo el fundido
+        1,6 s  el display entero hace el parpadeo de un equipo que se prende, y el
+               logo de la perilla se prende en blanco con el
+        2,25 s la radio y el negro funden a la escena (1,1 s), sin moverse: Santi
+               probó que la radio se viniera encima y pidió solo el fundido. Un cuarto
+               de segundo mas que antes, para que el logo prendido se llegue a ver.
     */
-    const letras = v.closest('.radio-carga')?.querySelector('.lcd-a') as SVGElement | null
+    const radio = v.closest('.radio-carga')
+    const letras = radio?.querySelector('.lcd-a') as SVGElement | null
+    const logo = radio?.querySelector('.radio-logo') as SVGElement | null
     const paso = (opacity: number, offset?: number) =>
       offset === undefined ? { opacity } : { opacity, offset, easing: 'steps(1, end)' }
     if (!quieto) {
@@ -361,15 +382,22 @@ export function Cargando() {
           v.animate([paso(1, 0), paso(0.08, 0.25), paso(0.7, 0.55), paso(0.35, 0.7), paso(1)], {
             duration: 260,
           })
+          // el logo, a contratiempo del display: se asoma, se corta y queda prendido
+          logo?.animate([paso(0, 0), paso(0.55, 0.25), paso(0.1, 0.55), paso(0.8, 0.7), paso(1)], {
+            duration: 260,
+            fill: 'forwards',
+          })
         }, 1600 + corrido),
       )
     }
+    // con menos movimiento, el logo se prende sin titilar
+    else if (logo) logo.style.opacity = '1'
     // terminado el cierre se entra solo: se marca que se entro y funde a la escena
     timers.push(
       window.setTimeout(() => {
         useStore.getState().entrar()
         setFase('fundido')
-      }, quieto ? 600 : 2000 + corrido),
+      }, quieto ? 600 : 2250 + corrido),
     )
     return () => {
       timers.forEach(clearTimeout)
@@ -411,6 +439,7 @@ export function Cargando() {
     <div className="cargando" data-fase={fase} data-listo={fase === 'fundido'} data-quieto={quieto}>
       <div className="radio-carga" role="progressbar" aria-label="NO DISC" aria-valuemin={0} aria-valuemax={100} aria-valuenow={started ? 100 : Math.round(objetivo * 100)}>
         <Radio />
+        <LogoPrendido />
         <div className="lcd">
           <svg className="lcd-capa" viewBox={CAJA} aria-hidden>
             <path d={FANTASMA} className="lcd-fantasma-apagado" />

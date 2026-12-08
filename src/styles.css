@@ -435,12 +435,20 @@ button.mudo {
 }
 
 .radio-cuerpo,
+.radio-logo,
 .radio-marco {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* el sol de la perilla prendido en blanco: apagado mientras carga (ver Cargando.tsx) */
+.radio-logo {
+  opacity: 0;
+  will-change: opacity;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.45));
 }
 
 /* el display: el interior del rectángulo verde del diseño (88, 126, 944 x 180) */

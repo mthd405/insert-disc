@@ -2,7 +2,6 @@ import { Interior } from './Interior'
 import { City } from './City'
 import { DriverCamera } from './DriverCamera'
 import { Effects } from './Effects'
-import { DashDetails } from './DashDetails'
 import { Gauges } from './Gauges'
 import { Glass } from './Glass'
 import { Lighting } from './Lighting'
@@ -52,8 +51,11 @@ export function Scene() {
       <Interior />
       <Glass />
       <Gauges />
-      <DashDetails />
-      {/* Doc 12, F: la hoja pegada al parabrisas se fue (ver DashDetails.tsx). */}
+      {/*
+        Los puntitos rojos del tablero (DashDetails, cuatro testigos y uno que titilaba)
+        se fueron: Santi los veia flotando sueltos, "estan de mas". La hoja pegada al
+        parabrisas ya se habia ido en el doc 12, F.
+      */}
 
       {/*
         La guantera y la visera quedan afuera: el modelo del Jaguar no tiene hueco de
