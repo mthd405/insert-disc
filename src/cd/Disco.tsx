@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { antiAliasEspecular, toparBrillo } from '../shaders/pbr'
+import { difraccion } from '../shaders/difraccion'
 import type { Album } from '../data/albums'
 import { discLabel, scratches } from '../shaders/textures'
 import { textura } from '../data/arte'
@@ -13,9 +14,9 @@ import { textura } from '../data/arte'
  * gesto sea el de verdad —sacás el disco, la caja queda abierta sobre la pierna— en
  * lugar de que la caja entera vuele hasta el tablero.
  *
- * Sin arcoíris, por decisión del cliente: la cara de datos se comporta como lo que
- * es, aluminio pulido bajo policarbonato. Lo que hace girar la luz cuando lo movés
- * son los rayones circulares del mapa de rugosidad, no una difracción simulada.
+ * La cara de datos es aluminio pulido bajo policarbonato, con la difracción física de
+ * los surcos (ver shaders/difraccion.ts): el arcoíris aparece solo donde una luz fuerte
+ * pega en el ángulo justo, como en un disco de verdad.
  */
 
 const R = 0.06
@@ -94,7 +95,7 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
     () =>
       // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
       // F1: el techo va ACA y no en los numeros de las luces. Ver toparBrillo.
-      toparBrillo(antiAliasEspecular(new THREE.MeshPhysicalMaterial({
+      toparBrillo(antiAliasEspecular(difraccion(new THREE.MeshPhysicalMaterial({
         color: '#c7ccd4',
         metalness: 1,
         roughness: 0.13,
@@ -106,7 +107,7 @@ export const Disco = forwardRef<THREE.Group, DiscoProps>(function Disco(
         iridescence: 0.55,
         iridescenceIOR: 1.45,
         iridescenceThicknessRange: [240, 560],
-      }))),
+      })))),
     [scuff],
   )
 

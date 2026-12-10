@@ -2,11 +2,12 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { antiAliasEspecular, toparBrillo, usePBR } from '../shaders/pbr'
+import { antiAliasEspecular, reflejoPleno, toparBrillo, usePBR } from '../shaders/pbr'
 import type { Album } from '../data/albums'
 import { surfaces, tile } from '../shaders/surfaces'
 import { albumBack, albumCover, albumSpine, discLabel, scratches } from '../shaders/textures'
 import { textura } from '../data/arte'
+import { difraccion } from '../shaders/difraccion'
 
 /**
  * La caja de CD.
@@ -64,10 +65,10 @@ function useDiscGeometry() {
 /**
  * El disco.
  *
- * Sin arcoíris: por decisión del cliente la cara de datos no difracta, se comporta
- * como lo que es, aluminio pulido bajo una capa de policarbonato. El brillo sale de
- * metalness 1 con el environment de la cabina y de los rayones circulares en el mapa
- * de rugosidad, que son los que rompen el reflejo y hacen que gire la luz al moverlo.
+ * La cara de datos es aluminio pulido bajo una capa de policarbonato. El brillo sale
+ * de metalness 1 con el environment y de los rayones del mapa de rugosidad; encima va
+ * la difracción física de los surcos (shaders/difraccion.ts), que abre en colores solo
+ * la luz fuerte. La misma función que el disco suelto, para que compartan programa.
  */
 /**
  * Los materiales del disco, uno por álbum y para siempre.
@@ -103,7 +104,7 @@ function materialesDelDisco(album: Album) {
       }),
       // la cara de datos es un espejo con rayones: es lo que mas parpadea de todo
       // F1: techo de brillo. Ver toparBrillo en shaders/pbr.ts
-      dataMat: toparBrillo(antiAliasEspecular(
+      dataMat: toparBrillo(antiAliasEspecular(difraccion(
         new THREE.MeshPhysicalMaterial({
           color: '#c7ccd4',
           metalness: 1,
@@ -123,7 +124,7 @@ function materialesDelDisco(album: Album) {
           iridescence: 0.55,
           iridescenceIOR: 1.45,
           iridescenceThicknessRange: [240, 560],
-        })),
+        }))),
       ),
     }
     MAT_DISCO.set(album.id, m)
@@ -379,6 +380,14 @@ export function JewelCase({
       // caja, no la revienta.
       m.roughness = 0.1
       m.clearcoatRoughness = 0.07
+      /*
+        El relieve dibujado, a un tercio. Con el reflejo entero (ver reflejoPleno) y la
+        ventanilla del set de estudio pasando por la tapa, el mapa procedural se leia
+        entero: arcos concentricos y rayas rectas, el "revoque" del punto G3. Los
+        rayones que se ven en el brillo los pone ahora la rugosidad, que es un mapa
+        fotografiado y no tiene patron.
+      */
+      m.normalScale = new THREE.Vector2(0.07, 0.07)
     } else {
       /*
         El acrilico barato de las cajas guardadas.
@@ -395,7 +404,13 @@ export function JewelCase({
     }
     // el bisel de 0.35 mm es lo que mas parpadea: ver antiAliasEspecular
     // F1: el acrilico tambien. Es el que devuelve la franja que encandila.
-    const listo = toparBrillo(antiAliasEspecular(m))
+    const topado = toparBrillo(antiAliasEspecular(m))
+    /*
+      El reflejo entero solo en la caja de la mano (ver reflejoPleno en pbr.ts). En la
+      fila de la consola las cajas se ven de canto, donde el reflejo es casi total, y
+      entero las volvia el bloque blanco que se comia los lomos.
+    */
+    const listo = quality === 'high' ? reflejoPleno(topado) : topado
     CLEAR.set(String(quality), listo)
     return listo
   }, [quality, pbr])

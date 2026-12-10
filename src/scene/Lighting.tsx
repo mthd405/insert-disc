@@ -62,49 +62,136 @@ export const ENTORNO_FUERZA = { ciudad: 1.5, estudio: 0.32 }
  *
  * La ciudad de noche es casi negra, y un plástico brillante reflejando negro no se
  * ve como plástico: se ve como cartón pintado, porque no tiene nada que devolver.
- * Así que para esa pose se arma un set a mano, como haría un fotógrafo de producto:
- * tres fuentes, cada una con su excusa física adentro del auto. La que más importa
- * es la tercera, una franja finita y dura: es la que dibuja la línea de luz que
- * recorre los biseles de 0,35 mm de la caja cuando la girás. Sin una fuente chica y
- * dura, un bisel no tiene con qué existir.
+ * Así que para esa pose se arma un set a mano, como haría un fotógrafo de producto,
+ * con cada fuente puesta donde está algo del auto que de verdad alumbra.
  *
- * Se arma a mano con una CubeCamera y no con el componente de drei para que exista
- * desde el arranque y no cueste nada después.
+ * DICIEMBRE: REHECHO MIRANDO LA CAJA DE MONKEY ISLAND (thecurseofmonkeyisland.com).
+ *
+ * El set viejo eran tres paneles de bordes duros, grabados en un cubo de 8 bits: todo
+ * lo que pasaba de 1 se recortaba, así que el plafón (2.4) y la franja del bisel (3.2)
+ * llegaban iguales, y ninguno estaba DETRÁS de quien mira. De frente la caja no
+ * reflejaba nada, y se veía plana. Lo que hace que la de Monkey Island se vea de foto
+ * de producto es lo contrario: un set en HDR, con paneles de bordes suaves alrededor de
+ * la cámara, para que la tapa se lleve un brillo apenas la inclinás, y fuentes chicas
+ * detrás del objeto, que dibujan el contorno.
+ *
+ * Ahora:
+ *   - plafón: arriba y un poco hacia atrás, cálido, el brillo grande de la tapa
+ *   - ventanillas del conductor: dos paños fríos con el parante en el medio, justo
+ *     donde apunta el reflejo de la caja en la mano; al inclinarla se ve pasar la
+ *     ventana, y es lo que la ata al auto. En el vidrio de atrás, el farol de la
+ *     vereda como un punto duro
+ *   - la franja dura del bisel, la de siempre, ahora con su potencia real
+ *   - el parabrisas, adelante, grande y frío
+ *   - DOS CONTRALUCES finitos detrás de la caja: el farol de sodio a la izquierda y el
+ *     cartel rojo del hotel a la derecha. Son los que prenden los cantos de color
+ *     cuando la girás, como las luces de la caja de Monkey Island (caseRim), pero sin
+ *     agregar ninguna luz a la escena: una luz más la paga cada píxel del cuadro,
+ *     esto se paga una vez al cargar
+ *   - el rebote de la pierna, abajo y adelante, muy tenue
+ *   - y un fondo que no es negro: piso apenas cálido, techo apenas frío
+ *
+ * LAS POTENCIAS SON ALTAS Y LOS PAÑOS CHICOS, A PROPÓSITO. De frente un acrílico
+ * refleja el 4 % de lo que tiene adelante: con paños de potencia 1 el reflejo no
+ * existe. El brillo del reflejo depende de la potencia; lo que el paño le suma a la luz
+ * difusa de la tapa, de la potencia por el tamaño. Paños chicos y fuertes dan reflejos
+ * que se ven sin lavar el papel, que es lo que hace un fotógrafo con sus tiras de luz
+ * (la caja de Monkey Island usa paños de hasta 30).
+ *
+ * Se filtra con PMREM desde el arranque (ver la nota de la sonda: un cubo crudo con una
+ * franja finita se muestrea en escalones).
  */
+function bordeSuave() {
+  /* un paño de softbox: pleno en el medio y cayendo hacia el borde, no un rectángulo */
+  const n = 64
+  const d = new Uint8Array(n * n * 4)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const u = Math.abs(((i + 0.5) / n) * 2 - 1)
+      const v = Math.abs(((j + 0.5) / n) * 2 - 1)
+      const s = (x: number) => {
+        const t = Math.min(1, Math.max(0, (x - 0.6) / 0.4))
+        return 1 - t * t * (3 - 2 * t)
+      }
+      const k = (j * n + i) * 4
+      d[k] = d[k + 1] = d[k + 2] = Math.round(s(u) * s(v) * 255)
+      d[k + 3] = 255
+    }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat)
+  t.colorSpace = THREE.NoColorSpace
+  t.magFilter = t.minFilter = THREE.LinearFilter
+  t.needsUpdate = true
+  return t
+}
+
 function armarEstudio(gl: THREE.WebGLRenderer) {
   const sc = new THREE.Scene()
-  const panel = (
-    color: string,
-    intensidad: number,
-    escala: [number, number],
-    pos: [number, number, number],
-    rot: [number, number, number],
-  ) => {
-    const c = new THREE.Color(color).multiplyScalar(intensidad)
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(escala[0], escala[1]),
-      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
-    )
-    m.position.set(...pos)
-    m.rotation.set(...rot)
-    sc.add(m)
-  }
-  // el plafon del techo: calido, ancho y desde arriba
-  panel('#ffcf96', 2.4, [2.2, 0.7], [0, 3.2, 0.6], [Math.PI / 2, 0, 0])
-  // el parabrisas: una franja fria y grande que entra de frente
-  panel('#7fa6d8', 0.85, [4, 2.2], [0, 0.4, -3.4], [0, 0, 0])
-  // el farol de la esquina por la ventanilla: chico y duro, el que dibuja el bisel
-  // La franja dura baja de 7 a 3.2. Sigue siendo la mas fuerte de las tres, que es
-  // lo que hace falta para que el bisel de 0,35 mm tenga con que existir, pero a 7
-  // el reflejo dejaba de ser una linea y se volvia una mancha que tapaba la portada.
-  panel('#fff2e0', 3.2, [0.1, 1.6], [-2.6, 1.6, -0.6], [0, -Math.PI / 2, 0])
+  const desechar: { dispose(): void }[] = []
+  const suave = bordeSuave()
+  const plano = new THREE.PlaneGeometry(1, 1)
+  desechar.push(suave, plano)
 
-  const rt = new THREE.WebGLCubeRenderTarget(256, {
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
+  /** un paño mirando al centro, en la dirección `dir`, a diez metros */
+  const pano = (color: string, potencia: number, ancho: number, alto: number, dir: [number, number, number], duro = false) => {
+    const m = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(potencia),
+      map: duro ? null : suave,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+    desechar.push(m)
+    const p = new THREE.Mesh(plano, m)
+    p.position.set(...dir).normalize().multiplyScalar(10)
+    p.scale.set(ancho, alto, 1)
+    p.lookAt(0, 0, 0)
+    sc.add(p)
+  }
+
+  // el fondo: un degradé casi negro, para que ningún ángulo devuelva un agujero
+  const cielo = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader:
+      'varying vec3 vP; void main(){ float y = normalize(vP).y; gl_FragColor = vec4(mix(vec3(0.03, 0.02, 0.014), vec3(0.03, 0.036, 0.05), smoothstep(-0.4, 0.9, y)), 1.0); }',
   })
-  const cam = new THREE.CubeCamera(0.1, 20, rt)
-  cam.update(gl, sc)
+  const esfera = new THREE.SphereGeometry(30, 48, 24)
+  desechar.push(cielo, esfera)
+  sc.add(new THREE.Mesh(esfera, cielo))
+
+  // plafón: arriba y hacia atrás, el brillo ancho de la tapa
+  pano('#ffcf96', 12, 2.4, 1.3, [-0.2, 0.8, 0.55])
+  /*
+    Las dos ventanillas del conductor, con el parante B en el medio.
+
+    Medido con la caja en la mano: la pose la tiene girada treinta grados hacia la
+    izquierda, así que su reflejo no va hacia atrás sino abajo a la izquierda, entre
+    (−0.87, −0.15, 0.47) arriba de la tapa y (−0.78, −0.41, 0.47) abajo, y el mouse lo
+    mueve unos diez grados. Ahí está, de verdad, la ventanilla del conductor vista
+    desde la altura del pecho. Los paños bajan hasta −0.2 para que, quieta, la caja
+    agarre la ventana en su tercio de arriba; al inclinarla el brillo sube o baja, y
+    el parante pasa como una barra oscura entre los dos vidrios.
+  */
+  pano('#9fb4d0', 3.2, 4.4, 4.6, [-0.95, 0.04, 0.3])
+  pano('#9fb4d0', 2.7, 4.0, 4.4, [-0.68, 0.04, 0.74])
+  // y en el de atrás, el farol de la vereda: un punto duro que corre al moverla
+  pano('#ffd7a0', 26, 0.35, 0.35, [-0.72, -0.08, 0.66], true)
+  // la franja dura del farol de la esquina: la que dibuja el bisel de 0,35 mm
+  pano('#fff2e0', 14, 0.25, 6.4, [-0.97, 0.38, -0.14], true)
+  // el parabrisas, adelante: grande y frío
+  pano('#7fa6d8', 0.85, 11, 6, [0, 0.12, -1])
+  // los contraluces: sodio a la izquierda, el cartel del hotel a la derecha
+  pano('#ffb066', 12, 0.4, 5.5, [-0.72, 0.1, -0.7])
+  pano('#ff5a48', 10, 0.4, 4.2, [0.8, 0.22, -0.55])
+  // la ventanilla del acompañante, tibia del mismo cartel
+  pano('#ffb4a0', 0.35, 3.2, 2.2, [0.85, 0.3, 0.42])
+  // el rebote de la pierna, abajo y adelante
+  pano('#ffd2a8', 0.22, 9, 4, [0.05, -0.7, 0.7])
+
+  const pmrem = new THREE.PMREMGenerator(gl)
+  const rt = pmrem.fromScene(sc, 0, 0.1, 40, { size: 256 })
+  pmrem.dispose()
+  for (const d of desechar) d.dispose()
   return rt.texture
 }
 

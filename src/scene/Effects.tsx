@@ -56,6 +56,7 @@ function Film() {
         halation: num('halation', 0.5),
         radius: 0.0085,
         grain: num('grain', 0.009),
+        tono: num('tono', 1),
       }),
     [],
   )

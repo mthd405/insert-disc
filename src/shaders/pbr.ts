@@ -746,3 +746,53 @@ export function toparBrillo<T extends THREE.Material>(mat: T, tope = TOPE_POR_DE
     (clavePrevia ? clavePrevia.call(mat) : '') + '|tope' + tope.toFixed(3)
   return mat
 }
+
+/**
+ * EL REFLEJO DE UN PLÁSTICO TRANSPARENTE NO SE VA CON LA TRANSPARENCIA.
+ *
+ * Encontrado al rehacer el set de estudio mirando la caja de Monkey Island. Con
+ * `transparent` y `opacity`, three escribe el color con su alfa y la mezcla multiplica
+ * TODO por ese alfa: el cuerpo del plástico, que está bien, y el reflejo de la
+ * superficie, que no. La tapa de la caja va a 0.17, así que devolvía el 17 % de lo que
+ * le llegaba, y por eso se veía plana: de frente no reflejaba nada.
+ *
+ * En un acrílico de verdad el reflejo lo hace la superficie y está entero, sea el
+ * plástico transparente o no. Lo que deja pasar la transparencia es lo de ATRÁS.
+ *
+ * Se arregla con alfa premultiplicado: el cuerpo se escribe multiplicado por el alfa,
+ * el reflejo se suma entero (base más laca, con el mismo techo de brillo de F1), y la
+ * mezcla deja pasar lo de atrás según el alfa.
+ */
+export function reflejoPleno<T extends THREE.MeshPhysicalMaterial>(mat: T, tope = TOPE_POR_DEFECTO): T {
+  mat.premultipliedAlpha = true
+  const previo = mat.onBeforeCompile
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo?.call(mat, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <opaque_fragment>',
+        `
+      vec3 brilloPleno = totalSpecular;
+      #ifdef USE_CLEARCOAT
+        brilloPleno = brilloPleno * ( 1.0 - material.clearcoat * Fcc ) + ( clearcoatSpecularDirect + clearcoatSpecularIndirect ) * material.clearcoat;
+      #endif
+      {
+        float lumP = dot( brilloPleno, vec3( 0.2126, 0.7152, 0.0722 ) );
+        if ( lumP > ${tope.toFixed(4)} ) brilloPleno *= ${tope.toFixed(4)} / lumP;
+      }
+      #include <opaque_fragment>
+      `,
+      )
+      .replace(
+        '#include <premultiplied_alpha_fragment>',
+        `#include <premultiplied_alpha_fragment>
+      #ifdef PREMULTIPLIED_ALPHA
+        gl_FragColor.rgb += brilloPleno * ( 1.0 - gl_FragColor.a );
+      #endif
+      `,
+      )
+  }
+  const clavePrevia = mat.customProgramCacheKey
+  mat.customProgramCacheKey = () => (clavePrevia ? clavePrevia.call(mat) : '') + '|pleno'
+  return mat
+}

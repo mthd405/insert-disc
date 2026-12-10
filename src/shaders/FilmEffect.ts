@@ -28,6 +28,7 @@ uniform float uHalation;
 uniform float uRadius;
 uniform float uGrain;
 uniform float uLift;
+uniform float uTono;
 uniform float uTime;
 uniform vec2  uAspect;
 uniform vec2  uGrainScale;
@@ -165,6 +166,18 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   */
   vec3 perc = pow(max(col, 0.0), vec3(1.0 / 2.2));
   perc = (perc - 0.5) * 1.06 + 0.5;
+  /*
+    LAS LUCES AL CALIDO: la otra mitad del viraje en dos tonos.
+
+    De la caja de Monkey Island (thecurseofmonkeyisland.com), que de noche separa
+    sombras frias y luces apenas calidas, y eso es lo que hace que todo se lea como
+    UNA foto. Aca las sombras ya iban al azul (arriba); faltaban las luces. Se aplica
+    en espacio perceptual y solo de los medios tonos altos para arriba: en lineal o
+    desde abajo teniria la cabina entera, que es casi toda sombra (el mismo error que
+    ya paso dos veces con el verde). Con ?tono=0 se apaga para comparar.
+  */
+  float lumPerc = dot(perc, vec3(0.2126, 0.7152, 0.0722));
+  perc *= mix(vec3(1.0), vec3(1.0 + 0.05 * uTono, 1.0, 1.0 - 0.07 * uTono), smoothstep(0.3, 0.85, lumPerc));
   col = pow(max(perc, 0.0), vec3(2.2));
 
   /*
@@ -251,10 +264,12 @@ export interface FilmOptions {
   radius?: number
   grain?: number
   lift?: number
+  /** cuanto van al calido las luces; 0 lo apaga */
+  tono?: number
 }
 
 export class FilmEffect extends Effect {
-  constructor({ halation = 1, radius = 0.035, grain = 0.03, lift = 1 }: FilmOptions = {}) {
+  constructor({ halation = 1, radius = 0.035, grain = 0.03, lift = 1, tono = 1 }: FilmOptions = {}) {
     super('FilmEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, THREE.Uniform>([
@@ -262,6 +277,7 @@ export class FilmEffect extends Effect {
         ['uRadius', new THREE.Uniform(radius)],
         ['uGrain', new THREE.Uniform(grain)],
         ['uLift', new THREE.Uniform(lift)],
+        ['uTono', new THREE.Uniform(tono)],
         ['uTime', new THREE.Uniform(0)],
         ['uAspect', new THREE.Uniform(new THREE.Vector2(1.78, 1))],
         ['uGrainScale', new THREE.Uniform(new THREE.Vector2(1280, 720))],

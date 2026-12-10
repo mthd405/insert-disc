@@ -83,10 +83,12 @@ shaders, la cámara, el audio y el sistema de CDs.
 
 ### Decisiones del cliente sobre el look
 
-- **Sin arcoíris en el disco.** La referencia de @yixiang6688 lo tiene (es un shader
-  WebGL aparte), pero el cliente lo descartó: quiere iluminación realista, no efecto.
-  El disco se comporta como lo que es, aluminio pulido bajo policarbonato. El shader
-  de difracción quedó en `shaders/iridescent.ts`, sin usar, por si cambia de idea
+- **Arcoíris en el disco, solo el físico.** La referencia de @yixiang6688 lo tiene (es un
+  shader WebGL aparte) y el cliente lo había descartado: quería iluminación realista, no
+  efecto. Ese arcoíris pintado sigue en `shaders/iridescent.ts`, sin usar. En diciembre,
+  después de ver thecurseofmonkeyisland.com, pidió el FÍSICO y sutil: la difracción de los
+  surcos calculada con la ecuación de la rejilla (`shaders/difraccion.ts`). Aparece solo
+  donde una luz fuerte pega en el ángulo justo, y el brillo se estira en rayos radiales
 - **La cabina va oscura.** "Que no se vea tanto el auto". El plafón del techo es la
   única luz propia y se prende sola al buscar o mirar un disco
 - **Lente de 35 mm.** Es el que ve parecido a un ojo humano. Antes había un 24 mm y
